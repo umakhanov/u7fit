@@ -83,7 +83,7 @@ struct ProfileView: View {
                 .listRowBackground(Theme.card)
 
                 Section {
-                    Text("U7 Fit · версия 1.2").font(.caption).foregroundStyle(Theme.text3)
+                    Text("U7 Fit · версия 1.3").font(.caption).foregroundStyle(Theme.text3)
                         .frame(maxWidth: .infinity)
                         .listRowBackground(Color.clear)
                 }

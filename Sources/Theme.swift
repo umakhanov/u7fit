@@ -277,3 +277,56 @@ extension View {
             .background(Theme.bg.ignoresSafeArea())
     }
 }
+
+/// − [count] + with quick ½ / 1 / 2 / 3 chips.
+struct QuantityStepper: View {
+    @Binding var count: Double
+    var unitName: String = "шт."
+
+    var body: some View {
+        VStack(spacing: 10) {
+            HStack {
+                Text("Количество").font(.subheadline)
+                Spacer()
+                HStack(spacing: 0) {
+                    stepButton("minus") { count = max(0.5, count >= 1.5 ? count - 1 : 0.5) }
+                        .disabled(count <= 0.5)
+                    Text("\(fmt(count, 1)) \(unitName)")
+                        .font(.headline.monospacedDigit())
+                        .frame(minWidth: 84)
+                        .contentTransition(.numericText())
+                    stepButton("plus") { count = min(99, count < 1 ? 1 : count + 1) }
+                }
+                .background(Capsule().fill(Theme.card2))
+            }
+            HStack(spacing: 8) {
+                ForEach([0.5, 1.0, 2.0, 3.0, 4.0], id: \.self) { n in
+                    Button {
+                        haptic()
+                        withAnimation(.spring(response: 0.3)) { count = n }
+                    } label: {
+                        Text(n == 0.5 ? "½" : "×\(Int(n))")
+                            .font(.caption.weight(.bold))
+                            .frame(maxWidth: .infinity, minHeight: 30)
+                            .background(Capsule().fill(count == n ? AnyShapeStyle(Theme.accentGradient) : AnyShapeStyle(Theme.card2)))
+                            .foregroundStyle(.white)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    private func stepButton(_ icon: String, action: @escaping () -> Void) -> some View {
+        Button {
+            haptic()
+            withAnimation(.spring(response: 0.3)) { action() }
+        } label: {
+            Image(systemName: icon)
+                .font(.system(size: 14, weight: .bold))
+                .frame(width: 40, height: 38)
+                .foregroundStyle(.white)
+        }
+        .buttonStyle(.plain)
+    }
+}

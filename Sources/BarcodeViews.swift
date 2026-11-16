@@ -120,10 +120,24 @@ struct ProductView: View {
     var date: Date
     var onDone: () -> Void
 
-    @State private var grams: Double = 100
+    enum PortionKind: String { case pack, serving, grams }
+
+    @State private var kind: PortionKind = .pack
+    @State private var packGrams: Double = 0
+    @State private var customGrams: Double = 100
+    @State private var count: Double = 1
     @State private var loaded = false
     @State private var editing = false
 
+    private var unitGrams: Double {
+        switch kind {
+        case .pack: return packGrams
+        case .serving: return product.serving ?? 0
+        case .grams: return customGrams
+        }
+    }
+    /// Total eaten weight = one unit × count.
+    private var grams: Double { unitGrams * count }
     private var k: Double { grams / 100 }
 
     var body: some View {
@@ -148,7 +162,9 @@ struct ProductView: View {
             .ignoresSafeArea()
         )
         .safeAreaInset(edge: .bottom) {
-            GradientButton(title: "Добавить · \(fmt(product.kcal.map { $0 * k } ?? 0)) ккал", icon: "plus") { add() }
+            GradientButton(title: grams > 0 ? "Добавить · \(fmt(product.kcal.map { $0 * k } ?? 0)) ккал" : "Укажи вес упаковки",
+                           icon: grams > 0 ? "plus" : "shippingbox") { add() }
+                .opacity(grams > 0 ? 1 : 0.55)
                 .padding(.horizontal, 16)
                 .padding(.top, 10)
                 .padding(.bottom, 6)
@@ -169,7 +185,14 @@ struct ProductView: View {
         .onAppear {
             guard !loaded else { return }
             loaded = true
-            if let s = product.serving, s > 0 { grams = s }
+            packGrams = product.packGrams ?? 0
+            if packGrams > 0 {
+                kind = .pack
+            } else if let sv = product.serving, sv > 0 {
+                kind = .serving
+            } else {
+                kind = .pack
+            }
         }
     }
 
@@ -197,33 +220,67 @@ struct ProductView: View {
 
     private var portionCard: some View {
         Card(padding: 18) {
-            VStack(spacing: 16) {
-                HStack(alignment: .firstTextBaseline) {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Сколько съел").font(.headline)
+
+                // 1. Unit
+                HStack(spacing: 8) {
+                    unitChip(.pack, title: "Упаковка", sub: packGrams > 0 ? "\(fmt(packGrams)) г" : "указать вес")
+                    if let sv = product.serving, sv > 0 {
+                        unitChip(.serving, title: "Порция", sub: "\(fmt(sv)) г")
+                    }
+                    unitChip(.grams, title: "Свой вес", sub: "в граммах")
+                }
+
+                if kind == .pack && (product.packGrams ?? 0) <= 0 {
+                    HStack {
+                        Image(systemName: "shippingbox.fill").foregroundStyle(Theme.kcal)
+                        Text("Вес упаковки")
+                        Spacer()
+                        DecimalField(placeholder: "напр. 500", value: $packGrams)
+                            .multilineTextAlignment(.trailing)
+                            .font(.headline)
+                            .frame(maxWidth: 120)
+                        Text("г").foregroundStyle(Theme.text2)
+                    }
+                    .padding(12)
+                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.card2))
+                    Text("Посмотри на упаковке (например «500 г»). Запомню для этого штрих-кода.")
+                        .font(.caption).foregroundStyle(Theme.text3)
+                }
+                if kind == .grams {
+                    HStack {
+                        Image(systemName: "scalemass.fill").foregroundStyle(Theme.accent)
+                        Text("Вес")
+                        Spacer()
+                        DecimalField(placeholder: "100", value: $customGrams)
+                            .multilineTextAlignment(.trailing)
+                            .font(.headline)
+                            .frame(maxWidth: 120)
+                        Text("г").foregroundStyle(Theme.text2)
+                    }
+                    .padding(12)
+                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.card2))
+                }
+
+                // 2. Count
+                QuantityStepper(count: $count, unitName: kind == .grams ? "раз" : (kind == .pack ? "уп." : "порц."))
+
+                // 3. Result
+                HStack(alignment: .lastTextBaseline) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Порция").font(.caption).foregroundStyle(Theme.text2)
-                        HStack(alignment: .firstTextBaseline, spacing: 4) {
-                            DecimalField(value: $grams)
-                                .font(.system(size: 30, weight: .heavy, design: .rounded))
-                                .frame(width: 100)
-                            Text("г").foregroundStyle(Theme.text2)
-                        }
+                        Text(count == 1 ? "Итого" : "\(fmt(count, 1)) × \(fmt(unitGrams)) г")
+                            .font(.caption).foregroundStyle(Theme.text2)
+                        Text("\(fmt(grams)) г").font(.title3.weight(.heavy))
                     }
                     Spacer()
-                    VStack(alignment: .trailing, spacing: 2) {
-                        Text("Калории").font(.caption).foregroundStyle(Theme.text2)
+                    VStack(alignment: .trailing, spacing: 0) {
                         Text(fmt((product.kcal ?? 0) * k))
-                            .font(.system(size: 34, weight: .heavy, design: .rounded))
+                            .font(.system(size: 38, weight: .heavy, design: .rounded))
                             .foregroundStyle(Theme.accentGradient)
                             .contentTransition(.numericText())
                             .animation(.spring(), value: grams)
-                    }
-                }
-
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        if let s = product.serving, s > 0 { chip("Порция \(fmt(s)) г", s) }
-                        if let p = product.packGrams, p > 0, p != product.serving { chip("Упаковка \(fmt(p)) г", p) }
-                        ForEach([50.0, 100, 150, 200, 250], id: \.self) { g in chip("\(Int(g)) г", g) }
+                        Text("ккал").font(.caption).foregroundStyle(Theme.text2)
                     }
                 }
 
@@ -237,20 +294,27 @@ struct ProductView: View {
                 let pct = store.calorieGoal > 0 ? (product.kcal ?? 0) * k / store.calorieGoal * 100 : 0
                 Text("Это \(fmt(pct))% твоей дневной нормы калорий")
                     .font(.caption).foregroundStyle(Theme.text2)
+                    .frame(maxWidth: .infinity)
             }
         }
     }
 
-    private func chip(_ title: String, _ value: Double) -> some View {
-        Button {
+    private func unitChip(_ value: PortionKind, title: String, sub: String) -> some View {
+        let active = kind == value
+        return Button {
             haptic()
-            grams = value
+            withAnimation(.spring(response: 0.3)) { kind = value }
         } label: {
-            Text(title)
-                .font(.subheadline.weight(.semibold))
-                .padding(.horizontal, 14).padding(.vertical, 8)
-                .background(Capsule().fill(abs(grams - value) < 0.01 ? AnyShapeStyle(Theme.accentGradient) : AnyShapeStyle(Theme.card2)))
-                .foregroundStyle(.white)
+            VStack(spacing: 2) {
+                Text(title).font(.subheadline.weight(.bold))
+                Text(sub).font(.caption2).opacity(0.8)
+            }
+            .frame(maxWidth: .infinity, minHeight: 52)
+            .background(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(active ? AnyShapeStyle(Theme.accentGradient) : AnyShapeStyle(Theme.card2))
+            )
+            .foregroundStyle(active ? Color.white : Theme.text2)
         }
         .buttonStyle(.plain)
     }
@@ -300,7 +364,8 @@ struct ProductView: View {
                     Text("Пищевая ценность").font(.headline)
                     Spacer()
                     Text("100 г").font(.caption.weight(.bold)).foregroundStyle(Theme.text2).frame(width: 64, alignment: .trailing)
-                    Text("\(fmt(grams)) г").font(.caption.weight(.bold)).foregroundStyle(Theme.accent).frame(width: 64, alignment: .trailing)
+                    Text("\(fmt(grams)) г").font(.caption.weight(.bold)).foregroundStyle(Theme.accent)
+                        .lineLimit(1).minimumScaleFactor(0.7).frame(width: 70, alignment: .trailing)
                 }
                 .padding(.bottom, 10)
                 row("Калории", product.kcal, "ккал", bold: true)
@@ -337,7 +402,8 @@ struct ProductView: View {
                     .frame(width: 64, alignment: .trailing)
                 Text(v.map { fmt($0 * k, unit == "ккал" ? 0 : 1) } ?? "—")
                     .font(.subheadline.weight(.bold).monospacedDigit())
-                    .frame(width: 64, alignment: .trailing)
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                    .frame(width: 70, alignment: .trailing)
             }
             .padding(.vertical, 9)
             if !last { Divider().overlay(Theme.stroke) }
@@ -379,7 +445,15 @@ struct ProductView: View {
     private func add() {
         guard grams > 0 else { return }
         store.addFood(product.asFoodItem, grams: grams, meal: meal, day: date)
-        store.rememberScan(product)
+        if kind == .pack && (product.packGrams ?? 0) <= 0 && packGrams > 0 {
+            // Learn the pack weight for this barcode (locally and on the server).
+            var learned = product
+            learned.quantity = "\(fmtPlain(packGrams)) g"
+            let st = store
+            Task { await st.saveBarcodeProduct(learned) }
+        } else {
+            store.rememberScan(product)
+        }
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         onDone()
     }
@@ -406,6 +480,7 @@ struct ManualBarcodeView: View {
     @State private var fiber: Double = 0
     @State private var salt: Double = 0
     @State private var serving: Double = 0
+    @State private var pack: Double = 0
     @State private var grams: Double = 100
     @State private var loaded = false
     @State private var saving = false
@@ -434,7 +509,8 @@ struct ManualBarcodeView: View {
             Section("Товар") {
                 TextField("Название", text: $name).font(.body.weight(.semibold))
                 TextField("Бренд (необязательно)", text: $brand)
-                FieldRow(title: "Порция на упаковке", value: $serving, unit: "г")
+                FieldRow(title: "Вес упаковки", value: $pack, unit: "г")
+                FieldRow(title: "Порция (если указана)", value: $serving, unit: "г")
             }
             .listRowBackground(Theme.card)
 
@@ -460,6 +536,18 @@ struct ManualBarcodeView: View {
 
             Section("Сколько съел") {
                 FieldRow(title: "Вес", value: $grams, unit: "г")
+                if pack > 0 {
+                    HStack(spacing: 8) {
+                        ForEach([0.5, 1.0, 2.0, 3.0], id: \.self) { n in
+                            Button(n == 0.5 ? "½ уп." : "\(Int(n)) уп.") { haptic(); grams = pack * n }
+                                .font(.caption.weight(.bold))
+                                .frame(maxWidth: .infinity, minHeight: 32)
+                                .background(Capsule().fill(abs(grams - pack * n) < 0.01 ? AnyShapeStyle(Theme.accentGradient) : AnyShapeStyle(Theme.card2)))
+                                .foregroundStyle(.white)
+                                .buttonStyle(.plain)
+                        }
+                    }
+                }
                 Picker("Приём пищи", selection: $meal) {
                     ForEach(MealType.allCases) { Text($0.title).tag($0) }
                 }
@@ -502,7 +590,8 @@ struct ManualBarcodeView: View {
         fiber = p.fiber ?? 0
         salt = p.salt ?? 0
         serving = p.serving ?? 0
-        if serving > 0 { grams = serving }
+        pack = p.packGrams ?? 0
+        if pack > 0 { grams = pack } else if serving > 0 { grams = serving }
     }
 
     private func save() {
@@ -520,6 +609,7 @@ struct ManualBarcodeView: View {
         p.fiber = fiber > 0 ? fiber : nil
         p.salt = salt > 0 ? salt : nil
         p.serving = serving > 0 ? serving : nil
+        if pack > 0 { p.quantity = "\(fmtPlain(pack)) g" }
         p.source = "Моя база"
         p.complete = true
         let product = p

@@ -341,10 +341,11 @@ struct PortionView: View {
     var date: Date
     var onDone: () -> Void
     @State private var grams: Double = 100
+    @State private var count: Double = 1
     @State private var loaded = false
 
     var body: some View {
-        let k = grams / 100
+        let k = grams * count / 100
         Form {
             Section {
                 VStack(spacing: 6) {
@@ -353,7 +354,7 @@ struct PortionView: View {
                         .font(.system(size: 44, weight: .heavy, design: .rounded))
                         .foregroundStyle(Theme.accentGradient)
                         .contentTransition(.numericText())
-                        .animation(.spring(), value: grams)
+                        .animation(.spring(), value: grams * count)
                     HStack(spacing: 18) {
                         macroCircle("Белки", item.protein * k, Theme.protein)
                         macroCircle("Жиры", item.fat * k, Theme.fat)
@@ -366,7 +367,7 @@ struct PortionView: View {
             }
 
             Section("Порция") {
-                FieldRow(title: "Вес порции", value: $grams, unit: "г")
+                FieldRow(title: "Вес одной порции", value: $grams, unit: "г")
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach([50.0, 100, 150, 200, 250, 300, 400], id: \.self) { g in
@@ -379,6 +380,14 @@ struct PortionView: View {
                         }
                     }
                 }
+                QuantityStepper(count: $count, unitName: "порц.")
+                if count != 1 {
+                    HStack {
+                        Text("Итого").foregroundStyle(Theme.text2)
+                        Spacer()
+                        Text("\(fmt(count, 1)) × \(fmt(grams)) г = \(fmt(grams * count)) г").font(.subheadline.weight(.semibold))
+                    }
+                }
                 Picker("Приём пищи", selection: $meal) {
                     ForEach(MealType.allCases) { Text($0.title).tag($0) }
                 }
@@ -387,8 +396,8 @@ struct PortionView: View {
 
             Section {
                 GradientButton(title: "Добавить в дневник", icon: "checkmark") {
-                    guard grams > 0 else { return }
-                    store.addFood(item, grams: grams, meal: meal, day: date)
+                    guard grams * count > 0 else { return }
+                    store.addFood(item, grams: grams * count, meal: meal, day: date)
                     UINotificationFeedbackGenerator().notificationOccurred(.success)
                     onDone()
                 }
