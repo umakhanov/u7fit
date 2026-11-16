@@ -2,36 +2,54 @@ import SwiftUI
 
 // MARK: - Logo
 
-/// Flante mark: an athlete-shaped "F" with a ball.
+/// Flante mark: a forward-leaning stencil "F" plus a dot ("F.") — same as the app icon.
+struct FlanteMarkShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        // Designed in a 120 × 100 box.
+        let sx = rect.width / 120, sy = rect.height / 100
+        var p = Path()
+        let parts: [CGRect] = [CGRect(x: 0, y: 0, width: 22, height: 100),
+                               CGRect(x: 31, y: 0, width: 60, height: 22),
+                               CGRect(x: 31, y: 39, width: 36, height: 22)]
+        for r in parts { p.addRoundedRect(in: r, cornerSize: CGSize(width: 11, height: 11)) }
+        // lean forward: x' = x - 0.2·y + 10 (+10 keeps it inside the box)
+        let shear = CGAffineTransform(a: 1, b: 0, c: -0.2, d: 1, tx: 20, ty: 0)
+        return p.applying(shear).applying(CGAffineTransform(scaleX: sx, y: sy)).offsetBy(dx: rect.minX, dy: rect.minY)
+    }
+}
+
 struct FlanteLogo: View {
     var size: CGFloat = 80
-    var color: Color = Theme.accent
-    var ball: Color = Color(hex: 0xF3EBD3)
+    var color: Color = Theme.text
+    var ball: Color = Theme.accent2
     var showBall = true
 
     var body: some View {
-        let s = size
+        let w = size, h = size * 100 / 120
         ZStack(alignment: .topLeading) {
-            Circle().fill(color)
-                .frame(width: s * 0.24, height: s * 0.24)
-                .offset(x: s * 0.27, y: s * 0.02)
-            RoundedRectangle(cornerRadius: s * 0.09, style: .continuous).fill(color)
-                .frame(width: s * 0.66, height: s * 0.18)
-                .offset(x: s * 0.10, y: s * 0.30)
-            RoundedRectangle(cornerRadius: s * 0.09, style: .continuous).fill(color)
-                .frame(width: s * 0.19, height: s * 0.64)
-                .offset(x: s * 0.18, y: s * 0.32)
-            RoundedRectangle(cornerRadius: s * 0.075, style: .continuous).fill(color)
-                .frame(width: s * 0.44, height: s * 0.15)
-                .offset(x: s * 0.18, y: s * 0.58)
+            FlanteMarkShape().fill(color)
             if showBall {
+                // dot centre at (88 − 0.2·50 + 20, 50) in the 120×100 box
                 Circle().fill(ball)
-                    .frame(width: s * 0.2, height: s * 0.2)
-                    .overlay(Circle().stroke(Color.black.opacity(0.08), lineWidth: s * 0.01))
-                    .offset(x: s * 0.72, y: s * 0.04)
+                    .frame(width: 22 * w / 120, height: 22 * w / 120)
+                    .offset(x: (98 - 11) * w / 120, y: (50 - 11) * h / 100)
             }
         }
-        .frame(width: s, height: s, alignment: .topLeading)
+        .frame(width: w, height: h, alignment: .topLeading)
+    }
+}
+
+/// App-icon style badge: gradient tile with the white mark.
+struct FlanteBadge: View {
+    var size: CGFloat = 64
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: size * 0.27, style: .continuous)
+                .fill(LinearGradient(colors: [Theme.accent.opacity(0.95), Theme.accentDark], startPoint: .top, endPoint: .bottom))
+            FlanteLogo(size: size * 0.6, color: .white, ball: Theme.accent2)
+                .offset(x: size * 0.02)
+        }
+        .frame(width: size, height: size)
     }
 }
 
@@ -41,12 +59,13 @@ struct SplashView: View {
         ZStack {
             Theme.bg.ignoresSafeArea()
             VStack(spacing: 22) {
-                FlanteLogo(size: 130)
+                FlanteBadge(size: 112)
+                    .shadow(color: Theme.accent.opacity(0.45), radius: 30, y: 10)
                     .scaleEffect(appear ? 1 : 0.7)
                     .opacity(appear ? 1 : 0)
-                Text("FLANTE")
-                    .font(.system(size: 30, weight: .heavy))
-                    .kerning(9)
+                Text("Flante")
+                    .font(.system(size: 34, weight: .heavy, design: .rounded))
+                    .kerning(0.5)
                     .foregroundStyle(Theme.text)
                     .opacity(appear ? 1 : 0)
                     .offset(y: appear ? 0 : 12)
@@ -60,176 +79,145 @@ struct SplashView: View {
 
 struct WelcomeView: View {
     @State private var showLogin = false
-    @State private var float = false
+    @State private var appear = false
 
     var body: some View {
-        ZStack(alignment: .top) {
-            Theme.bg.ignoresSafeArea()
-            Theme.heroGradient.frame(height: 560).ignoresSafeArea()
-
+        ZStack {
+            AppBackground()
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 10) {
-                    FlanteLogo(size: 30, showBall: false)
-                    Text("FLANTE").font(.system(size: 20, weight: .heavy)).kerning(5).foregroundStyle(Theme.text)
+                    FlanteBadge(size: 34)
+                    Text("Flante").font(.system(size: 22, weight: .bold, design: .rounded)).foregroundStyle(Theme.text)
                     Spacer()
-                    Text("RU")
-                        .font(.subheadline.weight(.bold))
-                        .padding(.horizontal, 14).padding(.vertical, 9)
-                        .background(Capsule().fill(Color.black.opacity(0.3)))
-                        .foregroundStyle(Theme.text)
                 }
                 .padding(.top, 8)
 
-                heroCards
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 400)
+                ZStack {
+                    PreviewWorkout()
+                        .rotationEffect(.degrees(5))
+                        .offset(x: 70, y: appear ? 120 : 150)
+                    PreviewWeight()
+                        .rotationEffect(.degrees(-6))
+                        .offset(x: -80, y: appear ? 70 : 100)
+                    PreviewToday()
+                        .rotationEffect(.degrees(-2))
+                        .offset(x: 20, y: appear ? -70 : -40)
+                }
+                .opacity(appear ? 1 : 0)
+                .frame(maxWidth: .infinity)
+                .frame(height: 420)
+
+                Spacer(minLength: 0)
+
+                Text("Ешь, тренируйся,\nрасти.")
+                    .font(.system(size: 40, weight: .bold))
+                    .foregroundStyle(Theme.text)
+                    .lineSpacing(-2)
+                Text("Питание, тренировки и вес в одном спокойном ритме. Без лишнего.")
+                    .font(.body).foregroundStyle(Theme.text2)
                     .padding(.top, 10)
-
-                Spacer(minLength: 10)
-
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("Отслеживай\nтренировки").foregroundStyle(Theme.text)
-                    Text("и держи дисциплину.").foregroundStyle(Theme.accent)
-                }
-                .font(.system(size: 40, weight: .heavy))
-                .lineSpacing(-4)
-                .minimumScaleFactor(0.7)
-
-                HStack(spacing: 4) {
-                    Spacer()
-                    Text("Уже есть аккаунт?").foregroundStyle(Theme.text2)
-                    Button("Войти") { showLogin = true }.foregroundStyle(Theme.accent).fontWeight(.semibold)
-                    Spacer()
-                }
-                .font(.subheadline)
-                .padding(.top, 26)
-                .padding(.bottom, 14)
 
                 Button {
                     haptic(.medium)
                     showLogin = true
                 } label: {
-                    Text("Начать")
-                        .font(.title3.weight(.bold))
-                        .frame(maxWidth: .infinity, minHeight: 60)
+                    Text("Войти")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity, minHeight: 58)
                         .background(Capsule().fill(Theme.accent))
-                        .foregroundStyle(Color.black.opacity(0.85))
+                        .foregroundStyle(Theme.onAccent)
                 }
                 .buttonStyle(.plain)
+                .padding(.top, 28)
             }
-            .padding(.horizontal, 22)
-            .padding(.bottom, 10)
+            .padding(.horizontal, 24)
+            .padding(.bottom, 12)
         }
         .fullScreenCover(isPresented: $showLogin) { LoginView() }
-        .onAppear { withAnimation(.easeInOut(duration: 3).repeatForever(autoreverses: true)) { float = true } }
-    }
-
-    private var heroCards: some View {
-        ZStack {
-            PhoneMock()
-                .rotationEffect(.degrees(4))
-                .offset(x: 50, y: float ? -6 : 4)
-            YearDemoCard()
-                .rotationEffect(.degrees(-3))
-                .offset(x: -30, y: float ? 108 : 100)
-            RecordCard()
-                .rotationEffect(.degrees(-8))
-                .offset(x: -95, y: float ? -128 : -118)
-        }
+        .onAppear { withAnimation(.spring(response: 0.9, dampingFraction: 0.8).delay(0.1)) { appear = true } }
     }
 }
 
-private struct RecordCard: View {
+private struct PreviewCard<C: View>: View {
+    @ViewBuilder var content: C
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Label("РЕКОРД", systemImage: "trophy.fill")
-                .font(.system(size: 12, weight: .heavy)).kerning(1.5)
-                .foregroundStyle(Theme.accent)
-            Text("+5 кг").font(.system(size: 34, weight: .heavy)).foregroundStyle(Color(hex: 0xF3EBD3))
-            Text("Жим лёжа").font(.subheadline).foregroundStyle(Color(hex: 0xF3EBD3).opacity(0.6))
-        }
-        .padding(18)
-        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color(hex: 0x141210)))
-        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(Theme.accent.opacity(0.35)))
-        .shadow(color: .black.opacity(0.5), radius: 20, y: 10)
+        content
+            .padding(16)
+            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Theme.card))
+            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(Theme.ink.opacity(0.08)))
+            .shadow(color: .black.opacity(Theme.isDark ? 0.45 : 0.12), radius: 24, y: 12)
     }
 }
 
-private struct PhoneMock: View {
-    private let cream = Color(hex: 0xF3EBD3)
+private struct PreviewToday: View {
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Capsule().fill(Color.black).frame(width: 70, height: 20).frame(maxWidth: .infinity)
-            HStack(spacing: 6) {
-                FlanteLogo(size: 16, showBall: false)
-                Text("Твой тренер").font(.caption.weight(.semibold)).foregroundStyle(cream)
-            }
-            Text("Составь мне тренировку ног на вечер.")
-                .font(.caption)
-                .padding(10)
-                .background(RoundedRectangle(cornerRadius: 12).fill(Color(hex: 0x24211D)))
-                .foregroundStyle(cream)
-            (Text("Готово: 5 упражнений, 45 мин. Присед растёт на ").foregroundColor(cream) + Text("5 кг").foregroundColor(Theme.accent) + Text(".").foregroundColor(cream))
-                .font(.caption)
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Ноги").font(.headline).foregroundStyle(cream)
-                Text("5 упражнений · 45 мин · Зал").font(.caption2).foregroundStyle(cream.opacity(0.6))
-            }
-            .padding(12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 14).fill(Color(hex: 0x1A1815)))
-            Spacer()
-        }
-        .padding(14)
-        .frame(width: 210, height: 330)
-        .background(RoundedRectangle(cornerRadius: 38, style: .continuous).fill(Color.black))
-        .overlay(RoundedRectangle(cornerRadius: 38, style: .continuous).stroke(Color(hex: 0x2A2724), lineWidth: 4))
-        .shadow(color: .black.opacity(0.6), radius: 24, y: 12)
-    }
-}
-
-private struct YearDemoCard: View {
-    private let cream = Color(hex: 0xF3EBD3)
-    private let months = ["Дек.", "Янв.", "Февр.", "Март", "Апр.", "Май", "Июнь", "Июль"]
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("ТВОЙ ГОД").font(.system(size: 12, weight: .heavy)).kerning(2).foregroundStyle(cream.opacity(0.6))
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text("146").font(.system(size: 36, weight: .heavy)).foregroundStyle(cream)
-                Text("тренировок").font(.subheadline).foregroundStyle(cream)
-            }
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 4), spacing: 8) {
-                ForEach(0..<8, id: \.self) { m in
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(months[m]).font(.system(size: 9)).foregroundStyle(cream.opacity(0.6))
-                        MiniMonth(seed: m)
+        PreviewCard {
+            HStack(spacing: 14) {
+                ZStack {
+                    Circle().stroke(Theme.card2, lineWidth: 9)
+                    Circle().trim(from: 0, to: 0.66).stroke(Theme.accent, style: StrokeStyle(lineWidth: 9, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                    Text("640").font(.system(size: 17, weight: .bold, design: .rounded)).foregroundStyle(Theme.text)
+                }
+                .frame(width: 68, height: 68)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Сегодня").font(.caption).foregroundStyle(Theme.text2)
+                    Text("1 240 / 1 880 ккал").font(.subheadline.weight(.bold)).foregroundStyle(Theme.text)
+                    HStack(spacing: 4) {
+                        Capsule().fill(Theme.protein).frame(width: 34, height: 5)
+                        Capsule().fill(Theme.fat).frame(width: 22, height: 5)
+                        Capsule().fill(Theme.carbs).frame(width: 28, height: 5)
                     }
                 }
             }
         }
-        .padding(16)
         .frame(width: 250)
-        .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Color(hex: 0x141210)))
-        .shadow(color: .black.opacity(0.55), radius: 24, y: 12)
     }
 }
 
-/// Decorative month grid for the welcome illustration.
-private struct MiniMonth: View {
-    var seed: Int
+private struct PreviewWeight: View {
     var body: some View {
-        VStack(spacing: 2) {
-            ForEach(0..<5, id: \.self) { r in
-                HStack(spacing: 2) {
-                    ForEach(0..<7, id: \.self) { c in
-                        let on = ((r * 7 + c) * (seed + 3) + seed * 5) % 7 < 3 && c < 5
-                        RoundedRectangle(cornerRadius: 1.5)
-                            .fill(on ? Theme.accent : Color(hex: 0x2B2825))
-                            .frame(width: 5, height: 5)
+        PreviewCard {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Вес").font(.caption).foregroundStyle(Theme.text2)
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text("−2,4").font(.system(size: 26, weight: .bold, design: .rounded)).foregroundStyle(Theme.good)
+                    Text("кг за месяц").font(.caption).foregroundStyle(Theme.text2)
+                }
+                Path { p in
+                    let pts: [CGFloat] = [0.2, 0.32, 0.28, 0.45, 0.5, 0.62, 0.7, 0.82]
+                    for (i, v) in pts.enumerated() {
+                        let pt = CGPoint(x: CGFloat(i) * 22, y: v * 40)
+                        if i == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
+                    }
+                }
+                .stroke(Theme.accent, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+                .frame(width: 154, height: 40)
+            }
+        }
+    }
+}
+
+private struct PreviewWorkout: View {
+    var body: some View {
+        PreviewCard {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 8) {
+                    Image(systemName: "dumbbell.fill").foregroundStyle(Theme.accent)
+                    Text("Грудь и трицепс").font(.subheadline.weight(.bold)).foregroundStyle(Theme.text)
+                }
+                ForEach(["Жим лёжа · 4×8 · 80 кг", "Брусья · 3×12", "Французский жим · 3×10"], id: \.self) { line in
+                    Text(line).font(.caption).foregroundStyle(Theme.text2)
+                }
+                HStack(spacing: 4) {
+                    ForEach(0..<7, id: \.self) { i in
+                        RoundedRectangle(cornerRadius: 3).fill([0, 2, 4].contains(i) ? Theme.accent : Theme.card2)
+                            .frame(width: 18, height: 18)
                     }
                 }
             }
         }
+        .frame(width: 220)
     }
 }
 
@@ -398,7 +386,7 @@ struct OnboardingFlow: View {
                         .frame(width: 40, height: 40, alignment: .leading)
                 }
                 Spacer()
-                FlanteLogo(size: 24, showBall: false)
+                FlanteLogo(size: 24)
                 Spacer()
                 Text("\(step) / \(total)").font(.subheadline).foregroundStyle(Theme.text3).frame(width: 40, alignment: .trailing)
             }
@@ -513,7 +501,7 @@ struct OnboardingFlow: View {
     private var intro: some View {
         VStack(spacing: 26) {
             Spacer()
-            FlanteLogo(size: 110, showBall: false)
+            FlanteLogo(size: 110)
             Text("Давай поговорим\nо тебе.")
                 .font(.system(size: 36, weight: .semibold))
                 .multilineTextAlignment(.center)
@@ -588,7 +576,7 @@ struct OnboardingFlow: View {
         let protein = (w * (p.goal == .lose ? 1.8 : 1.6)).rounded()
         return VStack(spacing: 16) {
             Spacer()
-            FlanteLogo(size: 70, showBall: false)
+            FlanteLogo(size: 70)
             Text("\(name.isEmpty ? "Атлет" : name), твоя программа готова.")
                 .font(.system(size: 30, weight: .heavy)).multilineTextAlignment(.center).foregroundStyle(Theme.text)
             Text("\(p.goal.title) · \(days.count) \(daysWord(days.count).replacingOccurrences(of: "дня", with: "трен.").replacingOccurrences(of: "дней", with: "трен.").replacingOccurrences(of: "день", with: "трен.")) в неделю")
@@ -826,70 +814,59 @@ struct RhythmGrid: View {
     }
 }
 
-// MARK: - Tab bar
+// MARK: - Tab bar (docked to the bottom edge)
 
 struct FlanteTabBar: View {
     @Binding var tab: Int
-    @State private var pulse = false
 
-    private let items: [(Int, String, String)] = [(0, "Сегодня", "chart.bar.fill"), (1, "Питание", "fork.knife"),
-                                                   (3, "Трениров.", "dumbbell.fill"), (4, "Атлет", "person.fill")]
+    private let items: [(Int, String, String)] = [(0, "Сегодня", "square.grid.2x2.fill"),
+                                                   (1, "Питание", "fork.knife"),
+                                                   (2, "Тренер", "bubble.left.and.text.bubble.right.fill"),
+                                                   (3, "Тренировки", "dumbbell.fill"),
+                                                   (4, "Профиль", "person.crop.circle.fill")]
 
     var body: some View {
-        HStack(spacing: 0) {
-            item(items[0])
-            item(items[1])
-            centerButton
-            item(items[2])
-            item(items[3])
+        VStack(spacing: 0) {
+            Rectangle().fill(Theme.stroke).frame(height: 0.5)
+            HStack(spacing: 0) {
+                ForEach(items, id: \.0) { i in
+                    Button {
+                        if tab != i.0 { haptic() }
+                        withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { tab = i.0 }
+                    } label: {
+                        VStack(spacing: 4) {
+                            ZStack {
+                                if tab == i.0 {
+                                    Capsule().fill(Theme.accent.opacity(Theme.isDark ? 0.18 : 0.12))
+                                        .frame(width: 54, height: 30)
+                                        .transition(.scale.combined(with: .opacity))
+                                }
+                                Image(systemName: i.2)
+                                    .font(.system(size: 17, weight: .semibold))
+                                    .foregroundStyle(tab == i.0 ? Theme.accent : Theme.text3)
+                            }
+                            .frame(height: 30)
+                            Text(i.1)
+                                .font(.system(size: 10.5, weight: tab == i.0 ? .bold : .medium))
+                                .foregroundStyle(tab == i.0 ? Theme.text : Theme.text3)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.top, 8)
+            .padding(.bottom, 4)
+            .padding(.horizontal, 6)
         }
-        .padding(.horizontal, 8)
-        .frame(height: 66)
         .background(
-            RoundedRectangle(cornerRadius: 33, style: .continuous)
-                .fill(Theme.card.opacity(0.92))
-                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 33, style: .continuous))
+            Theme.bg.opacity(0.94)
+                .background(.ultraThinMaterial)
+                .ignoresSafeArea(edges: .bottom)
         )
-        .overlay(RoundedRectangle(cornerRadius: 33, style: .continuous).stroke(Theme.stroke))
-        .shadow(color: .black.opacity(Theme.isDark ? 0.5 : 0.12), radius: 20, y: 8)
-        .padding(.horizontal, 14)
-        .padding(.bottom, 4)
-        .onAppear { withAnimation(.easeInOut(duration: 1.6).repeatForever(autoreverses: true)) { pulse = true } }
-    }
-
-    private func item(_ i: (Int, String, String)) -> some View {
-        Button {
-            haptic()
-            tab = i.0
-        } label: {
-            VStack(spacing: 4) {
-                Image(systemName: i.2).font(.system(size: 19, weight: .semibold))
-                Text(i.1).font(.system(size: 10, weight: .semibold)).lineLimit(1)
-            }
-            .foregroundStyle(tab == i.0 ? Theme.accent : Theme.text3)
-            .frame(maxWidth: .infinity)
-        }
-        .buttonStyle(.plain)
-    }
-
-    private var centerButton: some View {
-        Button {
-            haptic(.medium)
-            tab = 2
-        } label: {
-            ZStack {
-                Circle().fill(Theme.accent.opacity(0.25)).frame(width: 74, height: 74)
-                    .scaleEffect(pulse ? 1.08 : 0.92)
-                    .blur(radius: 6)
-                Circle().fill(Theme.accentGradient).frame(width: 60, height: 60)
-                    .overlay(Circle().stroke(Color.white.opacity(0.25), lineWidth: 1.5))
-                    .shadow(color: Theme.accent.opacity(0.7), radius: 14)
-                FlanteLogo(size: 30, color: .white, showBall: false)
-            }
-            .offset(y: -14)
-            .frame(maxWidth: .infinity)
-        }
-        .buttonStyle(.plain)
     }
 }
 

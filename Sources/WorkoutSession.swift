@@ -130,7 +130,7 @@ final class WorkoutSession: ObservableObject {
     private func scheduleRestEndAlert() {
         guard let end = restEnd else { return }
         let content = UNMutableNotificationContent()
-        content.title = "Отдых закончился 💪"
+        content.title = "Отдых закончился"
         content.body = nextText
         content.sound = .default
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, end.timeIntervalSinceNow), repeats: false)
@@ -417,7 +417,7 @@ enum Reminders {
             comps.hour = hour
             comps.minute = minute
             let content = UNMutableNotificationContent()
-            content.title = "Время тренировки 💪"
+            content.title = "Время тренировки"
             content.body = profile.name.isEmpty ? "По плану тренировка. Открой Flante — тренер уже готов." : "\(profile.name), по плану тренировка. Открой Flante — тренер уже готов."
             content.sound = .default
             let trigger = UNCalendarNotificationTrigger(dateMatching: comps, repeats: true)

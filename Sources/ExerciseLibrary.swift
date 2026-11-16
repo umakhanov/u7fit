@@ -380,7 +380,7 @@ struct RecoveryCard: View {
         let overall = all.isEmpty ? 1 : all.reduce(0) { $0 + $1.percent } / Double(all.count)
         return Card(padding: 16) {
             VStack(alignment: .leading, spacing: 14) {
-                SectionLabel(title: "Восстановление")
+                Text("Восстановление").font(.headline).foregroundStyle(Theme.text)
                 HStack(spacing: 16) {
                     ZStack {
                         Circle().stroke(Theme.card2, lineWidth: 10)

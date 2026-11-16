@@ -15,7 +15,7 @@ struct AthleteView: View {
         NavigationStack {
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 14) {
-                    PageHeader(title: "Атлет", subtitle: "Профиль и журнал") {
+                    PageHeader(title: "Профиль", subtitle: "Прогресс и журнал") {
                         HeaderButton(icon: "gearshape.fill") { showSettings = true }
                     }
                     header
@@ -148,7 +148,7 @@ struct AthleteView: View {
                     if let pace = store.weeklyPace {
                         infoRow("Темп", "\(pace < 0 ? "−" : "+")\(fmt(abs(pace), 1)) кг за неделю")
                     }
-                    infoRow("Ещё предстоит", abs(goal - now) < 0.1 ? "цель достигнута 🎉" : "\(fmt(abs(goal - now), 1)) кг")
+                    infoRow("Ещё предстоит", abs(goal - now) < 0.1 ? "цель достигнута" : "\(fmt(abs(goal - now), 1)) кг")
                 }
                 Button { showWeight = true } label: {
                     HStack {

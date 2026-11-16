@@ -20,24 +20,23 @@ struct DashboardView: View {
     var body: some View {
         NavigationStack {
             ScrollView(showsIndicators: false) {
-                VStack(spacing: 14) {
+                VStack(spacing: 20) {
                     header
+                    todayCard
+                    quickActions
                     TasksCard(tab: $tab, onWeight: { showWeight = true }, onFood: { showFood = true })
+                    SectionLabel(title: "Неделя")
                     weekTraining
-                    calorieCard
-                    macrosCard
-                    HStack(spacing: 14) {
+                    SeasonCard()
+                    SectionLabel(title: "Тело")
+                    HStack(spacing: 12) {
                         weightCard
                         waterCard
                     }
                     StepsCard { showSteps = true }
-                    SeasonCard()
-                    quickActions
-                    aiCard
                     weekCard
-                    todayWorkouts
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, 20)
                 .padding(.bottom, 30)
                 .opacity(appeared ? 1 : 0)
                 .offset(y: appeared ? 0 : 20)
@@ -182,34 +181,84 @@ struct DashboardView: View {
 
     private var header: some View {
         HStack(alignment: .center, spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 6) {
-                    FlanteLogo(size: 16, showBall: false)
-                    Text("FLANTE").font(.system(size: 12, weight: .heavy)).kerning(3).foregroundStyle(Theme.accent)
-                }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(DF.string(Date(), "EEEE, d MMMM").capitalized)
+                    .font(.subheadline.weight(.medium)).foregroundStyle(Theme.text2)
                 Text(store.db.profile.name.isEmpty ? greeting : "Привет, \(store.db.profile.name)")
-                    .font(.system(size: 30, weight: .heavy, design: .rounded))
+                    .font(.system(size: 30, weight: .bold))
                     .foregroundStyle(Theme.text)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
-                Text(DF.string(Date(), "EEEE, d MMMM").capitalized)
-                    .font(.subheadline).foregroundStyle(Theme.text2)
             }
             Spacer()
             if store.workoutStreakDays > 0 {
                 HStack(spacing: 4) {
-                    Image(systemName: "flame.fill").foregroundStyle(Theme.accent)
-                    Text("\(store.workoutStreakDays)").font(.headline).foregroundStyle(Theme.text)
+                    Image(systemName: "flame.fill").foregroundStyle(Theme.kcal)
+                    Text("\(store.workoutStreakDays)").font(.subheadline.weight(.bold)).foregroundStyle(Theme.text)
                 }
-                .padding(.horizontal, 12).padding(.vertical, 8)
-                .background(Capsule().fill(Theme.card2))
+                .padding(.horizontal, 11).padding(.vertical, 7)
+                .background(Capsule().fill(Theme.card))
             }
             Button { tab = 4 } label: {
-                AvatarView(url: store.db.profile.avatarURL, name: store.db.profile.name.isEmpty ? store.login : store.db.profile.name, size: 44)
+                AvatarView(url: store.db.profile.avatarURL, name: store.db.profile.name.isEmpty ? store.login : store.db.profile.name, size: 46)
             }
             .buttonStyle(.plain)
         }
-        .padding(.top, 12)
+        .padding(.top, 10)
+    }
+
+    // MARK: Today
+
+    private var todayCard: some View {
+        let t = store.totals(on: today)
+        let burned = store.burned(on: today)
+        let goal = store.calorieGoal
+        let left = goal - t.kcal + burned
+        return Card(padding: 20) {
+            VStack(spacing: 20) {
+                HStack(spacing: 20) {
+                    ZStack {
+                        Circle().stroke(Theme.card2, lineWidth: 13)
+                        Circle()
+                            .trim(from: 0, to: CGFloat(min(max(t.kcal / max(goal + burned, 1), 0.001), 1)))
+                            .stroke(Theme.accent, style: StrokeStyle(lineWidth: 13, lineCap: .round))
+                            .rotationEffect(.degrees(-90))
+                            .animation(.spring(response: 0.8), value: t.kcal)
+                        VStack(spacing: 0) {
+                            Text(fmt(abs(left)))
+                                .font(.system(size: 30, weight: .bold, design: .rounded))
+                                .foregroundStyle(left >= 0 ? Theme.text : Theme.bad)
+                                .contentTransition(.numericText())
+                            Text(left >= 0 ? "ккал осталось" : "ккал сверху")
+                                .font(.caption).foregroundStyle(Theme.text2)
+                        }
+                    }
+                    .frame(width: 132, height: 132)
+                    VStack(alignment: .leading, spacing: 14) {
+                        todayLine("Съедено", t.kcal, Theme.accent)
+                        todayLine("Тренировки", burned, Theme.kcal)
+                        todayLine("Норма", goal, Theme.text3)
+                    }
+                    Spacer(minLength: 0)
+                }
+                HStack(spacing: 14) {
+                    MacroBar(title: "Белки", value: t.protein, goal: store.proteinGoal, color: Theme.protein)
+                    MacroBar(title: "Жиры", value: t.fat, goal: store.fatGoal, color: Theme.fat)
+                    MacroBar(title: "Углеводы", value: t.carbs, goal: store.carbsGoal, color: Theme.carbs)
+                }
+            }
+        }
+        .onTapGesture { tab = 1 }
+    }
+
+    private func todayLine(_ title: String, _ v: Double, _ c: Color) -> some View {
+        HStack(spacing: 10) {
+            RoundedRectangle(cornerRadius: 2).fill(c).frame(width: 4, height: 30)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(title).font(.caption).foregroundStyle(Theme.text2)
+                Text("\(fmt(v))").font(.system(size: 18, weight: .bold, design: .rounded)).foregroundStyle(Theme.text)
+            }
+        }
     }
 
     // MARK: Calories
@@ -306,7 +355,7 @@ struct DashboardView: View {
                 }
             }
         }
-        .onTapGesture { tab = 3 }
+        .onTapGesture { tab = 4 }
     }
 
     private func changeColor(_ change: Double) -> Color {
@@ -356,32 +405,30 @@ struct DashboardView: View {
     // MARK: Quick actions
 
     private var quickActions: some View {
-        HStack(spacing: 8) {
-            quickButton("Еда", icon: "fork.knife", color: Theme.kcal) { showFood = true }
-            quickButton("Скан", icon: "barcode.viewfinder", color: Theme.water) { showScanner = true }
-            quickButton("Трен.", icon: "dumbbell.fill", color: Theme.accent) { showWorkout = true }
-            quickButton("Вес", icon: "scalemass.fill", color: Theme.accent2) { showWeight = true }
+        HStack(spacing: 10) {
+            quickButton("Еда", icon: "fork.knife") { showFood = true }
+            quickButton("Скан", icon: "barcode.viewfinder") { showScanner = true }
+            quickButton("Фото", icon: "camera.fill") { showAICamera = true }
+            quickButton("Вес", icon: "scalemass.fill") { showWeight = true }
         }
     }
 
-    private func quickButton(_ title: String, icon: String, color: Color, action: @escaping () -> Void) -> some View {
+    private func quickButton(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
         Button {
             haptic(.medium)
             action()
         } label: {
             VStack(spacing: 8) {
-                ZStack {
-                    Circle().fill(color.opacity(0.18)).frame(width: 46, height: 46)
-                    Image(systemName: icon).font(.system(size: 18, weight: .bold)).foregroundStyle(color)
-                    Image(systemName: "plus.circle.fill").font(.system(size: 15))
-                        .foregroundStyle(.white, color).offset(x: 17, y: 17)
-                }
+                Image(systemName: icon).font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(Theme.accent)
+                    .frame(width: 46, height: 46)
+                    .background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(Theme.accent.opacity(Theme.isDark ? 0.14 : 0.10)))
                 Text(title).font(.caption.weight(.semibold)).foregroundStyle(Theme.text)
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 14)
-            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Theme.card))
-            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(Theme.stroke))
+            .padding(.vertical, 12)
+            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Theme.card))
+            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Theme.ink.opacity(Theme.isDark ? 0.07 : 0.05)))
         }
         .buttonStyle(.plain)
     }

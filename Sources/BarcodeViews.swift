@@ -337,7 +337,7 @@ struct ProductView: View {
         if let l = Level.of(product.fat, low: 3, high: 17.5), l != .medium { out.append(("Жиры: \(l.title)", l)) }
         if let l = Level.of(product.satFat, low: 1.5, high: 5), l == .high { out.append(("Насыщ. жиры: много", l)) }
         if let l = Level.of(product.salt, low: 0.3, high: 1.5), l != .medium { out.append(("Соль: \(l.title)", l)) }
-        if let p = product.protein, p >= 20 { out.append(("Много белка 💪", .low)) }
+        if let p = product.protein, p >= 20 { out.append(("Много белка", .low)) }
         if let f = product.fiber, f >= 6 { out.append(("Много клетчатки", .low)) }
         return out
     }

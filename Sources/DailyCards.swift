@@ -69,7 +69,7 @@ struct SeasonCard: View {
                             Text("Я обязуюсь сделать \(planned) \(word(planned)) на этой неделе")
                                 .font(.subheadline.weight(.bold)).foregroundStyle(Theme.text)
                                 .multilineTextAlignment(.leading)
-                            Text(store.pledgedThisWeek ? "Сделано \(weekDone) из \(planned). \(weekDone >= planned ? "Обещание выполнено 🔥" : "Держи слово!")"
+                            Text(store.pledgedThisWeek ? "Сделано \(weekDone) из \(planned). \(weekDone >= planned ? "Обещание выполнено" : "Держи слово!")"
                                                        : "Отметь, чтобы закрепить цель на неделю.")
                                 .font(.caption).foregroundStyle(Theme.text2)
                         }

@@ -156,7 +156,7 @@ enum Theme {
 }
 
 struct Card<Content: View>: View {
-    var padding: CGFloat = 16
+    var padding: CGFloat = 18
     @ViewBuilder var content: Content
     var body: some View {
         content
@@ -164,12 +164,12 @@ struct Card<Content: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
                 RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .fill(LinearGradient(colors: [Theme.card2, Theme.card], startPoint: .top, endPoint: .bottom))
+                    .fill(Theme.card)
+                    .shadow(color: .black.opacity(Theme.isDark ? 0 : 0.05), radius: 12, y: 4)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .stroke(LinearGradient(colors: [Theme.accent.opacity(Theme.isDark ? 0.28 : 0.18), Theme.ink.opacity(0.04), Theme.ink.opacity(0.02)],
-                                           startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
+                    .stroke(Theme.ink.opacity(Theme.isDark ? 0.07 : 0.05), lineWidth: 1)
             )
     }
 }
@@ -248,8 +248,7 @@ struct GradientButton: View {
             .foregroundStyle(Theme.onAccent)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 17)
-            .background(Theme.accentGradient, in: Capsule())
-            .shadow(color: Theme.accent.opacity(0.35), radius: 12, y: 6)
+            .background(Theme.accent, in: Capsule())
         }
         .buttonStyle(.plain)
     }
@@ -538,12 +537,11 @@ struct ArcShape: Shape {
 /// App background: deep base with soft accent glows.
 struct AppBackground: View {
     var body: some View {
-        ZStack {
+        ZStack(alignment: .top) {
             Theme.bg
-            RadialGradient(colors: [Theme.accent.opacity(Theme.isDark ? 0.28 : 0.16), .clear],
-                           center: .topLeading, startRadius: 10, endRadius: 420)
-            RadialGradient(colors: [Theme.accent2.opacity(Theme.isDark ? 0.12 : 0.08), .clear],
-                           center: UnitPoint(x: 1.1, y: 0.35), startRadius: 10, endRadius: 380)
+            LinearGradient(colors: [Theme.accent.opacity(Theme.isDark ? 0.16 : 0.10), .clear],
+                           startPoint: .top, endPoint: .bottom)
+                .frame(height: 340)
         }
         .ignoresSafeArea()
     }
@@ -559,9 +557,9 @@ struct PageHeader<Trailing: View>: View {
         HStack(alignment: .bottom, spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
                 if let subtitle {
-                    Text(subtitle.uppercased()).font(.system(size: 12, weight: .heavy)).kerning(1.6).foregroundStyle(Theme.accent)
+                    Text(subtitle).font(.subheadline.weight(.medium)).foregroundStyle(Theme.text2)
                 }
-                Text(title).font(.system(size: 34, weight: .heavy, design: .rounded)).foregroundStyle(Theme.text)
+                Text(title).font(.system(size: 32, weight: .bold)).foregroundStyle(Theme.text)
                     .lineLimit(1).minimumScaleFactor(0.7)
             }
             Spacer(minLength: 0)
@@ -577,8 +575,7 @@ struct SectionLabel: View {
     var trailing: String? = nil
     var body: some View {
         HStack(spacing: 8) {
-            Capsule().fill(Theme.glowGradient).frame(width: 14, height: 4)
-            Text(title.uppercased()).font(.system(size: 12, weight: .heavy)).kerning(1.4).foregroundStyle(Theme.text2)
+            Text(title).font(.system(size: 20, weight: .bold)).foregroundStyle(Theme.text)
             Spacer()
             if let trailing { Text(trailing).font(.caption.weight(.semibold)).foregroundStyle(Theme.text3) }
         }
@@ -598,10 +595,9 @@ struct HeaderButton: View {
             Image(systemName: icon)
                 .font(.system(size: 17, weight: .bold))
                 .frame(width: 44, height: 44)
-                .background(Circle().fill(filled ? AnyShapeStyle(Theme.accentGradient) : AnyShapeStyle(Theme.card)))
-                .overlay(Circle().stroke(Theme.stroke))
+                .background(Circle().fill(filled ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(Theme.card)))
+                .overlay(Circle().stroke(filled ? Color.clear : Theme.ink.opacity(0.07)))
                 .foregroundStyle(filled ? Theme.onAccent : Theme.text)
-                .shadow(color: filled ? Theme.accent.opacity(0.4) : .clear, radius: 10, y: 4)
         }
         .buttonStyle(.plain)
     }

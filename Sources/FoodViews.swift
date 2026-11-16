@@ -143,7 +143,7 @@ struct FoodView: View {
             VStack(alignment: .leading, spacing: 12) {
                 Button { withAnimation(.spring()) { showDetails.toggle() } } label: {
                     HStack {
-                        SectionLabel(title: "Баланс и микронутриенты")
+                        Text("Баланс и микронутриенты").font(.headline).foregroundStyle(Theme.text)
                         Image(systemName: showDetails ? "chevron.up" : "chevron.down").font(.caption.weight(.bold)).foregroundStyle(Theme.text3)
                     }
                 }

@@ -116,7 +116,7 @@ struct WeightView: View {
                         }
                     }
                     .frame(height: 10)
-                    Text(abs(toGoal) < 0.1 ? "Цель достигнута 🎉" : "До цели: \(fmt(abs(toGoal), 1)) кг")
+                    Text(abs(toGoal) < 0.1 ? "Цель достигнута" : "До цели: \(fmt(abs(toGoal), 1)) кг")
                         .font(.subheadline.weight(.semibold))
                 }
             }

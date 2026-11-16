@@ -44,10 +44,10 @@ struct WorkoutsView: View {
         HStack(spacing: 14) {
             ZStack {
                 Circle().fill(.white.opacity(0.18)).frame(width: 54, height: 54)
-                FlanteLogo(size: 30, color: .white, showBall: false)
+                FlanteLogo(size: 30, color: .white)
             }
             VStack(alignment: .leading, spacing: 3) {
-                Text("ИИ-тренер").font(.headline).foregroundStyle(Theme.onAccent)
+                Text("Тренер").font(.headline).foregroundStyle(Theme.onAccent)
                 Text("«Жим лёжа 3×12 по 100» — запишу и посчитаю. Спроси про технику или программу.")
                     .font(.caption).foregroundStyle(Theme.onAccent.opacity(0.85))
                     .fixedSize(horizontal: false, vertical: true)
@@ -86,7 +86,7 @@ struct WorkoutsView: View {
         let hasData = days.contains { $0.minutes > 0 }
         return Card(padding: 16) {
             VStack(alignment: .leading, spacing: 14) {
-                SectionLabel(title: "Последние 7 дней")
+                Text("Последние 7 дней").font(.headline).foregroundStyle(Theme.text)
                 HStack(spacing: 8) {
                     stat("\(week.count)", "трен.", "dumbbell.fill")
                     stat(fmt(week.reduce(0) { $0 + $1.durationMin }), "мин", "clock.fill")

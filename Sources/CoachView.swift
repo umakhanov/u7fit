@@ -29,7 +29,7 @@ struct CoachView: View {
                         if thinking {
                             VStack(alignment: .leading, spacing: 6) {
                                 HStack(spacing: 8) {
-                                    FlanteLogo(size: 16, showBall: false)
+                                    FlanteLogo(size: 16)
                                     Text(slowHint ? "Подожди чуть-чуть, ещё думаю…" : "Тренер печатает")
                                         .font(.caption).foregroundStyle(Theme.text2)
                                     TypingDots()
@@ -82,7 +82,7 @@ struct CoachView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 14) {
-            FlanteLogo(size: 30, showBall: false)
+            FlanteLogo(size: 30)
                 .padding(.top, messages.isEmpty ? 30 : 6)
             Text(store.db.profile.name.isEmpty ? "Над чем поработаем сегодня?" : "Привет, \(store.db.profile.name), над чем поработаем сегодня?")
                 .font(.system(size: 28, weight: .heavy))
@@ -282,7 +282,7 @@ struct CoachView: View {
                 await MainActor.run {
                     thinking = false
                     let msg = error.localizedDescription
-                    let text = msg.contains("Сессия") ? msg : "Временная ошибка, повтори через 5 минут 🙏"
+                    let text = msg.contains("Сессия") ? msg : "Временная ошибка, повтори через 5 минут"
                     withAnimation { messages.append(CoachMessage(role: "assistant", text: text)) }
                 }
             }
