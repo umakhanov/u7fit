@@ -1,0 +1,337 @@
+import SwiftUI
+import Charts
+
+struct DashboardView: View {
+    @EnvironmentObject var store: Store
+    @Binding var tab: Int
+    @State private var showFood = false
+    @State private var showWorkout = false
+    @State private var showWeight = false
+    @State private var appeared = false
+
+    private var today: Date { Date() }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 14) {
+                    header
+                    calorieCard
+                    macrosCard
+                    HStack(spacing: 14) {
+                        weightCard
+                        waterCard
+                    }
+                    quickActions
+                    weekCard
+                    todayWorkouts
+                }
+                .padding(.horizontal, 16)
+                .padding(.bottom, 30)
+                .opacity(appeared ? 1 : 0)
+                .offset(y: appeared ? 0 : 20)
+            }
+            .background(backgroundGlow)
+            .toolbar(.hidden, for: .navigationBar)
+            .onAppear { withAnimation(.easeOut(duration: 0.5)) { appeared = true } }
+            .sheet(isPresented: $showFood) { AddFoodSheet(date: Date(), meal: MealType.byTime()).environmentObject(store) }
+            .sheet(isPresented: $showWorkout) { EditWorkoutSheet(workout: nil).environmentObject(store) }
+            .sheet(isPresented: $showWeight) { AddWeightSheet().environmentObject(store) }
+        }
+    }
+
+    private var backgroundGlow: some View {
+        ZStack {
+            Theme.bg
+            Circle().fill(Theme.accent.opacity(0.35)).frame(width: 320).blur(radius: 120).offset(x: -120, y: -380)
+            Circle().fill(Theme.accent2.opacity(0.25)).frame(width: 280).blur(radius: 120).offset(x: 150, y: -300)
+        }
+        .ignoresSafeArea()
+    }
+
+    // MARK: Header
+
+    private var greeting: String {
+        let h = Calendar.current.component(.hour, from: Date())
+        switch h {
+        case 5..<12: return "Доброе утро"
+        case 12..<17: return "Добрый день"
+        case 17..<23: return "Добрый вечер"
+        default: return "Доброй ночи"
+        }
+    }
+
+    private var header: some View {
+        HStack(alignment: .center) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(DF.string(Date(), "EEEE, d MMMM").capitalized)
+                    .font(.subheadline).foregroundStyle(Theme.text2)
+                Text(store.db.profile.name.isEmpty ? greeting : "\(greeting), \(store.db.profile.name)")
+                    .font(.system(size: 28, weight: .bold, design: .rounded))
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.7)
+            }
+            Spacer()
+            if store.workoutStreakDays > 0 {
+                HStack(spacing: 4) {
+                    Image(systemName: "flame.fill").foregroundStyle(Theme.kcal)
+                    Text("\(store.workoutStreakDays)").font(.headline)
+                }
+                .padding(.horizontal, 12).padding(.vertical, 8)
+                .background(Capsule().fill(Theme.card2))
+            }
+        }
+        .padding(.top, 12)
+    }
+
+    // MARK: Calories
+
+    private var calorieCard: some View {
+        let t = store.totals(on: today)
+        let burned = store.burned(on: today)
+        let goal = store.calorieGoal
+        let left = goal - t.kcal + burned
+        return Card(padding: 20) {
+            HStack(spacing: 18) {
+                ZStack {
+                    RingView(progress: t.kcal / max(goal + burned, 1),
+                             colors: [Theme.kcal, Theme.accent2, Theme.accent], lineWidth: 16)
+                    VStack(spacing: 2) {
+                        Text(fmt(abs(left)))
+                            .font(.system(size: 30, weight: .heavy, design: .rounded))
+                            .contentTransition(.numericText())
+                        Text(left >= 0 ? "осталось" : "перебор")
+                            .font(.caption).foregroundStyle(left >= 0 ? Theme.text2 : Theme.bad)
+                    }
+                }
+                .frame(width: 140, height: 140)
+
+                VStack(alignment: .leading, spacing: 14) {
+                    statLine(icon: "fork.knife", color: Theme.kcal, title: "Съедено", value: t.kcal)
+                    statLine(icon: "flame.fill", color: Theme.accent2, title: "Сожжено", value: burned)
+                    statLine(icon: "target", color: Theme.accent, title: "Цель", value: goal)
+                }
+            }
+        }
+        .onTapGesture { tab = 1 }
+    }
+
+    private func statLine(icon: String, color: Color, title: String, value: Double) -> some View {
+        HStack(spacing: 10) {
+            IconBadge(system: icon, color: color, size: 34)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(title).font(.caption).foregroundStyle(Theme.text2)
+                Text("\(fmt(value)) ккал").font(.subheadline.weight(.bold))
+            }
+        }
+    }
+
+    // MARK: Macros
+
+    private var macrosCard: some View {
+        let t = store.totals(on: today)
+        return Card {
+            HStack(spacing: 14) {
+                MacroBar(title: "Белки", value: t.protein, goal: store.proteinGoal, color: Theme.protein)
+                MacroBar(title: "Жиры", value: t.fat, goal: store.fatGoal, color: Theme.fat)
+                MacroBar(title: "Углеводы", value: t.carbs, goal: store.carbsGoal, color: Theme.carbs)
+            }
+        }
+    }
+
+    // MARK: Weight
+
+    private var weightCard: some View {
+        let weights = Array(store.sortedWeights.suffix(14))
+        let change = store.currentWeight - store.startWeight
+        return Card {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    IconBadge(system: "scalemass.fill", color: Theme.accent, size: 30)
+                    Spacer()
+                    if weights.count > 1 {
+                        Text("\(change > 0 ? "+" : "")\(fmt(change, 1))")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(changeColor(change))
+                            .padding(.horizontal, 8).padding(.vertical, 4)
+                            .background(Capsule().fill(changeColor(change).opacity(0.15)))
+                    }
+                }
+                HStack(alignment: .firstTextBaseline, spacing: 3) {
+                    Text(fmt(store.currentWeight, 1)).font(.system(size: 26, weight: .heavy, design: .rounded))
+                    Text("кг").font(.caption).foregroundStyle(Theme.text2)
+                }
+                if weights.count > 1 {
+                    let minY = (weights.map(\.kg).min() ?? 0) - 0.5
+                    let maxY = (weights.map(\.kg).max() ?? 0) + 0.5
+                    Chart(weights) { w in
+                        LineMark(x: .value("d", w.date), y: .value("kg", w.kg))
+                            .interpolationMethod(.catmullRom)
+                            .foregroundStyle(Theme.accentGradient)
+                            .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                    }
+                    .chartXAxis(.hidden).chartYAxis(.hidden)
+                    .chartYScale(domain: minY...maxY)
+                    .frame(height: 34)
+                } else {
+                    Text("Вес").font(.caption).foregroundStyle(Theme.text2).frame(height: 34, alignment: .bottomLeading)
+                }
+            }
+        }
+        .onTapGesture { tab = 3 }
+    }
+
+    private func changeColor(_ change: Double) -> Color {
+        let goal = store.db.profile.goal
+        if abs(change) < 0.05 { return Theme.text2 }
+        switch goal {
+        case .lose: return change < 0 ? Theme.good : Theme.bad
+        case .gain: return change > 0 ? Theme.good : Theme.bad
+        case .maintain: return abs(change) < 1 ? Theme.good : Theme.fat
+        }
+    }
+
+    // MARK: Water
+
+    private var waterCard: some View {
+        let ml = store.water(on: today)
+        let goal = store.db.profile.waterGoalMl
+        let p = min(ml / max(goal, 1), 1)
+        return Card {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    IconBadge(system: "drop.fill", color: Theme.water, size: 30)
+                    Spacer()
+                    Text("\(Int(p * 100))%").font(.caption.weight(.bold)).foregroundStyle(Theme.water)
+                }
+                HStack(alignment: .firstTextBaseline, spacing: 3) {
+                    Text(fmt(ml / 1000, 2)).font(.system(size: 26, weight: .heavy, design: .rounded))
+                    Text("/ \(fmt(goal / 1000, 1)) л").font(.caption).foregroundStyle(Theme.text2)
+                }
+                HStack(spacing: 8) {
+                    Button { haptic(); store.addWater(-250, day: today) } label: {
+                        Image(systemName: "minus").frame(maxWidth: .infinity, minHeight: 34)
+                            .background(RoundedRectangle(cornerRadius: 12).fill(Theme.card2))
+                    }
+                    Button { haptic(); store.addWater(250, day: today) } label: {
+                        Image(systemName: "plus").frame(maxWidth: .infinity, minHeight: 34)
+                            .background(RoundedRectangle(cornerRadius: 12).fill(Theme.water.opacity(0.25)))
+                    }
+                }
+                .font(.subheadline.weight(.bold))
+                .foregroundStyle(.white)
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    // MARK: Quick actions
+
+    private var quickActions: some View {
+        HStack(spacing: 10) {
+            quickButton("Еда", icon: "fork.knife", color: Theme.kcal) { showFood = true }
+            quickButton("Тренировка", icon: "dumbbell.fill", color: Theme.accent) { showWorkout = true }
+            quickButton("Вес", icon: "scalemass.fill", color: Theme.accent2) { showWeight = true }
+        }
+    }
+
+    private func quickButton(_ title: String, icon: String, color: Color, action: @escaping () -> Void) -> some View {
+        Button {
+            haptic(.medium)
+            action()
+        } label: {
+            VStack(spacing: 8) {
+                ZStack {
+                    Circle().fill(color.opacity(0.18)).frame(width: 46, height: 46)
+                    Image(systemName: icon).font(.system(size: 18, weight: .bold)).foregroundStyle(color)
+                    Image(systemName: "plus.circle.fill").font(.system(size: 15))
+                        .foregroundStyle(.white, color).offset(x: 17, y: 17)
+                }
+                Text(title).font(.caption.weight(.semibold)).foregroundStyle(.white)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 14)
+            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Theme.card))
+            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(Theme.stroke))
+        }
+        .buttonStyle(.plain)
+    }
+
+    // MARK: Week
+
+    private struct DayKcal: Identifiable {
+        let id = UUID()
+        let date: Date
+        let kcal: Double
+        let label: String
+    }
+
+    private var weekCard: some View {
+        let days: [DayKcal] = (0..<7).reversed().map { i in
+            let d = Date().adding(days: -i)
+            return DayKcal(date: d, kcal: store.totals(on: d).kcal, label: DF.string(d, "EE"))
+        }
+        let goal = store.calorieGoal
+        let avg = days.filter { $0.kcal > 0 }.map(\.kcal)
+        let avgValue = avg.isEmpty ? 0 : avg.reduce(0, +) / Double(avg.count)
+        return Card {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    Text("Калории за неделю").font(.headline)
+                    Spacer()
+                    Text("в среднем \(fmt(avgValue))").font(.caption).foregroundStyle(Theme.text2)
+                }
+                Chart {
+                    ForEach(days) { d in
+                        BarMark(x: .value("День", d.label), y: .value("ккал", d.kcal), width: .ratio(0.55))
+                            .foregroundStyle(
+                                d.kcal > goal * 1.05
+                                ? AnyShapeStyle(Theme.bad.gradient)
+                                : AnyShapeStyle(LinearGradient(colors: [Theme.accent2, Theme.accent], startPoint: .top, endPoint: .bottom))
+                            )
+                            .cornerRadius(6)
+                    }
+                    RuleMark(y: .value("Цель", goal))
+                        .foregroundStyle(Color.white.opacity(0.35))
+                        .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
+                }
+                .chartYAxis {
+                    AxisMarks(position: .leading) { _ in
+                        AxisGridLine().foregroundStyle(Color.white.opacity(0.05))
+                        AxisValueLabel().foregroundStyle(Theme.text3)
+                    }
+                }
+                .chartXAxis {
+                    AxisMarks { _ in AxisValueLabel().foregroundStyle(Theme.text2) }
+                }
+                .frame(height: 160)
+            }
+        }
+    }
+
+    // MARK: Workouts
+
+    private var todayWorkouts: some View {
+        let list = store.workouts(on: today)
+        let week = store.weekWorkouts
+        return Card {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    Text("Тренировки").font(.headline)
+                    Spacer()
+                    Text("за 7 дней: \(week.count) · \(fmt(week.reduce(0) { $0 + $1.durationMin })) мин")
+                        .font(.caption).foregroundStyle(Theme.text2)
+                }
+                if list.isEmpty {
+                    HStack(spacing: 12) {
+                        IconBadge(system: "figure.run", color: Theme.text2)
+                        Text("Сегодня ещё не было тренировок").font(.subheadline).foregroundStyle(Theme.text2)
+                    }
+                } else {
+                    ForEach(list) { w in WorkoutRow(workout: w) }
+                }
+            }
+        }
+        .onTapGesture { tab = 2 }
+    }
+}

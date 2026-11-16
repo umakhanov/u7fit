@@ -1,0 +1,371 @@
+import Foundation
+import SwiftUI
+
+struct DB: Codable {
+    var profile = Profile()
+    var onboarded = false
+    var foods: [FoodEntry] = []
+    var library: [FoodItem] = []
+    var workouts: [Workout] = []
+    var weights: [WeightEntry] = []
+    var water: [WaterEntry] = []
+}
+
+enum SyncStatus: Equatable {
+    case idle, syncing
+    case ok(Date)
+    case error(String)
+}
+
+struct APIError: LocalizedError {
+    var message: String
+    var errorDescription: String? { message }
+}
+
+final class Store: ObservableObject {
+    @Published var db: DB {
+        didSet {
+            save()
+            if !applyingRemote {
+                dirty = true
+                schedulePush()
+            }
+        }
+    }
+
+    // MARK: - Sync / account
+
+    static let api = URL(string: "https://umkh7.com/fit-api")!
+    private let defaults = UserDefaults.standard
+
+    @Published var token: String? = UserDefaults.standard.string(forKey: "u7fit.token") {
+        didSet { defaults.set(token, forKey: "u7fit.token") }
+    }
+    @Published var login: String = UserDefaults.standard.string(forKey: "u7fit.login") ?? "" {
+        didSet { defaults.set(login, forKey: "u7fit.login") }
+    }
+    @Published var syncStatus: SyncStatus = .idle
+
+    private var applyingRemote = false
+    private var pushWork: DispatchWorkItem?
+    private var lastServerUpdated: Double {
+        get { defaults.double(forKey: "u7fit.serverUpdated") }
+        set { defaults.set(newValue, forKey: "u7fit.serverUpdated") }
+    }
+    private var dirty: Bool {
+        get { defaults.bool(forKey: "u7fit.dirty") }
+        set { defaults.set(newValue, forKey: "u7fit.dirty") }
+    }
+
+    private func request(_ path: String, method: String = "GET", body: Data? = nil) async throws -> [String: Any] {
+        var req = URLRequest(url: Store.api.appendingPathComponent(path))
+        req.httpMethod = method
+        req.timeoutInterval = 20
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        if let token { req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        req.httpBody = body
+        let (data, resp) = try await URLSession.shared.data(for: req)
+        let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+        let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+        if code == 401 && path != "login" {
+            await MainActor.run { self.token = nil }
+            throw APIError(message: "Сессия истекла, войди снова")
+        }
+        guard (200..<300).contains(code) else {
+            throw APIError(message: json["error"] as? String ?? "Ошибка сервера (\(code))")
+        }
+        return json
+    }
+
+    @MainActor
+    func signIn(login: String, password: String) async throws {
+        let body = try JSONSerialization.data(withJSONObject: ["login": login, "password": password])
+        let json: [String: Any]
+        do {
+            json = try await request("login", method: "POST", body: body)
+        } catch let e as APIError {
+            throw e
+        } catch {
+            throw APIError(message: "Нет связи с сервером")
+        }
+        guard let t = json["token"] as? String else { throw APIError(message: "Ошибка входа") }
+        token = t
+        self.login = json["login"] as? String ?? login
+        lastServerUpdated = 0
+        // Новый вход: берём данные с сервера, если они там есть
+        let remote = try? await request("data")
+        if let remote, let payload = remote["data"], !(payload is NSNull),
+           let data = try? JSONSerialization.data(withJSONObject: payload),
+           let decoded = try? JSONDecoder().decode(DB.self, from: data) {
+            applyRemote(decoded, updated: remote["updated"] as? Double ?? 0)
+        } else {
+            dirty = true
+            await push()
+        }
+    }
+
+    @MainActor
+    func signOut() async {
+        pushWork?.cancel()
+        if dirty { await push() }
+        _ = try? await request("logout", method: "POST", body: Data("{}".utf8))
+        token = nil
+        lastServerUpdated = 0
+        dirty = false
+        applyingRemote = true
+        db = DB()
+        applyingRemote = false
+        syncStatus = .idle
+    }
+
+    @MainActor
+    private func applyRemote(_ remote: DB, updated: Double) {
+        applyingRemote = true
+        db = remote
+        applyingRemote = false
+        lastServerUpdated = updated
+        dirty = false
+        syncStatus = .ok(Date())
+    }
+
+    private func schedulePush() {
+        guard token != nil else { return }
+        pushWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            Task { await self?.push() }
+        }
+        pushWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: work)
+    }
+
+    @MainActor
+    func push() async {
+        guard token != nil else { return }
+        syncStatus = .syncing
+        do {
+            let encoded = try JSONEncoder().encode(db)
+            let obj = try JSONSerialization.jsonObject(with: encoded)
+            let body = try JSONSerialization.data(withJSONObject: ["data": obj])
+            let json = try await request("data", method: "POST", body: body)
+            lastServerUpdated = json["updated"] as? Double ?? Date().timeIntervalSince1970
+            dirty = false
+            syncStatus = .ok(Date())
+        } catch {
+            syncStatus = .error((error as? APIError)?.message ?? "Нет сети — сохраню позже")
+        }
+    }
+
+    @MainActor
+    func pull() async {
+        guard token != nil else { return }
+        if dirty { await push(); return }
+        do {
+            let json = try await request("data")
+            let updated = json["updated"] as? Double ?? 0
+            if let payload = json["data"], !(payload is NSNull) {
+                if updated > lastServerUpdated + 0.001,
+                   let data = try? JSONSerialization.data(withJSONObject: payload),
+                   let decoded = try? JSONDecoder().decode(DB.self, from: data) {
+                    applyRemote(decoded, updated: updated)
+                } else {
+                    syncStatus = .ok(Date())
+                }
+            } else {
+                dirty = true
+                await push()
+            }
+        } catch {
+            syncStatus = .error((error as? APIError)?.message ?? "Нет сети")
+        }
+    }
+
+    @MainActor
+    func syncNow() async {
+        if dirty { await push() } else { await pull() }
+    }
+
+    private static var fileURL: URL {
+        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("u7fit.json")
+    }
+
+    init() {
+        if let data = try? Data(contentsOf: Store.fileURL),
+           let decoded = try? JSONDecoder().decode(DB.self, from: data) {
+            db = decoded
+        } else {
+            db = DB()
+        }
+    }
+
+    private func save() {
+        let snapshot = db
+        DispatchQueue.global(qos: .utility).async {
+            if let data = try? JSONEncoder().encode(snapshot) {
+                try? data.write(to: Store.fileURL, options: .atomic)
+            }
+        }
+    }
+
+    // MARK: - Body metrics
+
+    var sortedWeights: [WeightEntry] { db.weights.sorted { $0.date < $1.date } }
+    var currentWeight: Double { sortedWeights.last?.kg ?? 70 }
+    var startWeight: Double { sortedWeights.first?.kg ?? currentWeight }
+
+    var age: Int {
+        max(10, Calendar.current.component(.year, from: Date()) - db.profile.birthYear)
+    }
+
+    var bmr: Double {
+        let p = db.profile
+        let base = 10 * currentWeight + 6.25 * p.heightCm - 5 * Double(age)
+        return p.sex == .male ? base + 5 : base - 161
+    }
+
+    var tdee: Double { bmr * db.profile.activity.factor }
+
+    var calorieGoal: Double {
+        if db.profile.customKcal > 0 { return db.profile.customKcal }
+        return max(1200, (tdee + db.profile.goal.adjust).rounded())
+    }
+
+    var proteinGoal: Double { (currentWeight * (db.profile.goal == .lose ? 2.0 : 1.8)).rounded() }
+    var fatGoal: Double { (currentWeight * 0.9).rounded() }
+    var carbsGoal: Double { max(0, ((calorieGoal - proteinGoal * 4 - fatGoal * 9) / 4).rounded()) }
+
+    var bmi: Double {
+        let h = db.profile.heightCm / 100
+        guard h > 0 else { return 0 }
+        return currentWeight / (h * h)
+    }
+
+    var bmiCategory: (String, Color) {
+        switch bmi {
+        case ..<18.5: return ("Недовес", Theme.water)
+        case 18.5..<25: return ("Норма", Theme.good)
+        case 25..<30: return ("Избыточный", Theme.fat)
+        default: return ("Ожирение", Theme.bad)
+        }
+    }
+
+    // MARK: - Food
+
+    func entries(on day: Date) -> [FoodEntry] {
+        db.foods.filter { $0.date.isSameDay(day) }.sorted { $0.date < $1.date }
+    }
+
+    func entries(on day: Date, meal: MealType) -> [FoodEntry] {
+        entries(on: day).filter { $0.meal == meal }
+    }
+
+    func totals(on day: Date) -> Macros {
+        entries(on: day).reduce(into: Macros()) { m, e in
+            m.kcal += e.kcal; m.protein += e.protein; m.fat += e.fat; m.carbs += e.carbs
+        }
+    }
+
+    func addFood(_ item: FoodItem, grams: Double, meal: MealType, day: Date) {
+        let date = combine(day: day)
+        db.foods.append(FoodEntry(date: date, meal: meal, name: item.name, grams: grams,
+                                  kcal100: item.kcal, p100: item.protein, f100: item.fat, c100: item.carbs))
+    }
+
+    func saveToLibrary(_ item: FoodItem) {
+        if let i = db.library.firstIndex(where: { $0.name.lowercased() == item.name.lowercased() }) {
+            db.library[i] = item
+        } else {
+            db.library.insert(item, at: 0)
+        }
+    }
+
+    func deleteFood(_ id: UUID) { db.foods.removeAll { $0.id == id } }
+
+    var recentFoods: [FoodItem] {
+        var seen = Set<String>()
+        var out: [FoodItem] = []
+        for e in db.foods.sorted(by: { $0.date > $1.date }) {
+            let key = e.name.lowercased()
+            if seen.contains(key) { continue }
+            seen.insert(key)
+            out.append(FoodItem(name: e.name, kcal: e.kcal100, protein: e.p100, fat: e.f100, carbs: e.c100, defaultGrams: e.grams))
+            if out.count >= 8 { break }
+        }
+        return out
+    }
+
+    // MARK: - Workouts
+
+    func workouts(on day: Date) -> [Workout] {
+        db.workouts.filter { $0.date.isSameDay(day) }.sorted { $0.date < $1.date }
+    }
+
+    func burned(on day: Date) -> Double {
+        workouts(on: day).reduce(0) { $0 + $1.calories }
+    }
+
+    func upsertWorkout(_ w: Workout) {
+        if let i = db.workouts.firstIndex(where: { $0.id == w.id }) {
+            db.workouts[i] = w
+        } else {
+            db.workouts.append(w)
+        }
+    }
+
+    func deleteWorkout(_ id: UUID) { db.workouts.removeAll { $0.id == id } }
+
+    func estimateCalories(type: WorkoutType, minutes: Double) -> Double {
+        (type.met * currentWeight * minutes / 60).rounded()
+    }
+
+    var weekWorkouts: [Workout] {
+        let from = Date().adding(days: -6).startOfDay
+        return db.workouts.filter { $0.date >= from }
+    }
+
+    var workoutStreakDays: Int {
+        var count = 0
+        var day = Date()
+        if workouts(on: day).isEmpty { day = day.adding(days: -1) }
+        while !workouts(on: day).isEmpty {
+            count += 1
+            day = day.adding(days: -1)
+        }
+        return count
+    }
+
+    // MARK: - Weight
+
+    func addWeight(_ kg: Double, date: Date) {
+        if let i = db.weights.firstIndex(where: { $0.date.isSameDay(date) }) {
+            db.weights[i].kg = kg
+            db.weights[i].date = date
+        } else {
+            db.weights.append(WeightEntry(date: date, kg: kg))
+        }
+    }
+
+    func deleteWeight(_ id: UUID) { db.weights.removeAll { $0.id == id } }
+
+    // MARK: - Water
+
+    func water(on day: Date) -> Double {
+        db.water.filter { $0.date.isSameDay(day) }.reduce(0) { $0 + $1.ml }
+    }
+
+    func addWater(_ ml: Double, day: Date) {
+        if ml < 0 {
+            let current = water(on: day)
+            guard current > 0 else { return }
+        }
+        db.water.append(WaterEntry(date: combine(day: day), ml: ml))
+    }
+
+    // MARK: - Utils
+
+    private func combine(day: Date) -> Date {
+        if day.isSameDay(Date()) { return Date() }
+        return Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: day) ?? day
+    }
+
+    func resetAll() { db = DB() }
+}

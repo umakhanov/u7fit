@@ -1,0 +1,279 @@
+import Foundation
+import SwiftUI
+
+enum Sex: String, Codable, CaseIterable, Identifiable {
+    case male, female
+    var id: String { rawValue }
+    var title: String { self == .male ? "Мужской" : "Женский" }
+}
+
+enum Goal: String, Codable, CaseIterable, Identifiable {
+    case lose, maintain, gain
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .lose: return "Похудеть"
+        case .maintain: return "Держать вес"
+        case .gain: return "Набрать массу"
+        }
+    }
+    var adjust: Double {
+        switch self {
+        case .lose: return -450
+        case .maintain: return 0
+        case .gain: return 300
+        }
+    }
+}
+
+enum Activity: String, Codable, CaseIterable, Identifiable {
+    case minimal, light, moderate, high, extreme
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .minimal: return "Минимальная"
+        case .light: return "Лёгкая (1–3 трен.)"
+        case .moderate: return "Средняя (3–5 трен.)"
+        case .high: return "Высокая (6–7 трен.)"
+        case .extreme: return "Очень высокая"
+        }
+    }
+    var factor: Double {
+        switch self {
+        case .minimal: return 1.2
+        case .light: return 1.375
+        case .moderate: return 1.55
+        case .high: return 1.725
+        case .extreme: return 1.9
+        }
+    }
+}
+
+struct Profile: Codable, Equatable {
+    var name: String = ""
+    var sex: Sex = .male
+    var birthYear: Int = 2000
+    var heightCm: Double = 175
+    var goalWeight: Double = 70
+    var activity: Activity = .moderate
+    var goal: Goal = .maintain
+    var waterGoalMl: Double = 2500
+    var customKcal: Double = 0
+}
+
+enum MealType: String, Codable, CaseIterable, Identifiable {
+    case breakfast, lunch, dinner, snack
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .breakfast: return "Завтрак"
+        case .lunch: return "Обед"
+        case .dinner: return "Ужин"
+        case .snack: return "Перекус"
+        }
+    }
+    var icon: String {
+        switch self {
+        case .breakfast: return "sunrise.fill"
+        case .lunch: return "sun.max.fill"
+        case .dinner: return "moon.stars.fill"
+        case .snack: return "carrot.fill"
+        }
+    }
+    var color: Color {
+        switch self {
+        case .breakfast: return Color(hex: 0xFFB13D)
+        case .lunch: return Color(hex: 0xFF7A45)
+        case .dinner: return Color(hex: 0x8B5CFF)
+        case .snack: return Color(hex: 0x3DDC97)
+        }
+    }
+    static func byTime(_ d: Date = Date()) -> MealType {
+        let h = Calendar.current.component(.hour, from: d)
+        switch h {
+        case 5..<11: return .breakfast
+        case 11..<16: return .lunch
+        case 16..<22: return .dinner
+        default: return .snack
+        }
+    }
+}
+
+struct FoodItem: Codable, Identifiable, Hashable {
+    var id = UUID()
+    var name: String
+    var kcal: Double
+    var protein: Double
+    var fat: Double
+    var carbs: Double
+    var defaultGrams: Double = 100
+}
+
+struct Macros {
+    var kcal: Double = 0
+    var protein: Double = 0
+    var fat: Double = 0
+    var carbs: Double = 0
+}
+
+struct FoodEntry: Codable, Identifiable, Hashable {
+    var id = UUID()
+    var date: Date
+    var meal: MealType
+    var name: String
+    var grams: Double
+    var kcal100: Double
+    var p100: Double
+    var f100: Double
+    var c100: Double
+
+    var kcal: Double { kcal100 * grams / 100 }
+    var protein: Double { p100 * grams / 100 }
+    var fat: Double { f100 * grams / 100 }
+    var carbs: Double { c100 * grams / 100 }
+}
+
+enum WorkoutType: String, Codable, CaseIterable, Identifiable {
+    case strength, cardio, run, walk, cycling, swim, martial, yoga, other
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .strength: return "Силовая"
+        case .cardio: return "Кардио"
+        case .run: return "Бег"
+        case .walk: return "Ходьба"
+        case .cycling: return "Велосипед"
+        case .swim: return "Плавание"
+        case .martial: return "Единоборства"
+        case .yoga: return "Растяжка"
+        case .other: return "Другое"
+        }
+    }
+    var icon: String {
+        switch self {
+        case .strength: return "dumbbell.fill"
+        case .cardio: return "heart.fill"
+        case .run: return "figure.run"
+        case .walk: return "figure.walk"
+        case .cycling: return "bicycle"
+        case .swim: return "figure.pool.swim"
+        case .martial: return "figure.boxing"
+        case .yoga: return "figure.mind.and.body"
+        case .other: return "bolt.fill"
+        }
+    }
+    var color: Color {
+        switch self {
+        case .strength: return Color(hex: 0x8B5CFF)
+        case .cardio: return Color(hex: 0xFF4D8D)
+        case .run: return Color(hex: 0xFF7A45)
+        case .walk: return Color(hex: 0x3DDC97)
+        case .cycling: return Color(hex: 0xFFC83D)
+        case .swim: return Color(hex: 0x3DC8FF)
+        case .martial: return Color(hex: 0xFF5A6E)
+        case .yoga: return Color(hex: 0xB98CFF)
+        case .other: return Color(hex: 0x4D9BFF)
+        }
+    }
+    var met: Double {
+        switch self {
+        case .strength: return 5.0
+        case .cardio: return 7.0
+        case .run: return 9.8
+        case .walk: return 3.8
+        case .cycling: return 7.5
+        case .swim: return 7.0
+        case .martial: return 9.0
+        case .yoga: return 2.8
+        case .other: return 5.0
+        }
+    }
+}
+
+struct WorkoutSet: Codable, Identifiable, Hashable {
+    var id = UUID()
+    var reps: Double = 10
+    var weight: Double = 0
+}
+
+struct ExerciseEntry: Codable, Identifiable, Hashable {
+    var id = UUID()
+    var name: String
+    var sets: [WorkoutSet] = [WorkoutSet()]
+    var volume: Double { sets.reduce(0) { $0 + $1.reps * $1.weight } }
+}
+
+struct Workout: Codable, Identifiable, Hashable {
+    var id = UUID()
+    var date: Date
+    var type: WorkoutType
+    var title: String
+    var durationMin: Double
+    var calories: Double
+    var exercises: [ExerciseEntry]
+    var note: String = ""
+
+    var displayTitle: String { title.isEmpty ? type.title : title }
+    var volume: Double { exercises.reduce(0) { $0 + $1.volume } }
+    var setsCount: Int { exercises.reduce(0) { $0 + $1.sets.count } }
+}
+
+struct WeightEntry: Codable, Identifiable, Hashable {
+    var id = UUID()
+    var date: Date
+    var kg: Double
+}
+
+struct WaterEntry: Codable, Identifiable, Hashable {
+    var id = UUID()
+    var date: Date
+    var ml: Double
+}
+
+enum Presets {
+    static let foods: [FoodItem] = [
+        FoodItem(name: "Говядина варёная", kcal: 254, protein: 25.8, fat: 16.8, carbs: 0, defaultGrams: 150),
+        FoodItem(name: "Куриная грудка варёная", kcal: 137, protein: 29.8, fat: 1.8, carbs: 0.5, defaultGrams: 150),
+        FoodItem(name: "Свинина нежирная", kcal: 142, protein: 19.4, fat: 7.1, carbs: 0, defaultGrams: 150),
+        FoodItem(name: "Филе индейки", kcal: 112, protein: 24, fat: 1.5, carbs: 0, defaultGrams: 150),
+        FoodItem(name: "Лосось", kcal: 208, protein: 20, fat: 13, carbs: 0, defaultGrams: 150),
+        FoodItem(name: "Треска", kcal: 82, protein: 17.7, fat: 0.7, carbs: 0, defaultGrams: 150),
+        FoodItem(name: "Тунец консервированный", kcal: 96, protein: 21, fat: 1, carbs: 0, defaultGrams: 100),
+        FoodItem(name: "Яйцо куриное", kcal: 157, protein: 12.7, fat: 11.5, carbs: 0.7, defaultGrams: 55),
+        FoodItem(name: "Творог 5%", kcal: 121, protein: 17.2, fat: 5, carbs: 1.8, defaultGrams: 200),
+        FoodItem(name: "Греческий йогурт 2%", kcal: 73, protein: 10, fat: 2, carbs: 3.6, defaultGrams: 150),
+        FoodItem(name: "Молоко 2,5%", kcal: 52, protein: 2.8, fat: 2.5, carbs: 4.7, defaultGrams: 250),
+        FoodItem(name: "Кефир 1%", kcal: 40, protein: 3, fat: 1, carbs: 4, defaultGrams: 250),
+        FoodItem(name: "Сыр твёрдый", kcal: 356, protein: 25, fat: 28, carbs: 0, defaultGrams: 30),
+        FoodItem(name: "Гречка варёная", kcal: 110, protein: 4.2, fat: 1.1, carbs: 21.3, defaultGrams: 200),
+        FoodItem(name: "Рис варёный", kcal: 116, protein: 2.2, fat: 0.5, carbs: 24.9, defaultGrams: 200),
+        FoodItem(name: "Овсянка на воде", kcal: 88, protein: 3, fat: 1.7, carbs: 15, defaultGrams: 250),
+        FoodItem(name: "Макароны варёные", kcal: 158, protein: 5.8, fat: 0.9, carbs: 30.9, defaultGrams: 200),
+        FoodItem(name: "Картофель варёный", kcal: 82, protein: 2, fat: 0.4, carbs: 16.7, defaultGrams: 200),
+        FoodItem(name: "Хлеб белый", kcal: 265, protein: 8.1, fat: 3.2, carbs: 49, defaultGrams: 30),
+        FoodItem(name: "Хлеб ржаной", kcal: 200, protein: 6.6, fat: 1.2, carbs: 40, defaultGrams: 30),
+        FoodItem(name: "Банан", kcal: 96, protein: 1.5, fat: 0.2, carbs: 21.8, defaultGrams: 120),
+        FoodItem(name: "Яблоко", kcal: 47, protein: 0.4, fat: 0.4, carbs: 9.8, defaultGrams: 180),
+        FoodItem(name: "Огурец", kcal: 15, protein: 0.8, fat: 0.1, carbs: 2.8, defaultGrams: 100),
+        FoodItem(name: "Помидор", kcal: 20, protein: 1.1, fat: 0.2, carbs: 3.7, defaultGrams: 100),
+        FoodItem(name: "Авокадо", kcal: 160, protein: 2, fat: 14.7, carbs: 8.5, defaultGrams: 100),
+        FoodItem(name: "Грецкие орехи", kcal: 654, protein: 15.2, fat: 65.2, carbs: 7, defaultGrams: 30),
+        FoodItem(name: "Арахисовая паста", kcal: 588, protein: 25, fat: 50, carbs: 20, defaultGrams: 20),
+        FoodItem(name: "Оливковое масло", kcal: 898, protein: 0, fat: 99.8, carbs: 0, defaultGrams: 10),
+        FoodItem(name: "Протеин сывороточный", kcal: 380, protein: 75, fat: 5, carbs: 8, defaultGrams: 30),
+        FoodItem(name: "Сахар", kcal: 399, protein: 0, fat: 0, carbs: 99.8, defaultGrams: 10),
+        FoodItem(name: "Кола", kcal: 42, protein: 0, fat: 0, carbs: 10.6, defaultGrams: 330),
+        FoodItem(name: "Пицца", kcal: 266, protein: 11, fat: 10, carbs: 33, defaultGrams: 250),
+        FoodItem(name: "Шаурма", kcal: 215, protein: 10, fat: 11, carbs: 19, defaultGrams: 350),
+        FoodItem(name: "Борщ", kcal: 49, protein: 1.1, fat: 2.2, carbs: 6.7, defaultGrams: 300),
+        FoodItem(name: "Наси горенг", kcal: 168, protein: 6, fat: 6.5, carbs: 22, defaultGrams: 300),
+    ]
+
+    static let exercises: [String] = [
+        "Жим лёжа", "Жим гантелей на наклонной", "Разведения гантелей", "Отжимания на брусьях", "Отжимания",
+        "Подтягивания", "Тяга штанги в наклоне", "Тяга верхнего блока", "Тяга гантели одной рукой", "Становая тяга",
+        "Приседания со штангой", "Жим ногами", "Выпады", "Разгибания ног", "Сгибания ног", "Подъёмы на носки",
+        "Жим стоя", "Махи гантелями в стороны", "Подъём на бицепс", "Молотки", "Французский жим", "Разгибания на блоке",
+        "Планка", "Скручивания", "Подъём ног в висе", "Берпи", "Скакалка", "Бег", "Велотренажёр", "Гребной тренажёр"
+    ]
+}
