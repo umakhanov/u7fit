@@ -934,7 +934,7 @@ struct AppearancePicker: View {
                         theme.accent = a
                     } label: {
                         HStack(spacing: 10) {
-                            Circle().fill(a == .red ? Color(hex: 0xE5333A) : Color(hex: 0x3E6BFF)).frame(width: 22, height: 22)
+                            Circle().fill(LinearGradient(colors: a.swatch, startPoint: .topLeading, endPoint: .bottomTrailing)).frame(width: 22, height: 22)
                             Text(a.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
                             Spacer(minLength: 0)
                         }

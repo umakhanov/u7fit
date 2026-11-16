@@ -18,9 +18,22 @@ enum AppearanceMode: String, CaseIterable, Identifiable {
 }
 
 enum AccentChoice: String, CaseIterable, Identifiable {
-    case red, blue
+    case blue, green, red
     var id: String { rawValue }
-    var title: String { self == .red ? "Тёмно-красный" : "Тёмно-синий" }
+    var title: String {
+        switch self {
+        case .blue: return "Синий"
+        case .green: return "Зелёный"
+        case .red: return "Красный"
+        }
+    }
+    var swatch: [Color] {
+        switch self {
+        case .blue: return [Color(hex: 0x6C9BFF), Color(hex: 0x2F5BFF)]
+        case .green: return [Color(hex: 0x4BE3A0), Color(hex: 0x10A86B)]
+        case .red: return [Color(hex: 0xFF5A5F), Color(hex: 0xC61F27)]
+        }
+    }
 }
 
 /// User-selectable look. Theme reads from it; the root view is rebuilt when it changes.
@@ -30,13 +43,13 @@ final class ThemeSettings: ObservableObject {
         didSet { UserDefaults.standard.set(mode.rawValue, forKey: "flante.mode") }
     }
     @Published var accent: AccentChoice {
-        didSet { UserDefaults.standard.set(accent.rawValue, forKey: "flante.accent") }
+        didSet { UserDefaults.standard.set(accent.rawValue, forKey: "flante.accent.v2") }
     }
     var lastTab = 0
 
     private init() {
         mode = AppearanceMode(rawValue: UserDefaults.standard.string(forKey: "flante.mode") ?? "") ?? .dark
-        accent = AccentChoice(rawValue: UserDefaults.standard.string(forKey: "flante.accent") ?? "") ?? .red
+        accent = AccentChoice(rawValue: UserDefaults.standard.string(forKey: "flante.accent.v2") ?? "") ?? .blue
     }
 
     var key: String { mode.rawValue + accent.rawValue }
@@ -44,25 +57,52 @@ final class ThemeSettings: ObservableObject {
 
 enum Theme {
     static var isDark: Bool { ThemeSettings.shared.mode == .dark }
-    static var isBlue: Bool { ThemeSettings.shared.accent == .blue }
+    static var choice: AccentChoice { ThemeSettings.shared.accent }
+    static var isBlue: Bool { choice == .blue }
 
-    // Surfaces
+    // Surfaces (slightly tinted by the accent)
     static var bg: Color {
-        if isDark { return Color(hex: isBlue ? 0x04070F : 0x000000) }
-        return Color(hex: isBlue ? 0xF0F3FA : 0xF6F2EA)
+        if isDark {
+            switch choice {
+            case .blue: return Color(hex: 0x05070E)
+            case .green: return Color(hex: 0x040907)
+            case .red: return Color(hex: 0x080506)
+            }
+        }
+        switch choice {
+        case .blue: return Color(hex: 0xEEF2FA)
+        case .green: return Color(hex: 0xEDF5F0)
+        case .red: return Color(hex: 0xF6F1EE)
+        }
     }
     static var card: Color {
-        if isDark { return Color(hex: isBlue ? 0x0D1322 : 0x131210) }
+        if isDark {
+            switch choice {
+            case .blue: return Color(hex: 0x0D1220)
+            case .green: return Color(hex: 0x0B1410)
+            case .red: return Color(hex: 0x15100F)
+            }
+        }
         return Color(hex: 0xFFFFFF)
     }
     static var card2: Color {
-        if isDark { return Color(hex: isBlue ? 0x162038 : 0x1D1B18) }
-        return Color(hex: isBlue ? 0xE4E9F4 : 0xEEE8DC)
+        if isDark {
+            switch choice {
+            case .blue: return Color(hex: 0x172036)
+            case .green: return Color(hex: 0x14231C)
+            case .red: return Color(hex: 0x231A18)
+            }
+        }
+        switch choice {
+        case .blue: return Color(hex: 0xE2E8F5)
+        case .green: return Color(hex: 0xDFEDE5)
+        case .red: return Color(hex: 0xEEE5E1)
+        }
     }
     /// Base ink colour for text and subtle overlays.
     static var ink: Color {
-        if isDark { return Color(hex: isBlue ? 0xE9EFFF : 0xF3EBD3) }
-        return Color(hex: isBlue ? 0x0C1430 : 0x1A160F)
+        if isDark { return Color(hex: 0xEEF1F8) }
+        return Color(hex: 0x0E1322)
     }
     static var text: Color { ink }
     static var text2: Color { ink.opacity(0.62) }
@@ -71,19 +111,38 @@ enum Theme {
     static let onAccent = Color.white
 
     // Accent
-    static var accent: Color { Color(hex: isBlue ? 0x3E6BFF : 0xE5333A) }
-    static var accent2: Color { Color(hex: isBlue ? 0x6E93FF : 0xFF6A4D) }
-    static var accentDark: Color { Color(hex: isBlue ? 0x14245E : 0x5C1418) }
+    static var accent: Color {
+        switch choice {
+        case .blue: return Color(hex: 0x4479FF)
+        case .green: return Color(hex: 0x1FC27D)
+        case .red: return Color(hex: 0xE5333A)
+        }
+    }
+    static var accent2: Color {
+        switch choice {
+        case .blue: return Color(hex: 0x38D0FF)
+        case .green: return Color(hex: 0xB7F04A)
+        case .red: return Color(hex: 0xFF8A4D)
+        }
+    }
+    static var accentDark: Color {
+        switch choice {
+        case .blue: return Color(hex: 0x132A6B)
+        case .green: return Color(hex: 0x0B4A30)
+        case .red: return Color(hex: 0x5C1418)
+        }
+    }
     static var accentGradient: LinearGradient {
-        LinearGradient(colors: isBlue ? [Color(hex: 0x4D78FF), Color(hex: 0x1F3FC4)] : [Color(hex: 0xF0444A), Color(hex: 0xC61F27)],
-                       startPoint: .topLeading, endPoint: .bottomTrailing)
+        LinearGradient(colors: choice.swatch, startPoint: .topLeading, endPoint: .bottomTrailing)
+    }
+    /// Two-tone accent → accent2 (for rings, charts, highlights).
+    static var glowGradient: LinearGradient {
+        LinearGradient(colors: [accent, accent2], startPoint: .leading, endPoint: .trailing)
     }
     /// Glow at the top of hero screens.
     static var heroGradient: LinearGradient {
-        let top = isBlue ? Color(hex: 0x173073) : Color(hex: 0x7A1A1E)
-        let mid = isBlue ? Color(hex: 0x0A1638) : Color(hex: 0x2A0A0C)
-        return LinearGradient(colors: isDark ? [top, mid, bg] : [accent.opacity(0.35), accent.opacity(0.08), bg],
-                              startPoint: .top, endPoint: .bottom)
+        LinearGradient(colors: [accent.opacity(isDark ? 0.45 : 0.30), accent.opacity(isDark ? 0.12 : 0.08), bg],
+                       startPoint: .top, endPoint: .bottom)
     }
 
     // Data colours
@@ -109,7 +168,7 @@ struct Card<Content: View>: View {
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .stroke(LinearGradient(colors: [Theme.ink.opacity(0.14), Theme.ink.opacity(0.03)],
+                    .stroke(LinearGradient(colors: [Theme.accent.opacity(Theme.isDark ? 0.28 : 0.18), Theme.ink.opacity(0.04), Theme.ink.opacity(0.02)],
                                            startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
             )
     }
@@ -470,5 +529,80 @@ struct ArcShape: Shape {
         p.addArc(center: CGPoint(x: rect.midX, y: rect.maxY - 8), radius: r,
                  startAngle: .degrees(180), endAngle: .degrees(360), clockwise: false)
         return p
+    }
+}
+
+
+// MARK: - Flante layout system
+
+/// App background: deep base with soft accent glows.
+struct AppBackground: View {
+    var body: some View {
+        ZStack {
+            Theme.bg
+            RadialGradient(colors: [Theme.accent.opacity(Theme.isDark ? 0.28 : 0.16), .clear],
+                           center: .topLeading, startRadius: 10, endRadius: 420)
+            RadialGradient(colors: [Theme.accent2.opacity(Theme.isDark ? 0.12 : 0.08), .clear],
+                           center: UnitPoint(x: 1.1, y: 0.35), startRadius: 10, endRadius: 380)
+        }
+        .ignoresSafeArea()
+    }
+}
+
+/// Large page title used instead of the system navigation title.
+struct PageHeader<Trailing: View>: View {
+    var title: String
+    var subtitle: String? = nil
+    @ViewBuilder var trailing: Trailing
+
+    var body: some View {
+        HStack(alignment: .bottom, spacing: 12) {
+            VStack(alignment: .leading, spacing: 3) {
+                if let subtitle {
+                    Text(subtitle.uppercased()).font(.system(size: 12, weight: .heavy)).kerning(1.6).foregroundStyle(Theme.accent)
+                }
+                Text(title).font(.system(size: 34, weight: .heavy, design: .rounded)).foregroundStyle(Theme.text)
+                    .lineLimit(1).minimumScaleFactor(0.7)
+            }
+            Spacer(minLength: 0)
+            trailing
+        }
+        .padding(.top, 8)
+    }
+}
+
+/// Small uppercase section label with an accent bar.
+struct SectionLabel: View {
+    var title: String
+    var trailing: String? = nil
+    var body: some View {
+        HStack(spacing: 8) {
+            Capsule().fill(Theme.glowGradient).frame(width: 14, height: 4)
+            Text(title.uppercased()).font(.system(size: 12, weight: .heavy)).kerning(1.4).foregroundStyle(Theme.text2)
+            Spacer()
+            if let trailing { Text(trailing).font(.caption.weight(.semibold)).foregroundStyle(Theme.text3) }
+        }
+    }
+}
+
+/// Round icon button for page headers.
+struct HeaderButton: View {
+    var icon: String
+    var filled = false
+    var action: () -> Void
+    var body: some View {
+        Button {
+            haptic()
+            action()
+        } label: {
+            Image(systemName: icon)
+                .font(.system(size: 17, weight: .bold))
+                .frame(width: 44, height: 44)
+                .background(Circle().fill(filled ? AnyShapeStyle(Theme.accentGradient) : AnyShapeStyle(Theme.card)))
+                .overlay(Circle().stroke(Theme.stroke))
+                .foregroundStyle(filled ? Theme.onAccent : Theme.text)
+                .shadow(color: filled ? Theme.accent.opacity(0.4) : .clear, radius: 10, y: 4)
+        }
+        .buttonStyle(.plain)
     }
 }

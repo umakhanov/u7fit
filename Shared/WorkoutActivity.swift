@@ -15,7 +15,7 @@ struct WorkoutActivityAttributes: ActivityAttributes {
     }
 
     var title: String
-    var blue: Bool
+    var accent: String   // blue / green / red
 }
 
 /// «Подход выполнен» button on the lock screen (iOS 17+). Runs inside the app process.

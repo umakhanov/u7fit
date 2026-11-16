@@ -15,6 +15,9 @@ struct AthleteView: View {
         NavigationStack {
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 14) {
+                    PageHeader(title: "Атлет", subtitle: "Профиль и журнал") {
+                        HeaderButton(icon: "gearshape.fill") { showSettings = true }
+                    }
                     header
                     weightProgress
                     YearMonthsCard(days: store.workoutDays)
@@ -24,15 +27,8 @@ struct AthleteView: View {
                 .padding(.horizontal, 16)
                 .padding(.bottom, 24)
             }
-            .background(Theme.bg.ignoresSafeArea())
-            .navigationTitle("Атлет")
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button { showSettings = true } label: {
-                        Image(systemName: "gearshape.fill").foregroundStyle(Theme.text2)
-                    }
-                }
-            }
+            .background(AppBackground())
+            .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $showSettings) { ProfileView().environmentObject(store) }
             .sheet(isPresented: $showPost) { NewPostSheet().environmentObject(store) }
             .sheet(isPresented: $showWeight) { WeightView().environmentObject(store) }
@@ -352,19 +348,37 @@ struct AvatarView: View {
     var size: CGFloat = 60
 
     var body: some View {
+        let ring = max(2.5, size * 0.045)
         ZStack {
-            Circle().fill(Theme.accentGradient)
-            Text(String(name.prefix(1)).uppercased())
-                .font(.system(size: size * 0.42, weight: .heavy)).foregroundStyle(Theme.onAccent)
+            Circle()
+                .stroke(AngularGradient(colors: [Theme.accent, Theme.accent2, Theme.accent], center: .center), lineWidth: ring)
+            Circle()
+                .fill(
+                    LinearGradient(colors: [Theme.accent.opacity(Theme.isDark ? 0.35 : 0.22), Theme.card2, Theme.accent2.opacity(0.18)],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing)
+                )
+                .padding(ring * 2)
+            Text(initials)
+                .font(.system(size: size * 0.36, weight: .heavy, design: .rounded))
+                .foregroundStyle(LinearGradient(colors: [Theme.text, Theme.accent2], startPoint: .top, endPoint: .bottom))
             if let url, let u = URL(string: url) {
                 AsyncImage(url: u) { phase in
-                    if case .success(let img) = phase { img.resizable().scaledToFill() }
+                    if case .success(let img) = phase {
+                        img.resizable().scaledToFill()
+                            .clipShape(Circle())
+                            .padding(ring * 2)
+                    }
                 }
             }
         }
         .frame(width: size, height: size)
-        .clipShape(Circle())
-        .overlay(Circle().stroke(Theme.stroke, lineWidth: 1))
+        .shadow(color: Theme.accent.opacity(0.35), radius: size * 0.12)
+    }
+
+    private var initials: String {
+        let parts = name.split(separator: " ").prefix(2)
+        let s = parts.compactMap { $0.first }.map { String($0) }.joined()
+        return (s.isEmpty ? "F" : s).uppercased()
     }
 
     static func square(_ image: UIImage, side: CGFloat) -> Data? {

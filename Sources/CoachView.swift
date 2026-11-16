@@ -51,13 +51,7 @@ struct CoachView: View {
                     if t { withAnimation { proxy.scrollTo("typing", anchor: .bottom) } }
                 }
             }
-            .background(
-                ZStack {
-                    Theme.bg
-                    Circle().fill(Theme.accent.opacity(0.28)).frame(width: 300).blur(radius: 120).offset(x: -120, y: -340)
-                }
-                .ignoresSafeArea()
-            )
+            .background(AppBackground())
             .safeAreaInset(edge: .bottom) { inputBar }
             .navigationTitle(messages.isEmpty ? "" : "Тренер")
             .navigationBarTitleDisplayMode(.inline)

@@ -12,8 +12,12 @@ struct FlanteWidgetsBundle: WidgetBundle {
 
 private let cream = Color(red: 0.953, green: 0.922, blue: 0.827)
 
-private func accent(_ blue: Bool) -> Color {
-    blue ? Color(red: 0.243, green: 0.42, blue: 1.0) : Color(red: 0.898, green: 0.2, blue: 0.227)
+private func accent(_ name: String) -> Color {
+    switch name {
+    case "green": return Color(red: 0.12, green: 0.76, blue: 0.49)
+    case "red": return Color(red: 0.898, green: 0.2, blue: 0.227)
+    default: return Color(red: 0.267, green: 0.475, blue: 1.0)
+    }
 }
 
 struct WorkoutLiveActivity: Widget {
@@ -23,7 +27,7 @@ struct WorkoutLiveActivity: Widget {
                 .activityBackgroundTint(Color.black.opacity(0.92))
                 .activitySystemActionForegroundColor(cream)
         } dynamicIsland: { context in
-            let a = accent(context.attributes.blue)
+            let a = accent(context.attributes.accent)
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     HStack(spacing: 8) {
@@ -70,7 +74,7 @@ private struct LockScreenView: View {
     let context: ActivityViewContext<WorkoutActivityAttributes>
 
     var body: some View {
-        let a = accent(context.attributes.blue)
+        let a = accent(context.attributes.accent)
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .center, spacing: 12) {
                 Image(systemName: "figure.strengthtraining.traditional")

@@ -42,7 +42,7 @@ struct DashboardView: View {
                 .opacity(appeared ? 1 : 0)
                 .offset(y: appeared ? 0 : 20)
             }
-            .background(backgroundGlow)
+            .background(AppBackground())
             .toolbar(.hidden, for: .navigationBar)
             .onAppear {
                 withAnimation(.easeOut(duration: 0.5)) { appeared = true }
@@ -188,7 +188,7 @@ struct DashboardView: View {
                     Text("FLANTE").font(.system(size: 12, weight: .heavy)).kerning(3).foregroundStyle(Theme.accent)
                 }
                 Text(store.db.profile.name.isEmpty ? greeting : "Привет, \(store.db.profile.name)")
-                    .font(.system(size: 30, weight: .heavy))
+                    .font(.system(size: 30, weight: .heavy, design: .rounded))
                     .foregroundStyle(Theme.text)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)

@@ -374,39 +374,72 @@ struct RecoveryCard: View {
     }
 
     var body: some View {
-        Card(padding: 16) {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    Rectangle().fill(Theme.accent).frame(width: 3, height: 14)
-                    Text("ВОССТАНОВЛЕНИЕ").font(.system(size: 12, weight: .heavy)).kerning(1.5).foregroundStyle(Theme.text2)
-                    Spacer()
-                    let ready = items.filter { $0.percent >= 0.99 }.count
-                    Text("\(ready) из \(items.count) готовы").font(.caption).foregroundStyle(Theme.text3)
-                }
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                    ForEach(items) { it in
-                        HStack(spacing: 10) {
-                            ZStack {
-                                Circle().stroke(Theme.card2, lineWidth: 4)
-                                Circle().trim(from: 0, to: CGFloat(it.percent))
-                                    .stroke(color(it.percent), style: StrokeStyle(lineWidth: 4, lineCap: .round))
-                                    .rotationEffect(.degrees(-90))
-                                Text("\(Int(it.percent * 100))").font(.system(size: 10, weight: .heavy)).foregroundStyle(Theme.text)
-                            }
-                            .frame(width: 34, height: 34)
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(it.group.title).font(.caption.weight(.bold)).foregroundStyle(Theme.text).lineLimit(1)
-                                Text(it.last == nil ? "свежие" : (it.percent >= 0.99 ? "готовы" : "восстанавливаются"))
-                                    .font(.system(size: 10)).foregroundStyle(color(it.percent))
-                            }
-                            Spacer(minLength: 0)
+        let all = items
+        let recovering = all.filter { $0.percent < 0.99 }.sorted { $0.percent < $1.percent }
+        let ready = all.filter { $0.percent >= 0.99 }
+        let overall = all.isEmpty ? 1 : all.reduce(0) { $0 + $1.percent } / Double(all.count)
+        return Card(padding: 16) {
+            VStack(alignment: .leading, spacing: 14) {
+                SectionLabel(title: "Восстановление")
+                HStack(spacing: 16) {
+                    ZStack {
+                        Circle().stroke(Theme.card2, lineWidth: 10)
+                        Circle().trim(from: 0, to: CGFloat(overall))
+                            .stroke(AngularGradient(colors: [color(overall), Theme.accent2, color(overall)], center: .center),
+                                    style: StrokeStyle(lineWidth: 10, lineCap: .round))
+                            .rotationEffect(.degrees(-90))
+                        VStack(spacing: 0) {
+                            Text("\(Int(overall * 100))%").font(.system(size: 22, weight: .heavy, design: .rounded)).foregroundStyle(Theme.text)
+                            Text("тело").font(.caption2).foregroundStyle(Theme.text3)
                         }
-                        .padding(8)
-                        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.card2.opacity(0.5)))
+                    }
+                    .frame(width: 86, height: 86)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(recovering.isEmpty ? "Готов на все 100" : "Можно тренировать")
+                            .font(.headline).foregroundStyle(Theme.text)
+                        Text(recovering.isEmpty
+                             ? "Все группы мышц восстановлены — выбирай любую тренировку."
+                             : "Лучше сегодня: " + ready.prefix(4).map { $0.group.title.lowercased() }.joined(separator: ", ") + ".")
+                            .font(.caption).foregroundStyle(Theme.text2)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                Text("Считаю по твоим тренировкам: крупным мышцам нужно ~72 ч, мелким ~48 ч.")
-                    .font(.caption2).foregroundStyle(Theme.text3)
+                if !recovering.isEmpty {
+                    VStack(spacing: 10) {
+                        ForEach(recovering) { it in
+                            let hoursLeft = max(0, (1 - it.percent) * it.group.recoveryHours)
+                            VStack(spacing: 5) {
+                                HStack {
+                                    Text(it.group.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                                    Spacer()
+                                    Text(hoursLeft < 1 ? "почти готово" : "ещё \(Int(hoursLeft.rounded())) ч")
+                                        .font(.caption.weight(.semibold)).foregroundStyle(color(it.percent))
+                                }
+                                GeometryReader { geo in
+                                    ZStack(alignment: .leading) {
+                                        Capsule().fill(Theme.card2)
+                                        Capsule().fill(LinearGradient(colors: [color(it.percent).opacity(0.7), color(it.percent)], startPoint: .leading, endPoint: .trailing))
+                                            .frame(width: max(6, geo.size.width * CGFloat(it.percent)))
+                                    }
+                                }
+                                .frame(height: 7)
+                            }
+                        }
+                    }
+                }
+                if !ready.isEmpty && !recovering.isEmpty {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 6) {
+                            ForEach(ready) { it in
+                                Label(it.group.title, systemImage: "checkmark")
+                                    .font(.caption.weight(.semibold))
+                                    .padding(.horizontal, 10).padding(.vertical, 6)
+                                    .background(Capsule().fill(Theme.good.opacity(0.14)))
+                                    .foregroundStyle(Theme.good)
+                            }
+                        }
+                    }
+                }
             }
         }
     }

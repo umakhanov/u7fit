@@ -157,7 +157,7 @@ final class WorkoutSession: ObservableObject {
         for a in ActivityKit.Activity<WorkoutActivityAttributes>.activities {
             Task { await a.end(dismissalPolicy: .immediate) }
         }
-        let attrs = WorkoutActivityAttributes(title: title, blue: ThemeSettings.shared.accent == .blue)
+        let attrs = WorkoutActivityAttributes(title: title, accent: ThemeSettings.shared.accent.rawValue)
         if let a = try? ActivityKit.Activity<WorkoutActivityAttributes>.request(attributes: attrs, contentState: state(), pushType: nil) {
             activityID = a.id
         }

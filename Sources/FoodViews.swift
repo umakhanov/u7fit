@@ -6,51 +6,36 @@ struct FoodView: View {
     @State private var addMeal: MealType? = nil
     @State private var showScanner = false
     @State private var showAI = false
+    @State private var showDetails = false
 
     var body: some View {
         NavigationStack {
-            List {
-                Section {
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 16) {
+                    PageHeader(title: "Питание", subtitle: DF.dayTitle(date)) {
+                        HStack(spacing: 8) {
+                            HeaderButton(icon: "barcode.viewfinder") { showScanner = true }
+                            HeaderButton(icon: "sparkles") { showAI = true }
+                            HeaderButton(icon: "plus", filled: true) { addMeal = MealType.byTime() }
+                        }
+                    }
                     WeekStrip(date: $date)
-                        .listRowBackground(Color.clear)
-                        .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
-                    summary
-                        .listRowBackground(Color.clear)
-                        .listRowInsets(EdgeInsets())
-                    NextMealCard(date: date, onScan: { showScanner = true }, onAdd: { addMeal = MealType.byTime() })
-                        .listRowBackground(Color.clear)
-                        .listRowInsets(EdgeInsets(top: 10, leading: 0, bottom: 0, trailing: 0))
-                }
-                .listRowSeparator(.hidden)
-
-                ForEach(MealType.allCases) { meal in
-                    mealSection(meal)
-                }
-            }
-            .listStyle(.insetGrouped)
-            .darkForm()
-            .navigationTitle("Питание")
-            .toolbar {
-                ToolbarItem(placement: .navigationBarLeading) {
-                    HStack(spacing: 14) {
-                        Button { showScanner = true } label: {
-                            Image(systemName: "barcode.viewfinder").font(.title3.weight(.semibold))
-                                .foregroundStyle(Theme.accentGradient)
-                        }
-                        Button { showAI = true } label: {
-                            Image(systemName: "sparkles").font(.title3.weight(.semibold))
-                                .foregroundStyle(LinearGradient(colors: [Color(hex: 0xFF6A4D), Color(hex: 0xB7262D)], startPoint: .top, endPoint: .bottom))
-                        }
+                    hero
+                    if Calendar.current.isDateInToday(date) {
+                        NextMealCard(date: date, onScan: { showScanner = true }, onAdd: { addMeal = MealType.byTime() })
                     }
-                }
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button { addMeal = MealType.byTime() } label: {
-                        Image(systemName: "plus.circle.fill").font(.title2)
-                            .symbolRenderingMode(.palette)
-                            .foregroundStyle(.white, Theme.accent)
+                    SectionLabel(title: "Приёмы пищи", trailing: "\(store.entries(on: date).count) записей")
+                        .padding(.top, 4)
+                    ForEach(MealType.allCases) { meal in
+                        MealCard(meal: meal, date: date) { addMeal = meal }
                     }
+                    details
                 }
+                .padding(.horizontal, 16)
+                .padding(.bottom, 24)
             }
+            .background(AppBackground())
+            .toolbar(.hidden, for: .navigationBar)
             .sheet(item: $addMeal) { meal in
                 AddFoodSheet(date: date, meal: meal).environmentObject(store)
             }
@@ -65,116 +50,212 @@ struct FoodView: View {
         }
     }
 
-    private var summary: some View {
+    // MARK: Hero
+
+    private var hero: some View {
         let t = store.totals(on: date)
-        let goal = store.calorieGoal
+        let workouts = store.burned(on: date)
+        let goal = store.calorieGoal + workouts
+        let left = goal - t.kcal
+        return Card(padding: 18) {
+            VStack(spacing: 18) {
+                HStack(spacing: 18) {
+                    ZStack {
+                        Circle().stroke(Theme.card2, lineWidth: 14)
+                        Circle()
+                            .trim(from: 0, to: CGFloat(min(max(t.kcal / max(goal, 1), 0.001), 1)))
+                            .stroke(AngularGradient(colors: [Theme.accent, Theme.accent2, Theme.accent], center: .center),
+                                    style: StrokeStyle(lineWidth: 14, lineCap: .round))
+                            .rotationEffect(.degrees(-90))
+                            .shadow(color: Theme.accent.opacity(0.5), radius: 8)
+                            .animation(.spring(response: 0.8), value: t.kcal)
+                        VStack(spacing: 0) {
+                            Text(fmt(abs(left))).font(.system(size: 30, weight: .heavy, design: .rounded))
+                                .foregroundStyle(left >= 0 ? Theme.text : Theme.bad)
+                                .contentTransition(.numericText())
+                            Text(left >= 0 ? "осталось" : "перебор").font(.caption).foregroundStyle(Theme.text2)
+                        }
+                    }
+                    .frame(width: 128, height: 128)
+                    VStack(alignment: .leading, spacing: 12) {
+                        heroRow("fork.knife", "Съедено", t.kcal, Theme.accent)
+                        heroRow("flame.fill", "Тренировки", workouts, Theme.kcal)
+                        heroRow("target", "Норма", store.calorieGoal, Theme.text2)
+                    }
+                }
+                HStack(spacing: 10) {
+                    macroTile("Белки", t.protein, store.proteinGoal, Theme.protein, priority: true)
+                    macroTile("Жиры", t.fat, store.fatGoal, Theme.fat)
+                    macroTile("Углеводы", t.carbs, store.carbsGoal, Theme.carbs)
+                }
+            }
+        }
+    }
+
+    private func heroRow(_ icon: String, _ title: String, _ v: Double, _ c: Color) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: icon).font(.system(size: 13, weight: .bold)).foregroundStyle(c)
+                .frame(width: 30, height: 30)
+                .background(Circle().fill(c.opacity(0.14)))
+            VStack(alignment: .leading, spacing: 0) {
+                Text(title).font(.caption).foregroundStyle(Theme.text2)
+                Text("\(fmt(v)) ккал").font(.subheadline.weight(.bold)).foregroundStyle(Theme.text)
+            }
+        }
+    }
+
+    private func macroTile(_ title: String, _ v: Double, _ goal: Double, _ c: Color, priority: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 4) {
+                Text(title).font(.caption.weight(.semibold)).foregroundStyle(Theme.text2)
+                if priority && store.db.profile.goal != .maintain {
+                    Image(systemName: "star.fill").font(.system(size: 8)).foregroundStyle(c)
+                }
+            }
+            HStack(alignment: .firstTextBaseline, spacing: 2) {
+                Text(fmt(v)).font(.system(size: 20, weight: .heavy, design: .rounded)).foregroundStyle(Theme.text)
+                Text("/\(fmt(goal)) г").font(.caption2).foregroundStyle(Theme.text3)
+            }
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Theme.card2)
+                    Capsule().fill(c).frame(width: max(5, geo.size.width * CGFloat(min(goal > 0 ? v / goal : 0, 1))))
+                        .animation(.spring(), value: v)
+                }
+            }
+            .frame(height: 5)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.card2.opacity(0.55)))
+    }
+
+    // MARK: Details
+
+    private var details: some View {
+        let t = store.totals(on: date)
         let workouts = store.burned(on: date)
         let isToday = Calendar.current.isDateInToday(date)
         let dayFraction = isToday ? Date().timeIntervalSince(Date().startOfDay) / 86400 : 1
         let spent = (store.tdee * dayFraction + workouts).rounded()
         let balance = t.kcal - spent
-        return Card(padding: 18) {
-            VStack(spacing: 18) {
-                HStack(spacing: 10) {
-                    ArcGauge(value: t.kcal, max: goal + workouts, label: "СЪЕДЕНО", sub: "из \(fmt(goal + workouts))", color: Theme.accent)
-                    ArcGauge(value: spent, max: max(store.tdee + workouts, 1), label: "ПОТРАЧЕНО", sub: "оценка", color: Theme.text2)
-                }
-                .frame(height: 120)
-                HStack(spacing: 8) {
-                    pill(balance <= 0 ? "ДЕФИЦИТ" : "ПРОФИЦИТ", color: balance <= 0 ? Theme.good : Theme.fat)
-                    pill("Баланс на \(isToday ? DF.string(Date(), "HH:mm") : "конец дня"): \(balance > 0 ? "+" : "−")\(fmt(abs(balance))) ккал", color: Theme.text2)
-                }
-                HStack(spacing: 14) {
-                    MacroBar(title: "Белки", value: t.protein, goal: store.proteinGoal, color: Theme.protein)
-                    MacroBar(title: "Жиры", value: t.fat, goal: store.fatGoal, color: Theme.fat)
-                    MacroBar(title: "Углеводы", value: t.carbs, goal: store.carbsGoal, color: Theme.carbs)
-                }
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("МИКРОНУТРИЕНТЫ").font(.system(size: 11, weight: .heavy)).kerning(1.2).foregroundStyle(Theme.text3)
-                    microRow("Клетчатка", t.fiber, 30)
-                    microRow("Сахар", t.sugar, 50)
-                    microRow("Соль", t.salt, 5)
-                }
-                let left = goal + workouts - t.kcal
-                Text(left >= 0 ? "Осталось \(fmt(left)) ккал и \(fmt(max(0, store.proteinGoal - t.protein))) г белка на сегодня."
-                               : "Перебор на \(fmt(-left)) ккал.")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(left >= 0 ? Theme.text : Theme.bad)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-        }
-    }
-
-    private func pill(_ text: String, color: Color) -> some View {
-        Text(text).font(.caption.weight(.bold)).foregroundStyle(color)
-            .padding(.horizontal, 10).padding(.vertical, 6)
-            .background(Capsule().fill(Theme.card2))
-    }
-
-    private func microRow(_ title: String, _ v: Double, _ limit: Double) -> some View {
-        HStack(spacing: 10) {
-            Text(title).font(.caption).foregroundStyle(Theme.text2).frame(width: 74, alignment: .leading)
-            GeometryReader { geo in
-                HStack(spacing: 2) {
-                    ForEach(0..<20, id: \.self) { i in
-                        RoundedRectangle(cornerRadius: 1.5)
-                            .fill(Double(i) < v / limit * 20 ? (v > limit && title != "Клетчатка" ? Theme.bad : Theme.accent) : Theme.card2)
-                            .frame(width: max(2, (geo.size.width - 38) / 20))
+        return Card(padding: 16) {
+            VStack(alignment: .leading, spacing: 12) {
+                Button { withAnimation(.spring()) { showDetails.toggle() } } label: {
+                    HStack {
+                        SectionLabel(title: "Баланс и микронутриенты")
+                        Image(systemName: showDetails ? "chevron.up" : "chevron.down").font(.caption.weight(.bold)).foregroundStyle(Theme.text3)
                     }
                 }
-            }
-            .frame(height: 8)
-            Text("\(fmt(v, 1)) / \(fmt(limit)) г").font(.caption2.monospacedDigit()).foregroundStyle(Theme.text3)
-                .frame(width: 72, alignment: .trailing)
-        }
-    }
-
-    private func row(_ title: String, _ value: String, color: Color = Theme.text) -> some View {
-        HStack {
-            Text(title).font(.subheadline).foregroundStyle(Theme.text2)
-            Spacer()
-            Text("\(value) ккал").font(.subheadline.weight(.bold)).foregroundStyle(color)
-        }
-    }
-
-    @ViewBuilder
-    private func mealSection(_ meal: MealType) -> some View {
-        let items = store.entries(on: date, meal: meal)
-        let kcal = items.reduce(0) { $0 + $1.kcal }
-        Section {
-            ForEach(items) { e in
-                FoodRow(entry: e)
-            }
-            .onDelete { idx in
-                for i in idx { store.deleteFood(items[i].id) }
-            }
-            Button {
-                addMeal = meal
-            } label: {
-                Label("Добавить", systemImage: "plus")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(meal.color)
-            }
-            let yesterday = store.entries(on: date.adding(days: -1), meal: meal)
-            if items.isEmpty && !yesterday.isEmpty {
-                Button {
-                    haptic(.medium)
-                    withAnimation { store.copyMeal(meal, from: date.adding(days: -1), to: date) }
-                } label: {
-                    Label("Повторить как вчера · \(fmt(yesterday.reduce(0) { $0 + $1.kcal })) ккал", systemImage: "arrow.uturn.backward.circle")
-                        .font(.subheadline)
-                        .foregroundStyle(Theme.text2)
+                .buttonStyle(.plain)
+                HStack(spacing: 8) {
+                    Text(balance <= 0 ? "Дефицит" : "Профицит").font(.caption.weight(.heavy))
+                        .foregroundStyle(balance <= 0 ? Theme.good : Theme.fat)
+                        .padding(.horizontal, 10).padding(.vertical, 6)
+                        .background(Capsule().fill((balance <= 0 ? Theme.good : Theme.fat).opacity(0.14)))
+                    Text("\(balance > 0 ? "+" : "−")\(fmt(abs(balance))) ккал \(isToday ? "на \(DF.string(Date(), "HH:mm"))" : "за день")")
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                    Spacer()
+                }
+                if showDetails {
+                    VStack(spacing: 10) {
+                        microRow("Клетчатка", t.fiber, 30, goodWhenHigh: true)
+                        microRow("Сахар", t.sugar, 50)
+                        microRow("Соль", t.salt, 5)
+                    }
+                    Text("Потрачено ≈ \(fmt(spent)) ккал: обмен веществ с учётом времени дня + тренировки.")
+                        .font(.caption2).foregroundStyle(Theme.text3)
                 }
             }
-        } header: {
-            HStack(spacing: 8) {
-                Image(systemName: meal.icon).foregroundStyle(meal.color)
-                Text(meal.title).font(.headline).foregroundStyle(Theme.text).textCase(nil)
+        }
+    }
+
+    private func microRow(_ title: String, _ v: Double, _ limit: Double, goodWhenHigh: Bool = false) -> some View {
+        let over = v > limit && !goodWhenHigh
+        return VStack(spacing: 6) {
+            HStack {
+                Text(title).font(.caption.weight(.semibold)).foregroundStyle(Theme.text2)
                 Spacer()
-                Text("\(fmt(kcal)) ккал").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text2).textCase(nil)
+                Text("\(fmt(v, 1)) / \(fmt(limit)) г").font(.caption.monospacedDigit()).foregroundStyle(over ? Theme.bad : Theme.text3)
+            }
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Theme.card2)
+                    Capsule().fill(over ? AnyShapeStyle(Theme.bad) : AnyShapeStyle(Theme.glowGradient))
+                        .frame(width: max(4, geo.size.width * CGFloat(min(v / limit, 1))))
+                }
+            }
+            .frame(height: 6)
+        }
+    }
+}
+
+/// One meal (breakfast/lunch/…) as a clean card.
+struct MealCard: View {
+    @EnvironmentObject var store: Store
+    var meal: MealType
+    var date: Date
+    var onAdd: () -> Void
+
+    var body: some View {
+        let items = store.entries(on: date, meal: meal)
+        let kcal = items.reduce(0) { $0 + $1.kcal }
+        let yesterday = store.entries(on: date.adding(days: -1), meal: meal)
+        return Card(padding: 14) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 12) {
+                    Image(systemName: meal.icon)
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundStyle(meal.color)
+                        .frame(width: 40, height: 40)
+                        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(meal.color.opacity(0.15)))
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(meal.title).font(.headline).foregroundStyle(Theme.text)
+                        Text(items.isEmpty ? "Пока пусто" : "\(fmt(kcal)) ккал · \(items.count) \(items.count == 1 ? "блюдо" : (items.count < 5 ? "блюда" : "блюд"))")
+                            .font(.caption).foregroundStyle(Theme.text2)
+                    }
+                    Spacer()
+                    Button {
+                        haptic()
+                        onAdd()
+                    } label: {
+                        Image(systemName: "plus").font(.system(size: 15, weight: .heavy))
+                            .frame(width: 34, height: 34)
+                            .background(Circle().fill(Theme.accent.opacity(0.15)))
+                            .foregroundStyle(Theme.accent)
+                    }
+                    .buttonStyle(.plain)
+                }
+                if !items.isEmpty {
+                    VStack(spacing: 0) {
+                        ForEach(Array(items.enumerated()), id: \.element.id) { i, e in
+                            FoodRow(entry: e)
+                                .padding(.vertical, 8)
+                                .contentShape(Rectangle())
+                                .contextMenu {
+                                    Button(role: .destructive) {
+                                        withAnimation { store.deleteFood(e.id) }
+                                    } label: { Label("Удалить", systemImage: "trash") }
+                                }
+                            if i < items.count - 1 { Divider().overlay(Theme.stroke) }
+                        }
+                    }
+                    .padding(.horizontal, 4)
+                } else if !yesterday.isEmpty {
+                    Button {
+                        haptic(.medium)
+                        withAnimation { store.copyMeal(meal, from: date.adding(days: -1), to: date) }
+                    } label: {
+                        Label("Повторить как вчера · \(fmt(yesterday.reduce(0) { $0 + $1.kcal })) ккал", systemImage: "arrow.uturn.backward")
+                            .font(.caption.weight(.semibold))
+                            .padding(.horizontal, 12).padding(.vertical, 8)
+                            .background(Capsule().fill(Theme.card2))
+                            .foregroundStyle(Theme.text2)
+                    }
+                    .buttonStyle(.plain)
+                }
             }
         }
-        .listRowBackground(Theme.card)
     }
 }
 
