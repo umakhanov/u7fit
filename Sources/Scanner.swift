@@ -21,12 +21,30 @@ enum BarcodeParser {
             if g.allSatisfy(\.isNumber), isValidGTIN(g) { return normalize(g) }
         }
         if s.allSatisfy(\.isNumber), (6...14).contains(s.count) {
+            if s.count == 8, !isValidGTIN(s), let upca = expandUPCE(s), isValidGTIN(upca) {
+                return upca
+            }
             if [8, 12, 13, 14].contains(s.count) {
                 return isValidGTIN(s) ? normalize(s) : nil
             }
             return s
         }
         return nil
+    }
+
+    /// UPC-E (8 digits: number system + 6 + check) → UPC-A (12 digits).
+    static func expandUPCE(_ s: String) -> String? {
+        let d = s.compactMap { $0.wholeNumberValue }
+        guard d.count == 8, d[0] == 0 || d[0] == 1 else { return nil }
+        let ns = d[0], x = Array(d[1...6]), check = d[7]
+        var body: [Int]
+        switch x[5] {
+        case 0, 1, 2: body = [x[0], x[1], x[5], 0, 0, 0, 0, x[2], x[3], x[4]]
+        case 3: body = [x[0], x[1], x[2], 0, 0, 0, 0, 0, x[3], x[4]]
+        case 4: body = [x[0], x[1], x[2], x[3], 0, 0, 0, 0, 0, x[4]]
+        default: body = [x[0], x[1], x[2], x[3], x[4], 0, 0, 0, 0, x[5]]
+        }
+        return ([ns] + body + [check]).map(String.init).joined()
     }
 
     static func normalize(_ g: String) -> String {
@@ -103,6 +121,20 @@ final class ScannerVC: UIViewController, AVCaptureMetadataOutputObjectsDelegate 
 
         tuneFocus(device)
         configured = true
+        startSession()
+    }
+
+    private func startSession() {
+        sessionQueue.async { [weak self] in
+            guard let self, !self.session.isRunning else { return }
+            self.session.startRunning()
+            DispatchQueue.main.async { self.updateRectOfInterest() }
+        }
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        if configured { startSession() }
     }
 
     /// Apple's recommended zoom so small codes stay in focus on phones with a long minimum focus distance.
@@ -135,19 +167,14 @@ final class ScannerVC: UIViewController, AVCaptureMetadataOutputObjectsDelegate 
 
     private func updateRectOfInterest() {
         guard let preview, session.isRunning else { return }
-        let r = ScanGeometry.frame(in: view.bounds.size).insetBy(dx: -24, dy: -60)
+        let r = ScanGeometry.frame(in: view.bounds.size).insetBy(dx: -40, dy: -110)
         let converted = preview.metadataOutputRectConverted(fromLayerRect: r)
         sessionQueue.async { [output] in output.rectOfInterest = converted }
     }
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
-        guard configured else { return }
-        sessionQueue.async { [weak self] in
-            guard let self, !self.session.isRunning else { return }
-            self.session.startRunning()
-            DispatchQueue.main.async { self.updateRectOfInterest() }
-        }
+        if configured { startSession() }
     }
 
     override func viewWillDisappear(_ animated: Bool) {
