@@ -107,6 +107,12 @@ struct FoodItem: Codable, Identifiable, Hashable {
     var fat: Double
     var carbs: Double
     var defaultGrams: Double = 100
+    var sugar: Double? = nil
+    var fiber: Double? = nil
+    var salt: Double? = nil
+    var satFat: Double? = nil
+    var brand: String? = nil
+    var barcode: String? = nil
 }
 
 struct Macros {
@@ -114,6 +120,58 @@ struct Macros {
     var protein: Double = 0
     var fat: Double = 0
     var carbs: Double = 0
+    var sugar: Double = 0
+    var fiber: Double = 0
+    var salt: Double = 0
+}
+
+/// Product returned by the barcode lookup (per 100 g).
+struct ScannedProduct: Codable, Hashable, Identifiable {
+    var id: String { code }
+    var code: String
+    var name: String? = nil
+    var brand: String? = nil
+    var image: String? = nil
+    var kcal: Double? = nil
+    var protein: Double? = nil
+    var fat: Double? = nil
+    var carbs: Double? = nil
+    var sugar: Double? = nil
+    var fiber: Double? = nil
+    var salt: Double? = nil
+    var satFat: Double? = nil
+    var nutriscore: String? = nil
+    var nova: Int? = nil
+    var serving: Double? = nil
+    var quantity: String? = nil
+    var source: String? = nil
+    var complete: Bool? = nil
+
+    var displayName: String {
+        let n = (name ?? "").trimmingCharacters(in: .whitespaces)
+        return n.isEmpty ? "Товар \(code)" : n
+    }
+
+    /// Weight of the whole pack parsed from "500 g", "0,5 кг", "330 ml", "1 l".
+    var packGrams: Double? {
+        guard let q = quantity?.lowercased().replacingOccurrences(of: ",", with: ".") else { return nil }
+        guard let r = q.range(of: #"(\d+(\.\d+)?)\s*(kg|кг|g|г|гр|ml|мл|l|л|cl)\b"#, options: .regularExpression) else { return nil }
+        let part = String(q[r])
+        guard let numRange = part.range(of: #"\d+(\.\d+)?"#, options: .regularExpression),
+              let value = Double(part[numRange]) else { return nil }
+        let unit = part[numRange.upperBound...].trimmingCharacters(in: .whitespaces)
+        switch unit {
+        case "kg", "кг", "l", "л": return value * 1000
+        case "cl": return value * 10
+        default: return value
+        }
+    }
+
+    var asFoodItem: FoodItem {
+        FoodItem(name: displayName, kcal: kcal ?? 0, protein: protein ?? 0, fat: fat ?? 0, carbs: carbs ?? 0,
+                 defaultGrams: (serving ?? 0) > 0 ? serving! : 100,
+                 sugar: sugar, fiber: fiber, salt: salt, satFat: satFat, brand: brand, barcode: code)
+    }
 }
 
 struct FoodEntry: Codable, Identifiable, Hashable {
@@ -126,11 +184,20 @@ struct FoodEntry: Codable, Identifiable, Hashable {
     var p100: Double
     var f100: Double
     var c100: Double
+    var sugar100: Double? = nil
+    var fiber100: Double? = nil
+    var salt100: Double? = nil
+    var satFat100: Double? = nil
+    var brand: String? = nil
+    var barcode: String? = nil
 
     var kcal: Double { kcal100 * grams / 100 }
     var protein: Double { p100 * grams / 100 }
     var fat: Double { f100 * grams / 100 }
     var carbs: Double { c100 * grams / 100 }
+    var sugar: Double { (sugar100 ?? 0) * grams / 100 }
+    var fiber: Double { (fiber100 ?? 0) * grams / 100 }
+    var salt: Double { (salt100 ?? 0) * grams / 100 }
 }
 
 enum WorkoutType: String, Codable, CaseIterable, Identifiable {

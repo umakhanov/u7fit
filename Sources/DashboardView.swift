@@ -7,6 +7,7 @@ struct DashboardView: View {
     @State private var showFood = false
     @State private var showWorkout = false
     @State private var showWeight = false
+    @State private var showScanner = false
     @State private var appeared = false
 
     private var today: Date { Date() }
@@ -37,6 +38,10 @@ struct DashboardView: View {
             .sheet(isPresented: $showFood) { AddFoodSheet(date: Date(), meal: MealType.byTime()).environmentObject(store) }
             .sheet(isPresented: $showWorkout) { EditWorkoutSheet(workout: nil).environmentObject(store) }
             .sheet(isPresented: $showWeight) { AddWeightSheet().environmentObject(store) }
+            .fullScreenCover(isPresented: $showScanner) {
+                ScanFlowView(date: Date(), meal: MealType.byTime()) { showScanner = false }
+                    .environmentObject(store)
+            }
         }
     }
 
@@ -228,9 +233,10 @@ struct DashboardView: View {
     // MARK: Quick actions
 
     private var quickActions: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 8) {
             quickButton("Еда", icon: "fork.knife", color: Theme.kcal) { showFood = true }
-            quickButton("Тренировка", icon: "dumbbell.fill", color: Theme.accent) { showWorkout = true }
+            quickButton("Скан", icon: "barcode.viewfinder", color: Theme.water) { showScanner = true }
+            quickButton("Трен.", icon: "dumbbell.fill", color: Theme.accent) { showWorkout = true }
             quickButton("Вес", icon: "scalemass.fill", color: Theme.accent2) { showWeight = true }
         }
     }

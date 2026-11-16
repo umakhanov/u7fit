@@ -9,6 +9,12 @@ struct DB: Codable {
     var workouts: [Workout] = []
     var weights: [WeightEntry] = []
     var water: [WaterEntry] = []
+    var scans: [ScannedProduct]? = nil
+}
+
+enum BarcodeLookup {
+    case found(ScannedProduct)
+    case notFound(String)
 }
 
 enum SyncStatus: Equatable {
@@ -261,13 +267,75 @@ final class Store: ObservableObject {
     func totals(on day: Date) -> Macros {
         entries(on: day).reduce(into: Macros()) { m, e in
             m.kcal += e.kcal; m.protein += e.protein; m.fat += e.fat; m.carbs += e.carbs
+            m.sugar += e.sugar; m.fiber += e.fiber; m.salt += e.salt
         }
     }
 
     func addFood(_ item: FoodItem, grams: Double, meal: MealType, day: Date) {
         let date = combine(day: day)
         db.foods.append(FoodEntry(date: date, meal: meal, name: item.name, grams: grams,
-                                  kcal100: item.kcal, p100: item.protein, f100: item.fat, c100: item.carbs))
+                                  kcal100: item.kcal, p100: item.protein, f100: item.fat, c100: item.carbs,
+                                  sugar100: item.sugar, fiber100: item.fiber, salt100: item.salt,
+                                  satFat100: item.satFat, brand: item.brand, barcode: item.barcode))
+    }
+
+    /// Copies yesterday's entries of a meal into the given day.
+    func copyMeal(_ meal: MealType, from source: Date, to day: Date) {
+        let items = entries(on: source, meal: meal)
+        guard !items.isEmpty else { return }
+        let date = combine(day: day)
+        var copies: [FoodEntry] = []
+        for e in items {
+            var c = e
+            c.id = UUID()
+            c.date = date
+            copies.append(c)
+        }
+        db.foods.append(contentsOf: copies)
+    }
+
+    // MARK: - Barcodes
+
+    func rememberScan(_ p: ScannedProduct) {
+        var list = db.scans ?? []
+        list.removeAll { $0.code == p.code }
+        list.insert(p, at: 0)
+        db.scans = Array(list.prefix(40))
+    }
+
+    @MainActor
+    func lookupBarcode(_ code: String) async throws -> BarcodeLookup {
+        if let local = db.scans?.first(where: { $0.code == code }), local.complete == true {
+            rememberScan(local)
+            return .found(local)
+        }
+        let json: [String: Any]
+        do {
+            json = try await request("barcode/\(code)")
+        } catch let e as APIError {
+            throw e
+        } catch {
+            throw APIError(message: "Нет интернета — проверь связь и попробуй снова")
+        }
+        if json["found"] as? Bool == true, let p = json["product"],
+           let data = try? JSONSerialization.data(withJSONObject: p),
+           let product = try? JSONDecoder().decode(ScannedProduct.self, from: data) {
+            if product.complete == true { rememberScan(product) }
+            return .found(product)
+        }
+        return .notFound(code)
+    }
+
+    /// Saves a product the user filled in by hand to the shared barcode base (and locally).
+    @MainActor
+    func saveBarcodeProduct(_ p: ScannedProduct) async {
+        var product = p
+        product.complete = true
+        if product.source == nil || product.source == "UPCitemdb" { product.source = "Моя база" }
+        rememberScan(product)
+        if let data = try? JSONEncoder().encode(product) {
+            _ = try? await request("barcode", method: "POST", body: data)
+        }
     }
 
     func saveToLibrary(_ item: FoodItem) {

@@ -4,6 +4,7 @@ struct FoodView: View {
     @EnvironmentObject var store: Store
     @State private var date = Date()
     @State private var addMeal: MealType? = nil
+    @State private var showScanner = false
 
     var body: some View {
         NavigationStack {
@@ -26,6 +27,12 @@ struct FoodView: View {
             .darkForm()
             .navigationTitle("Питание")
             .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    Button { showScanner = true } label: {
+                        Image(systemName: "barcode.viewfinder").font(.title3.weight(.semibold))
+                            .foregroundStyle(Theme.accentGradient)
+                    }
+                }
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button { addMeal = MealType.byTime() } label: {
                         Image(systemName: "plus.circle.fill").font(.title2)
@@ -36,6 +43,10 @@ struct FoodView: View {
             }
             .sheet(item: $addMeal) { meal in
                 AddFoodSheet(date: date, meal: meal).environmentObject(store)
+            }
+            .fullScreenCover(isPresented: $showScanner) {
+                ScanFlowView(date: date, meal: MealType.byTime()) { showScanner = false }
+                    .environmentObject(store)
             }
         }
     }
@@ -67,6 +78,11 @@ struct FoodView: View {
                     MacroBar(title: "Жиры", value: t.fat, goal: store.fatGoal, color: Theme.fat)
                     MacroBar(title: "Углеводы", value: t.carbs, goal: store.carbsGoal, color: Theme.carbs)
                 }
+                HStack(spacing: 8) {
+                    NutrientPill(title: "Сахар", value: t.sugar, limit: 50, unit: "г", overIsBad: true)
+                    NutrientPill(title: "Клетчатка", value: t.fiber, limit: 30, unit: "г", overIsBad: false)
+                    NutrientPill(title: "Соль", value: t.salt, limit: 5, unit: "г", overIsBad: true)
+                }
             }
         }
     }
@@ -97,6 +113,17 @@ struct FoodView: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(meal.color)
             }
+            let yesterday = store.entries(on: date.adding(days: -1), meal: meal)
+            if items.isEmpty && !yesterday.isEmpty {
+                Button {
+                    haptic(.medium)
+                    withAnimation { store.copyMeal(meal, from: date.adding(days: -1), to: date) }
+                } label: {
+                    Label("Повторить как вчера · \(fmt(yesterday.reduce(0) { $0 + $1.kcal })) ккал", systemImage: "arrow.uturn.backward.circle")
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.text2)
+                }
+            }
         } header: {
             HStack(spacing: 8) {
                 Image(systemName: meal.icon).foregroundStyle(meal.color)
@@ -114,7 +141,12 @@ struct FoodRow: View {
     var body: some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(entry.name).font(.subheadline.weight(.semibold)).lineLimit(1)
+                HStack(spacing: 5) {
+                    if entry.barcode != nil {
+                        Image(systemName: "barcode").font(.caption2).foregroundStyle(Theme.accent)
+                    }
+                    Text(entry.name).font(.subheadline.weight(.semibold)).lineLimit(1)
+                }
                 HStack(spacing: 8) {
                     Text("\(fmt(entry.grams)) г").foregroundStyle(Theme.text2)
                     macro("Б", entry.protein, Theme.protein)
@@ -146,10 +178,17 @@ struct AddFoodSheet: View {
     @State var meal: MealType
     @State private var query = ""
     @State private var path = NavigationPath()
+    @State private var showScanner = false
 
     private var library: [FoodItem] { filter(store.db.library) }
     private var presets: [FoodItem] { filter(Presets.foods) }
     private var recent: [FoodItem] { query.isEmpty ? store.recentFoods : [] }
+    private var scanned: [ScannedProduct] {
+        let all = (store.db.scans ?? []).filter { $0.complete == true }
+        let q = query.trimmingCharacters(in: .whitespaces).lowercased()
+        if q.isEmpty { return Array(all.prefix(6)) }
+        return all.filter { $0.displayName.lowercased().contains(q) || ($0.brand ?? "").lowercased().contains(q) || $0.code.hasPrefix(q) }
+    }
 
     private func filter(_ list: [FoodItem]) -> [FoodItem] {
         let q = query.trimmingCharacters(in: .whitespaces).lowercased()
@@ -170,6 +209,30 @@ struct AddFoodSheet: View {
                 }
 
                 Section {
+                    Button {
+                        haptic(.medium)
+                        showScanner = true
+                    } label: {
+                        HStack(spacing: 14) {
+                            Image(systemName: "barcode.viewfinder")
+                                .font(.system(size: 26, weight: .semibold))
+                                .foregroundStyle(.white)
+                                .frame(width: 52, height: 52)
+                                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.accentGradient))
+                                .shadow(color: Theme.accent.opacity(0.5), radius: 10)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("Сканировать штрих-код").font(.headline).foregroundStyle(.white)
+                                Text("КБЖУ, сахар, соль и оценка товара за секунду").font(.caption).foregroundStyle(Theme.text2)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Theme.text3)
+                        }
+                        .padding(.vertical, 4)
+                    }
+                }
+                .listRowBackground(Theme.card)
+
+                Section {
                     NavigationLink(value: "custom") {
                         HStack(spacing: 12) {
                             IconBadge(system: "square.and.pencil", color: Theme.accent)
@@ -182,6 +245,26 @@ struct AddFoodSheet: View {
                 }
                 .listRowBackground(Theme.card)
 
+                if !scanned.isEmpty {
+                    Section("Сканированные") {
+                        ForEach(scanned) { p in
+                            NavigationLink(value: p) {
+                                HStack(spacing: 12) {
+                                    ProductImage(url: p.image, size: 40)
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text(p.displayName).font(.subheadline.weight(.semibold)).lineLimit(1)
+                                        Text([p.brand ?? "", "Б \(fmt(p.protein ?? 0, 1)) · Ж \(fmt(p.fat ?? 0, 1)) · У \(fmt(p.carbs ?? 0, 1))"]
+                                            .filter { !$0.isEmpty }.joined(separator: " · "))
+                                            .font(.caption).foregroundStyle(Theme.text2).lineLimit(1)
+                                    }
+                                    Spacer()
+                                    Text(fmt(p.kcal ?? 0)).font(.subheadline.weight(.bold)).foregroundStyle(Theme.kcal)
+                                }
+                            }
+                        }
+                    }
+                    .listRowBackground(Theme.card)
+                }
                 if !recent.isEmpty { itemsSection("Недавние", recent) }
                 if !library.isEmpty { itemsSection("Мои продукты", library) }
                 if !presets.isEmpty { itemsSection("База продуктов", presets) }
@@ -198,6 +281,16 @@ struct AddFoodSheet: View {
             }
             .navigationDestination(for: String.self) { _ in
                 CustomFoodView(meal: $meal, date: date, initialName: query) { dismiss() }
+            }
+            .navigationDestination(for: ScannedProduct.self) { p in
+                ProductView(product: p, meal: $meal, date: date) { dismiss() }
+            }
+            .fullScreenCover(isPresented: $showScanner) {
+                ScanFlowView(date: date, meal: meal) {
+                    showScanner = false
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { dismiss() }
+                }
+                .environmentObject(store)
             }
         }
         .presentationDragIndicator(.visible)
@@ -317,6 +410,10 @@ struct CustomFoodView: View {
     @State private var protein: Double = 0
     @State private var fat: Double = 0
     @State private var carbs: Double = 0
+    @State private var sugar: Double = 0
+    @State private var fiber: Double = 0
+    @State private var salt: Double = 0
+    @State private var showMore = false
     @State private var grams: Double = 100
     @State private var perPortion = false
     @State private var saveToLibrary = true
@@ -338,6 +435,12 @@ struct CustomFoodView: View {
                 FieldRow(title: "Белки", value: $protein, unit: "г")
                 FieldRow(title: "Жиры", value: $fat, unit: "г")
                 FieldRow(title: "Углеводы", value: $carbs, unit: "г")
+                DisclosureGroup("Сахар, клетчатка, соль", isExpanded: $showMore) {
+                    FieldRow(title: "Сахар", value: $sugar, unit: "г")
+                    FieldRow(title: "Клетчатка", value: $fiber, unit: "г")
+                    FieldRow(title: "Соль", value: $salt, unit: "г")
+                }
+                .tint(Theme.text2)
                 Button("Посчитать калории из БЖУ") {
                     let k = protein * 4 + fat * 9 + carbs * 4
                     kcal = k.rounded()
@@ -381,10 +484,39 @@ struct CustomFoodView: View {
         // приводим к значениям на 100 г
         let to100 = perPortion ? 100 / grams : 1
         let item = FoodItem(name: n, kcal: kcal * to100, protein: protein * to100, fat: fat * to100,
-                            carbs: carbs * to100, defaultGrams: grams)
+                            carbs: carbs * to100, defaultGrams: grams,
+                            sugar: sugar > 0 ? sugar * to100 : nil,
+                            fiber: fiber > 0 ? fiber * to100 : nil,
+                            salt: salt > 0 ? salt * to100 : nil)
         if saveToLibrary { store.saveToLibrary(item) }
         store.addFood(item, grams: grams, meal: meal, day: date)
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         onDone()
+    }
+}
+
+struct NutrientPill: View {
+    var title: String
+    var value: Double
+    var limit: Double
+    var unit: String
+    var overIsBad: Bool
+
+    private var color: Color {
+        if overIsBad { return value > limit ? Theme.bad : (value > limit * 0.8 ? Theme.fat : Theme.good) }
+        return value >= limit ? Theme.good : Theme.text2
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title).font(.caption2.weight(.semibold)).foregroundStyle(Theme.text2)
+            HStack(alignment: .firstTextBaseline, spacing: 2) {
+                Text(fmt(value, value < 10 ? 1 : 0)).font(.subheadline.weight(.heavy)).foregroundStyle(color)
+                Text("/ \(fmt(limit)) \(unit)").font(.caption2).foregroundStyle(Theme.text3)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 10).padding(.vertical, 8)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.card2))
     }
 }
