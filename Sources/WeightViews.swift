@@ -110,7 +110,7 @@ struct WeightView: View {
                     }
                     GeometryReader { geo in
                         ZStack(alignment: .leading) {
-                            Capsule().fill(Color.white.opacity(0.07))
+                            Capsule().fill(Theme.ink.opacity(0.07))
                             Capsule().fill(Theme.accentGradient)
                                 .frame(width: max(8, geo.size.width * CGFloat(min(max(done, 0), 1))))
                         }
@@ -159,7 +159,7 @@ struct WeightView: View {
                                 .foregroundStyle(Theme.accentGradient)
                                 .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round))
                             PointMark(x: .value("Дата", w.date), y: .value("Вес", w.kg))
-                                .foregroundStyle(.white)
+                                .foregroundStyle(Theme.text)
                                 .symbolSize(28)
                         }
                         RuleMark(y: .value("Цель", goal))
@@ -172,7 +172,7 @@ struct WeightView: View {
                     .chartYScale(domain: minY...maxY)
                     .chartYAxis {
                         AxisMarks(position: .leading) { _ in
-                            AxisGridLine().foregroundStyle(Color.white.opacity(0.05))
+                            AxisGridLine().foregroundStyle(Theme.ink.opacity(0.05))
                             AxisValueLabel().foregroundStyle(Theme.text3)
                         }
                     }
@@ -284,7 +284,7 @@ struct AddWeightSheet: View {
         } label: {
             Text(title).font(.headline).frame(width: 90, height: 40)
                 .background(Capsule().fill(Theme.card2))
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.text)
         }
         .buttonStyle(.plain)
     }

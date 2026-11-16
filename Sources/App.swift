@@ -1,22 +1,15 @@
 import SwiftUI
 
 @main
-struct U7FitApp: App {
+struct FlanteApp: App {
     @StateObject private var store = Store()
     @StateObject private var steps = StepsManager()
+    @ObservedObject private var theme = ThemeSettings.shared
 
     init() {
-        let tab = UITabBarAppearance()
-        tab.configureWithDefaultBackground()
-        tab.backgroundEffect = UIBlurEffect(style: .systemUltraThinMaterialDark)
-        tab.backgroundColor = UIColor(red: 0.035, green: 0.035, blue: 0.06, alpha: 0.75)
-        UITabBar.appearance().standardAppearance = tab
-        UITabBar.appearance().scrollEdgeAppearance = tab
-
         let nav = UINavigationBarAppearance()
         nav.configureWithTransparentBackground()
-        nav.largeTitleTextAttributes = [.foregroundColor: UIColor.white]
-        nav.titleTextAttributes = [.foregroundColor: UIColor.white]
+        nav.largeTitleTextAttributes = [.font: UIFont.systemFont(ofSize: 34, weight: .heavy)]
         UINavigationBar.appearance().standardAppearance = nav
         UINavigationBar.appearance().scrollEdgeAppearance = nav
     }
@@ -24,11 +17,13 @@ struct U7FitApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
+                .id(theme.key)                       // rebuild everything when the look changes
                 .environmentObject(store)
                 .environmentObject(steps)
-                .preferredColorScheme(.dark)
+                .preferredColorScheme(theme.mode == .dark ? .dark : .light)
                 .environment(\.locale, DF.ru)
                 .tint(Theme.accent)
+                .foregroundStyle(Theme.text)
         }
     }
 }
@@ -37,16 +32,31 @@ struct RootView: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var steps: StepsManager
     @Environment(\.scenePhase) private var scenePhase
+    @State private var splash = true
 
     var body: some View {
-        Group {
-            if store.token == nil {
-                LoginView().transition(.opacity)
-            } else {
-                MainTabs().transition(.opacity)
+        ZStack {
+            Group {
+                if store.token == nil {
+                    WelcomeView().transition(.opacity)
+                } else if !store.db.onboarded {
+                    OnboardingFlow().transition(.opacity)
+                } else {
+                    MainTabs().transition(.opacity)
+                }
+            }
+            .animation(.easeInOut(duration: 0.35), value: store.token == nil)
+            .animation(.easeInOut(duration: 0.35), value: store.db.onboarded)
+
+            if splash {
+                SplashView().transition(.opacity).zIndex(10)
             }
         }
-        .animation(.easeInOut(duration: 0.35), value: store.token == nil)
+        .onAppear {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.3) {
+                withAnimation(.easeOut(duration: 0.4)) { splash = false }
+            }
+        }
         .onChange(of: scenePhase) { phase in
             if phase == .active {
                 Task {
@@ -61,93 +71,29 @@ struct RootView: View {
 
 struct MainTabs: View {
     @EnvironmentObject var store: Store
-    @State private var tab = 0
+    @State private var tab = ThemeSettings.shared.lastTab
+    @State private var keyboard = false
 
     var body: some View {
         TabView(selection: $tab) {
-            DashboardView(tab: $tab)
-                .tabItem { Label("Главная", systemImage: "square.grid.2x2.fill") }
-                .tag(0)
-            FoodView()
-                .tabItem { Label("Питание", systemImage: "fork.knife") }
-                .tag(1)
-            WorkoutsView()
-                .tabItem { Label("Тренировки", systemImage: "dumbbell.fill") }
-                .tag(2)
-            WeightView()
-                .tabItem { Label("Вес", systemImage: "scalemass.fill") }
-                .tag(3)
-            ProfileView()
-                .tabItem { Label("Профиль", systemImage: "person.crop.circle.fill") }
-                .tag(4)
+            DashboardView(tab: $tab).toolbar(.hidden, for: .tabBar).tag(0)
+            FoodView().toolbar(.hidden, for: .tabBar).tag(1)
+            CoachView(embedded: true).toolbar(.hidden, for: .tabBar).tag(2)
+            WorkoutsView().toolbar(.hidden, for: .tabBar).tag(3)
+            AthleteView().toolbar(.hidden, for: .tabBar).tag(4)
         }
-        .fullScreenCover(isPresented: Binding(get: { !store.db.onboarded }, set: { _ in })) {
-            OnboardingView()
-                .environmentObject(store)
-                .preferredColorScheme(.dark)
-                .environment(\.locale, DF.ru)
-        }
-    }
-}
-
-struct OnboardingView: View {
-    @EnvironmentObject var store: Store
-    @State private var profile = Profile()
-    @State private var weight: Double = 75
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    VStack(spacing: 14) {
-                        ZStack {
-                            Circle().fill(Theme.accentGradient).frame(width: 92, height: 92)
-                                .shadow(color: Theme.accent.opacity(0.6), radius: 24)
-                            Text("U7").font(.system(size: 36, weight: .black, design: .rounded)).foregroundStyle(.white)
-                        }
-                        Text("U7 Fit").font(.largeTitle.bold())
-                        Text("Питание, тренировки и вес — всё в одном месте. Заполни пару полей, и я посчитаю твою норму калорий и БЖУ.")
-                            .font(.subheadline).foregroundStyle(Theme.text2).multilineTextAlignment(.center)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 10)
-                    .listRowBackground(Color.clear)
-                }
-
-                Section("О тебе") {
-                    TextField("Имя", text: $profile.name)
-                    Picker("Пол", selection: $profile.sex) {
-                        ForEach(Sex.allCases) { Text($0.title).tag($0) }
-                    }
-                    Stepper("Год рождения: \(String(profile.birthYear))", value: $profile.birthYear, in: 1940...2015)
-                    FieldRow(title: "Рост", value: $profile.heightCm, unit: "см")
-                    FieldRow(title: "Текущий вес", value: $weight, unit: "кг")
-                }
-                .listRowBackground(Theme.card)
-
-                Section("Цель") {
-                    Picker("Цель", selection: $profile.goal) {
-                        ForEach(Goal.allCases) { Text($0.title).tag($0) }
-                    }
-                    FieldRow(title: "Желаемый вес", value: $profile.goalWeight, unit: "кг")
-                    Picker("Активность", selection: $profile.activity) {
-                        ForEach(Activity.allCases) { Text($0.title).tag($0) }
-                    }
-                }
-                .listRowBackground(Theme.card)
-
-                Section {
-                    GradientButton(title: "Начать", icon: "arrow.right") {
-                        store.db.profile = profile
-                        if weight > 0 { store.addWeight(weight, date: Date()) }
-                        store.db.onboarded = true
-                    }
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets())
-                }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if !keyboard {
+                FlanteTabBar(tab: $tab)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
             }
-            .darkForm()
-            .keyboardDoneButton()
+        }
+        .onChange(of: tab) { t in ThemeSettings.shared.lastTab = t }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+            withAnimation(.easeOut(duration: 0.2)) { keyboard = true }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+            withAnimation(.easeOut(duration: 0.2)) { keyboard = false }
         }
     }
 }

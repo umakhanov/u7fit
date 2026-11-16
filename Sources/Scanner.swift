@@ -346,7 +346,7 @@ struct ScanFlowView: View {
                     .opacity(phase == .scanning ? 1 : 0)
                 Text("Наведи камеру на штрих-код")
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.text)
                     .position(x: rect.midX, y: rect.maxY + 34)
             }
             .ignoresSafeArea()
@@ -436,7 +436,7 @@ struct ScanFlowView: View {
             }
             .padding(.bottom, 20)
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(Theme.text)
     }
 
     @ViewBuilder
@@ -472,7 +472,7 @@ struct ScanFlowView: View {
                 .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(.ultraThinMaterial))
                 .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).stroke(Theme.stroke))
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(Theme.text)
         .transition(.opacity.combined(with: .scale(scale: 0.95)))
     }
 
@@ -490,7 +490,7 @@ struct ScanFlowView: View {
             .background(Capsule().fill(Theme.accentGradient))
             .buttonStyle(.plain)
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(Theme.text)
         .padding(32)
     }
 

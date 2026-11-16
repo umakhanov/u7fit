@@ -90,7 +90,7 @@ struct AIFoodView: View {
                     ZStack {
                         Circle().fill(Theme.accentGradient).frame(width: 64, height: 64)
                             .shadow(color: Theme.accent.opacity(0.6), radius: 18)
-                        Image(systemName: "sparkles").font(.system(size: 28, weight: .bold)).foregroundStyle(.white)
+                        Image(systemName: "sparkles").font(.system(size: 28, weight: .bold)).foregroundStyle(Theme.text)
                     }
                     Text("Сфоткай еду или напиши, что съел").font(.headline).multilineTextAlignment(.center)
                     Text("ИИ разберёт блюда, оценит порции и посчитает КБЖУ").font(.caption).foregroundStyle(Theme.text2)
@@ -165,7 +165,7 @@ struct AIFoodView: View {
                     Image(systemName: "xmark").font(.system(size: 13, weight: .bold))
                         .frame(width: 32, height: 32)
                         .background(Circle().fill(.ultraThinMaterial))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Theme.text)
                 }
                 .buttonStyle(.plain)
                 .padding(10)
@@ -193,7 +193,7 @@ struct AIFoodView: View {
     private func photoTile(icon: String, title: String, color: Color) -> some View {
         VStack(spacing: 10) {
             Image(systemName: icon).font(.system(size: 26, weight: .semibold)).foregroundStyle(color)
-            Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(.white)
+            Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
         }
         .frame(maxWidth: .infinity, minHeight: 120)
         .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Theme.card))
@@ -326,7 +326,7 @@ struct AIFoodView: View {
                 .font(.headline)
                 .padding(.horizontal, 24).padding(.vertical, 12)
                 .background(Capsule().fill(Theme.accentGradient))
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.text)
             Button("Изменить запрос") { withAnimation { phase = .input } }
                 .foregroundStyle(Theme.text2)
         }
@@ -370,6 +370,21 @@ struct AIFoodView: View {
             }
         }
         UINotificationFeedbackGenerator().notificationOccurred(.success)
+        // Photo + what was eaten goes to the journal feed (FatSecret-style).
+        if let image, let jpeg = Self.compress(image) {
+            let food = items.filter { $0.included && !($0.isWater && $0.kcal < 1) }
+            let caption = food.map { $0.name }.joined(separator: ", ")
+            let total = food.reduce(0) { $0 + $1.totalKcal }
+            let m = meal
+            let st = store
+            Task {
+                if let url = try? await st.uploadPhoto(jpeg) {
+                    await MainActor.run {
+                        st.addPost(JournalPost(date: Date(), photoURL: url, text: caption, kcal: total, meal: m))
+                    }
+                }
+            }
+        }
         onDone()
     }
 
@@ -456,7 +471,7 @@ struct AIItemCard: View {
                                 .font(.caption.weight(.bold))
                                 .frame(maxWidth: .infinity, minHeight: 30)
                                 .background(Capsule().fill(item.factor == f ? AnyShapeStyle(Theme.accentGradient) : AnyShapeStyle(Theme.card2)))
-                                .foregroundStyle(.white)
+                                .foregroundStyle(Theme.text)
                         }
                         .buttonStyle(.plain)
                     }

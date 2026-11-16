@@ -11,7 +11,7 @@ struct FoodView: View {
         NavigationStack {
             List {
                 Section {
-                    DateNavigator(date: $date)
+                    WeekStrip(date: $date)
                         .listRowBackground(Color.clear)
                         .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
                     summary
@@ -36,7 +36,7 @@ struct FoodView: View {
                         }
                         Button { showAI = true } label: {
                             Image(systemName: "sparkles").font(.title3.weight(.semibold))
-                                .foregroundStyle(LinearGradient(colors: [Theme.accent2, Theme.kcal], startPoint: .top, endPoint: .bottom))
+                                .foregroundStyle(LinearGradient(colors: [Color(hex: 0xFF6A4D), Color(hex: 0xB7262D)], startPoint: .top, endPoint: .bottom))
                         }
                     }
                 }
@@ -64,41 +64,69 @@ struct FoodView: View {
 
     private var summary: some View {
         let t = store.totals(on: date)
-        let burned = store.burned(on: date)
         let goal = store.calorieGoal
-        return Card {
-            VStack(spacing: 16) {
-                HStack(spacing: 16) {
-                    ZStack {
-                        RingView(progress: t.kcal / max(goal + burned, 1), colors: [Theme.kcal, Theme.accent2], lineWidth: 11)
-                        VStack(spacing: 0) {
-                            Text(fmt(t.kcal)).font(.system(size: 22, weight: .heavy, design: .rounded))
-                            Text("ккал").font(.caption2).foregroundStyle(Theme.text2)
-                        }
-                    }
-                    .frame(width: 96, height: 96)
-                    VStack(alignment: .leading, spacing: 6) {
-                        row("Цель", fmt(goal))
-                        row("Тренировки", "+\(fmt(burned))")
-                        let left = goal + burned - t.kcal
-                        row(left >= 0 ? "Осталось" : "Перебор", fmt(abs(left)), color: left >= 0 ? Theme.good : Theme.bad)
-                    }
+        let workouts = store.burned(on: date)
+        let isToday = Calendar.current.isDateInToday(date)
+        let dayFraction = isToday ? Date().timeIntervalSince(Date().startOfDay) / 86400 : 1
+        let spent = (store.tdee * dayFraction + workouts).rounded()
+        let balance = t.kcal - spent
+        return Card(padding: 18) {
+            VStack(spacing: 18) {
+                HStack(spacing: 10) {
+                    ArcGauge(value: t.kcal, max: goal + workouts, label: "СЪЕДЕНО", sub: "из \(fmt(goal + workouts))", color: Theme.accent)
+                    ArcGauge(value: spent, max: max(store.tdee + workouts, 1), label: "ПОТРАЧЕНО", sub: "оценка", color: Theme.text2)
+                }
+                .frame(height: 120)
+                HStack(spacing: 8) {
+                    pill(balance <= 0 ? "ДЕФИЦИТ" : "ПРОФИЦИТ", color: balance <= 0 ? Theme.good : Theme.fat)
+                    pill("Баланс на \(isToday ? DF.string(Date(), "HH:mm") : "конец дня"): \(balance > 0 ? "+" : "−")\(fmt(abs(balance))) ккал", color: Theme.text2)
                 }
                 HStack(spacing: 14) {
                     MacroBar(title: "Белки", value: t.protein, goal: store.proteinGoal, color: Theme.protein)
                     MacroBar(title: "Жиры", value: t.fat, goal: store.fatGoal, color: Theme.fat)
                     MacroBar(title: "Углеводы", value: t.carbs, goal: store.carbsGoal, color: Theme.carbs)
                 }
-                HStack(spacing: 8) {
-                    NutrientPill(title: "Сахар", value: t.sugar, limit: 50, unit: "г", overIsBad: true)
-                    NutrientPill(title: "Клетчатка", value: t.fiber, limit: 30, unit: "г", overIsBad: false)
-                    NutrientPill(title: "Соль", value: t.salt, limit: 5, unit: "г", overIsBad: true)
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("МИКРОНУТРИЕНТЫ").font(.system(size: 11, weight: .heavy)).kerning(1.2).foregroundStyle(Theme.text3)
+                    microRow("Клетчатка", t.fiber, 30)
+                    microRow("Сахар", t.sugar, 50)
+                    microRow("Соль", t.salt, 5)
                 }
+                let left = goal + workouts - t.kcal
+                Text(left >= 0 ? "Осталось \(fmt(left)) ккал и \(fmt(max(0, store.proteinGoal - t.protein))) г белка на сегодня."
+                               : "Перебор на \(fmt(-left)) ккал.")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(left >= 0 ? Theme.text : Theme.bad)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
     }
 
-    private func row(_ title: String, _ value: String, color: Color = .white) -> some View {
+    private func pill(_ text: String, color: Color) -> some View {
+        Text(text).font(.caption.weight(.bold)).foregroundStyle(color)
+            .padding(.horizontal, 10).padding(.vertical, 6)
+            .background(Capsule().fill(Theme.card2))
+    }
+
+    private func microRow(_ title: String, _ v: Double, _ limit: Double) -> some View {
+        HStack(spacing: 10) {
+            Text(title).font(.caption).foregroundStyle(Theme.text2).frame(width: 74, alignment: .leading)
+            GeometryReader { geo in
+                HStack(spacing: 2) {
+                    ForEach(0..<20, id: \.self) { i in
+                        RoundedRectangle(cornerRadius: 1.5)
+                            .fill(Double(i) < v / limit * 20 ? (v > limit && title != "Клетчатка" ? Theme.bad : Theme.accent) : Theme.card2)
+                            .frame(width: max(2, (geo.size.width - 38) / 20))
+                    }
+                }
+            }
+            .frame(height: 8)
+            Text("\(fmt(v, 1)) / \(fmt(limit)) г").font(.caption2.monospacedDigit()).foregroundStyle(Theme.text3)
+                .frame(width: 72, alignment: .trailing)
+        }
+    }
+
+    private func row(_ title: String, _ value: String, color: Color = Theme.text) -> some View {
         HStack {
             Text(title).font(.subheadline).foregroundStyle(Theme.text2)
             Spacer()
@@ -138,7 +166,7 @@ struct FoodView: View {
         } header: {
             HStack(spacing: 8) {
                 Image(systemName: meal.icon).foregroundStyle(meal.color)
-                Text(meal.title).font(.headline).foregroundStyle(.white).textCase(nil)
+                Text(meal.title).font(.headline).foregroundStyle(Theme.text).textCase(nil)
                 Spacer()
                 Text("\(fmt(kcal)) ккал").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text2).textCase(nil)
             }
@@ -227,7 +255,7 @@ struct AddFoodSheet: View {
                             showScanner = true
                         } label: {
                             BigActionTile(icon: "barcode.viewfinder", title: "Сканер", subtitle: "штрих-код",
-                                          colors: [Theme.accent, Color(hex: 0x4D9BFF)])
+                                          colors: [Color(hex: 0xE5333A), Color(hex: 0x6E161A)])
                         }
                         .buttonStyle(.plain)
                         Button {
@@ -235,7 +263,7 @@ struct AddFoodSheet: View {
                             showAI = true
                         } label: {
                             BigActionTile(icon: "sparkles", title: "Умный ввод", subtitle: "фото или текст",
-                                          colors: [Theme.accent2, Theme.kcal])
+                                          colors: [Color(hex: 0xFF6A4D), Color(hex: 0xB7262D)])
                         }
                         .buttonStyle(.plain)
                     }
@@ -375,7 +403,7 @@ struct PortionView: View {
                                 .font(.subheadline.weight(.semibold))
                                 .padding(.horizontal, 14).padding(.vertical, 8)
                                 .background(Capsule().fill(grams == g ? Theme.accent : Theme.card2))
-                                .foregroundStyle(.white)
+                                .foregroundStyle(Theme.text)
                                 .buttonStyle(.plain)
                         }
                     }
@@ -558,11 +586,11 @@ struct BigActionTile: View {
         VStack(alignment: .leading, spacing: 10) {
             Image(systemName: icon)
                 .font(.system(size: 22, weight: .bold))
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.text)
                 .frame(width: 46, height: 46)
                 .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.white.opacity(0.2)))
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.headline).foregroundStyle(.white)
+                Text(title).font(.headline).foregroundStyle(Theme.text)
                 Text(subtitle).font(.caption).foregroundStyle(.white.opacity(0.75))
             }
         }

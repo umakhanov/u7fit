@@ -73,10 +73,10 @@ struct WorkoutsView: View {
         HStack(spacing: 14) {
             ZStack {
                 Circle().fill(.white.opacity(0.18)).frame(width: 52, height: 52)
-                Image(systemName: "figure.strengthtraining.traditional").font(.system(size: 24, weight: .bold)).foregroundStyle(.white)
+                Image(systemName: "figure.strengthtraining.traditional").font(.system(size: 24, weight: .bold)).foregroundStyle(Theme.text)
             }
             VStack(alignment: .leading, spacing: 3) {
-                Text("ИИ-тренер").font(.headline).foregroundStyle(.white)
+                Text("ИИ-тренер").font(.headline).foregroundStyle(Theme.text)
                 Text("Напиши «жим лёжа 3×12 по 100» — запишу и посчитаю калории. Спрашивай про технику и программы.")
                     .font(.caption).foregroundStyle(.white.opacity(0.85))
             }
@@ -86,7 +86,7 @@ struct WorkoutsView: View {
         .padding(16)
         .background(
             ZStack {
-                LinearGradient(colors: [Theme.accent, Color(hex: 0x4D9BFF)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                LinearGradient(colors: [Color(hex: 0xE5333A), Color(hex: 0x6E161A)], startPoint: .topLeading, endPoint: .bottomTrailing)
                 Circle().fill(.white.opacity(0.1)).frame(width: 150).offset(x: 140, y: -40)
             }
         )
@@ -475,7 +475,7 @@ struct ExercisePicker: View {
                     Button {
                         onPick(name); dismiss()
                     } label: {
-                        Text(name).foregroundStyle(.white)
+                        Text(name).foregroundStyle(Theme.text)
                     }
                     .listRowBackground(Theme.card)
                 }

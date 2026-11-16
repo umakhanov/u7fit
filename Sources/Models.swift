@@ -61,6 +61,47 @@ struct Profile: Codable, Equatable {
     var customKcal: Double = 0
     var stepsGoal: Double? = nil
     var countSteps: Bool? = nil
+    var avatarURL: String? = nil
+    var level: String? = nil          // beginner / middle / expert
+    var trainingDays: [Int]? = nil    // 0 = Mon ... 6 = Sun
+    var reason: String? = nil
+    var place: String? = nil          // gym / street / home
+}
+
+enum TrainingLevel: String, CaseIterable, Identifiable {
+    case beginner, middle, expert
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .beginner: return "Новичок"
+        case .middle: return "Средний"
+        case .expert: return "Эксперт"
+        }
+    }
+    var subtitle: String {
+        switch self {
+        case .beginner: return "Только начинаешь или возвращаешься. Закрепим основы."
+        case .middle: return "Техника неплохая, хочешь прогрессировать быстрее."
+        case .expert: return "Работаешь с большими весами и хочешь выжать максимум."
+        }
+    }
+    var icon: String {
+        switch self {
+        case .beginner: return "leaf.fill"
+        case .middle: return "flame.fill"
+        case .expert: return "trophy.fill"
+        }
+    }
+}
+
+/// A journal post (FatSecret-style feed): meal photo, note, weight etc.
+struct JournalPost: Codable, Identifiable, Hashable {
+    var id = UUID()
+    var date: Date
+    var photoURL: String? = nil
+    var text: String = ""
+    var kcal: Double? = nil
+    var meal: MealType? = nil
 }
 
 enum MealType: String, Codable, CaseIterable, Identifiable {
@@ -86,7 +127,7 @@ enum MealType: String, Codable, CaseIterable, Identifiable {
         switch self {
         case .breakfast: return Color(hex: 0xFFB13D)
         case .lunch: return Color(hex: 0xFF7A45)
-        case .dinner: return Color(hex: 0x8B5CFF)
+        case .dinner: return Color(hex: 0xE5333A)
         case .snack: return Color(hex: 0x3DDC97)
         }
     }
@@ -233,14 +274,14 @@ enum WorkoutType: String, Codable, CaseIterable, Identifiable {
     }
     var color: Color {
         switch self {
-        case .strength: return Color(hex: 0x8B5CFF)
+        case .strength: return Color(hex: 0xE5333A)
         case .cardio: return Color(hex: 0xFF4D8D)
         case .run: return Color(hex: 0xFF7A45)
         case .walk: return Color(hex: 0x3DDC97)
         case .cycling: return Color(hex: 0xFFC83D)
         case .swim: return Color(hex: 0x3DC8FF)
         case .martial: return Color(hex: 0xFF5A6E)
-        case .yoga: return Color(hex: 0xB98CFF)
+        case .yoga: return Color(hex: 0xC9A6FF)
         case .other: return Color(hex: 0x4D9BFF)
         }
     }

@@ -3,6 +3,9 @@ import SwiftUI
 struct CoachView: View {
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
+    var embedded = false
+    @State private var slowHint = false
+    @State private var requestID = UUID()
 
     @State private var messages: [CoachMessage] = []
     @State private var input = ""
@@ -11,8 +14,8 @@ struct CoachView: View {
     @State private var editMessageID: UUID? = nil
     @FocusState private var focused: Bool
 
-    private let suggestions = ["Жим лёжа 3×12 по 100 кг", "Бегал 30 минут", "Подтягивания 4×10, присед 5×5 по 120",
-                               "Как накачать грудь?", "Составь программу на 3 дня", "Сколько отдыхать между подходами?"]
+    private let suggestions = ["Жим лёжа 3×12 по 100 кг", "Составь тренировку на сегодня", "Спланируй мою неделю",
+                               "Как накачать грудь?", "Сколько отдыхать между подходами?"]
 
     var body: some View {
         NavigationStack {
@@ -24,12 +27,17 @@ struct CoachView: View {
                             bubble(m).id(m.id)
                         }
                         if thinking {
-                            HStack {
-                                TypingDots()
-                                    .padding(.horizontal, 16).padding(.vertical, 14)
-                                    .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Theme.card))
-                                Spacer()
+                            VStack(alignment: .leading, spacing: 6) {
+                                HStack(spacing: 8) {
+                                    FlanteLogo(size: 16, showBall: false)
+                                    Text(slowHint ? "Подожди чуть-чуть, ещё думаю…" : "Тренер печатает")
+                                        .font(.caption).foregroundStyle(Theme.text2)
+                                    TypingDots()
+                                }
+                                .padding(.horizontal, 14).padding(.vertical, 12)
+                                .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Theme.card))
                             }
+                            .frame(maxWidth: .infinity, alignment: .leading)
                             .id("typing")
                         }
                     }
@@ -51,10 +59,12 @@ struct CoachView: View {
                 .ignoresSafeArea()
             )
             .safeAreaInset(edge: .bottom) { inputBar }
-            .navigationTitle("ИИ-тренер")
+            .navigationTitle(messages.isEmpty ? "" : "Тренер")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Закрыть") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    if !embedded { Button("Закрыть") { dismiss() } }
+                }
                 ToolbarItem(placement: .navigationBarTrailing) {
                     if !messages.isEmpty {
                         Button { withAnimation { messages.removeAll() } } label: { Image(systemName: "square.and.pencil") }
@@ -77,21 +87,36 @@ struct CoachView: View {
     // MARK: Parts
 
     private var header: some View {
-        VStack(spacing: 10) {
-            ZStack {
-                Circle().fill(Theme.accentGradient).frame(width: 70, height: 70)
-                    .shadow(color: Theme.accent.opacity(0.6), radius: 20)
-                Image(systemName: "figure.strengthtraining.traditional").font(.system(size: 30, weight: .bold)).foregroundStyle(.white)
-            }
-            Text("Напиши, что сделал на тренировке").font(.headline)
-            Text("Я разберу упражнения, подходы и веса, посчитаю калории и задам вопрос, если чего-то не хватает. Можно спрашивать про технику и программы.")
-                .font(.caption).foregroundStyle(Theme.text2).multilineTextAlignment(.center)
+        VStack(alignment: .leading, spacing: 14) {
+            FlanteLogo(size: 30, showBall: false)
+                .padding(.top, messages.isEmpty ? 30 : 6)
+            Text(store.db.profile.name.isEmpty ? "Над чем поработаем сегодня?" : "Привет, \(store.db.profile.name), над чем поработаем сегодня?")
+                .font(.system(size: 28, weight: .heavy))
+                .foregroundStyle(Theme.text)
+                .fixedSize(horizontal: false, vertical: true)
             if messages.isEmpty {
-                FlowChips(items: suggestions) { send($0) }
-                    .padding(.top, 6)
+                Text("Пиши, что сделал на тренировке — запишу подходы и посчитаю калории. Или спроси про технику и программы.")
+                    .font(.subheadline).foregroundStyle(Theme.text2)
+                VStack(spacing: 10) {
+                    ForEach(suggestions, id: \.self) { sug in
+                        Button { send(sug) } label: {
+                            HStack {
+                                Text(sug).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                                Spacer()
+                                Image(systemName: "arrow.right").font(.footnote.weight(.bold)).foregroundStyle(Theme.text3)
+                            }
+                            .padding(.horizontal, 16).padding(.vertical, 15)
+                            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.card))
+                            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Theme.stroke))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.top, 6)
             }
         }
-        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.bottom, 8)
     }
 
     @ViewBuilder
@@ -102,7 +127,7 @@ struct CoachView: View {
                 Text(m.text)
                     .padding(.horizontal, 14).padding(.vertical, 10)
                     .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Theme.accentGradient))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.onAccent)
             }
         } else {
             VStack(alignment: .leading, spacing: 10) {
@@ -152,7 +177,7 @@ struct CoachView: View {
                                 .font(.subheadline.weight(.bold))
                                 .frame(maxWidth: .infinity, minHeight: 40)
                                 .background(Capsule().fill(Theme.accentGradient))
-                                .foregroundStyle(.white)
+                                .foregroundStyle(Theme.text)
                         }
                         .buttonStyle(.plain)
                         Button {
@@ -163,7 +188,7 @@ struct CoachView: View {
                                 .font(.subheadline.weight(.semibold))
                                 .frame(maxWidth: .infinity, minHeight: 40)
                                 .background(Capsule().fill(Theme.card2))
-                                .foregroundStyle(.white)
+                                .foregroundStyle(Theme.text)
                         }
                         .buttonStyle(.plain)
                     }
@@ -194,7 +219,7 @@ struct CoachView: View {
                     .font(.system(size: 17, weight: .bold))
                     .frame(width: 44, height: 44)
                     .background(Circle().fill(Theme.accentGradient))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.text)
             }
             .buttonStyle(.plain)
             .disabled(input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || thinking)
@@ -219,6 +244,12 @@ struct CoachView: View {
         input = ""
         withAnimation { messages.append(CoachMessage(role: "user", text: text)) }
         thinking = true
+        slowHint = false
+        let rid = UUID()
+        requestID = rid
+        DispatchQueue.main.asyncAfter(deadline: .now() + 9) {
+            if thinking && requestID == rid { withAnimation { slowHint = true } }
+        }
         let history = messages
         Task {
             do {
@@ -240,7 +271,9 @@ struct CoachView: View {
             } catch {
                 await MainActor.run {
                     thinking = false
-                    withAnimation { messages.append(CoachMessage(role: "assistant", text: "⚠️ " + error.localizedDescription)) }
+                    let msg = error.localizedDescription
+                    let text = msg.contains("Сессия") ? msg : "Временная ошибка, повтори через 5 минут 🙏"
+                    withAnimation { messages.append(CoachMessage(role: "assistant", text: text)) }
                 }
             }
         }
@@ -277,7 +310,7 @@ struct FlowChips: View {
                                 .padding(.horizontal, 12).padding(.vertical, 8)
                                 .background(Capsule().fill(Theme.card))
                                 .overlay(Capsule().stroke(Theme.stroke))
-                                .foregroundStyle(.white)
+                                .foregroundStyle(Theme.text)
                         }
                         .buttonStyle(.plain)
                     }

@@ -22,6 +22,7 @@ struct DashboardView: View {
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 14) {
                     header
+                    weekTraining
                     calorieCard
                     macrosCard
                     HStack(spacing: 14) {
@@ -65,29 +66,71 @@ struct DashboardView: View {
     }
 
     private var backgroundGlow: some View {
-        ZStack {
+        ZStack(alignment: .top) {
             Theme.bg
-            Circle().fill(Theme.accent.opacity(0.38)).frame(width: 340).blur(radius: 120)
-                .offset(x: drift ? -70 : -150, y: drift ? -330 : -400)
-            Circle().fill(Theme.accent2.opacity(0.26)).frame(width: 300).blur(radius: 120)
-                .offset(x: drift ? 170 : 110, y: drift ? -260 : -320)
-            Circle().fill(Theme.kcal.opacity(0.12)).frame(width: 260).blur(radius: 130)
-                .offset(x: drift ? -80 : 60, y: drift ? 260 : 320)
+            Theme.heroGradient
+                .frame(height: 420)
+                .opacity(drift ? 0.75 : 0.55)
         }
         .ignoresSafeArea()
         .onAppear {
-            withAnimation(.easeInOut(duration: 7).repeatForever(autoreverses: true)) { drift = true }
+            withAnimation(.easeInOut(duration: 5).repeatForever(autoreverses: true)) { drift = true }
         }
+    }
+
+    /// Stance-like "this week" squares: filled = trained, outlined = planned day.
+    private var weekTraining: some View {
+        let cal = Calendar.current
+        let weekdayIndex = (cal.component(.weekday, from: Date()) + 5) % 7
+        let monday = Date().adding(days: -weekdayIndex).startOfDay
+        let planned = Set(store.db.profile.trainingDays ?? [])
+        let done = (0..<7).filter { !store.workouts(on: monday.adding(days: $0)).isEmpty }.count
+        return Card(padding: 16) {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Твои тренировки").font(.headline).foregroundStyle(Theme.text)
+                        Text("Эта неделя").font(.caption).foregroundStyle(Theme.text3)
+                    }
+                    Spacer()
+                    Text("\(done) / \(max(planned.count, done))")
+                        .font(.system(size: 22, weight: .heavy, design: .rounded)).foregroundStyle(Theme.accent)
+                }
+                HStack(spacing: 7) {
+                    ForEach(0..<7, id: \.self) { i in
+                        let d = monday.adding(days: i)
+                        let trained = !store.workouts(on: d).isEmpty
+                        let isPlanned = planned.contains(i)
+                        let isToday = cal.isDateInToday(d)
+                        VStack(spacing: 6) {
+                            Text(["П", "В", "С", "Ч", "П", "С", "В"][i]).font(.caption.weight(.bold))
+                                .foregroundStyle(isToday ? Theme.accent : Theme.text3)
+                            ZStack {
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .fill(trained ? Theme.accent : Theme.card2)
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .stroke(isPlanned && !trained ? Theme.accent.opacity(0.7) : Color.clear, lineWidth: 1.5)
+                                if trained {
+                                    Image(systemName: "checkmark").font(.system(size: 13, weight: .heavy)).foregroundStyle(Theme.onAccent)
+                                }
+                            }
+                            .frame(height: 40)
+                        }
+                    }
+                }
+            }
+        }
+        .onTapGesture { tab = 3 }
     }
 
     private var aiCard: some View {
         HStack(spacing: 14) {
                 ZStack {
                     Circle().fill(.white.opacity(0.18)).frame(width: 54, height: 54)
-                    Image(systemName: "sparkles").font(.system(size: 24, weight: .bold)).foregroundStyle(.white)
+                    Image(systemName: "sparkles").font(.system(size: 24, weight: .bold)).foregroundStyle(Theme.onAccent)
                 }
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("Умный ввод").font(.headline).foregroundStyle(.white)
+                    Text("Умный ввод").font(.headline).foregroundStyle(Theme.onAccent)
                     Text("Сфоткай тарелку или напиши «3 бургера и кола» — ИИ всё посчитает")
                         .font(.caption).foregroundStyle(.white.opacity(0.8))
                         .multilineTextAlignment(.leading)
@@ -108,7 +151,7 @@ struct DashboardView: View {
             .padding(16)
             .background(
                 ZStack {
-                    LinearGradient(colors: [Theme.accent, Theme.accent2, Theme.kcal],
+                    LinearGradient(colors: [Theme.accent, Theme.accentDark],
                                    startPoint: drift ? .topLeading : .leading,
                                    endPoint: drift ? .bottomTrailing : .trailing)
                     Circle().fill(.white.opacity(0.1)).frame(width: 160).offset(x: 130, y: -50)
@@ -136,24 +179,33 @@ struct DashboardView: View {
     }
 
     private var header: some View {
-        HStack(alignment: .center) {
+        HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    FlanteLogo(size: 16, showBall: false)
+                    Text("FLANTE").font(.system(size: 12, weight: .heavy)).kerning(3).foregroundStyle(Theme.accent)
+                }
+                Text(store.db.profile.name.isEmpty ? greeting : "Привет, \(store.db.profile.name)")
+                    .font(.system(size: 30, weight: .heavy))
+                    .foregroundStyle(Theme.text)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
                 Text(DF.string(Date(), "EEEE, d MMMM").capitalized)
                     .font(.subheadline).foregroundStyle(Theme.text2)
-                Text(store.db.profile.name.isEmpty ? greeting : "\(greeting), \(store.db.profile.name)")
-                    .font(.system(size: 28, weight: .bold, design: .rounded))
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.7)
             }
             Spacer()
             if store.workoutStreakDays > 0 {
                 HStack(spacing: 4) {
-                    Image(systemName: "flame.fill").foregroundStyle(Theme.kcal)
-                    Text("\(store.workoutStreakDays)").font(.headline)
+                    Image(systemName: "flame.fill").foregroundStyle(Theme.accent)
+                    Text("\(store.workoutStreakDays)").font(.headline).foregroundStyle(Theme.text)
                 }
                 .padding(.horizontal, 12).padding(.vertical, 8)
                 .background(Capsule().fill(Theme.card2))
             }
+            Button { tab = 4 } label: {
+                AvatarView(url: store.db.profile.avatarURL, name: store.db.profile.name.isEmpty ? store.login : store.db.profile.name, size: 44)
+            }
+            .buttonStyle(.plain)
         }
         .padding(.top, 12)
     }
@@ -293,7 +345,7 @@ struct DashboardView: View {
                     }
                 }
                 .font(.subheadline.weight(.bold))
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.text)
                 .buttonStyle(.plain)
             }
         }
@@ -322,7 +374,7 @@ struct DashboardView: View {
                     Image(systemName: "plus.circle.fill").font(.system(size: 15))
                         .foregroundStyle(.white, color).offset(x: 17, y: 17)
                 }
-                Text(title).font(.caption.weight(.semibold)).foregroundStyle(.white)
+                Text(title).font(.caption.weight(.semibold)).foregroundStyle(Theme.text)
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 14)
@@ -367,12 +419,12 @@ struct DashboardView: View {
                             .cornerRadius(6)
                     }
                     RuleMark(y: .value("Цель", goal))
-                        .foregroundStyle(Color.white.opacity(0.35))
+                        .foregroundStyle(Theme.ink.opacity(0.35))
                         .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
                 }
                 .chartYAxis {
                     AxisMarks(position: .leading) { _ in
-                        AxisGridLine().foregroundStyle(Color.white.opacity(0.05))
+                        AxisGridLine().foregroundStyle(Theme.ink.opacity(0.05))
                         AxisValueLabel().foregroundStyle(Theme.text3)
                     }
                 }

@@ -12,7 +12,7 @@ struct ProfileView: View {
                     HStack(spacing: 14) {
                         ZStack {
                             Circle().fill(Theme.accentGradient).frame(width: 64, height: 64)
-                            Text(initials).font(.title2.weight(.heavy)).foregroundStyle(.white)
+                            Text(initials).font(.title2.weight(.heavy)).foregroundStyle(Theme.text)
                         }
                         VStack(alignment: .leading, spacing: 4) {
                             Text(store.db.profile.name.isEmpty ? "Без имени" : store.db.profile.name).font(.title3.bold())
@@ -23,6 +23,12 @@ struct ProfileView: View {
                     }
                     .listRowBackground(Color.clear)
                 }
+
+                Section {
+                    AppearancePicker()
+                        .padding(.vertical, 6)
+                }
+                .listRowBackground(Theme.card)
 
                 Section("Моя норма в день") {
                     normRow("Калории", "\(fmt(store.calorieGoal)) ккал", Theme.kcal)
@@ -79,7 +85,7 @@ struct ProfileView: View {
                 } header: {
                     Text("Аккаунт")
                 } footer: {
-                    Text("Все данные хранятся на сервере U7. На новом телефоне просто войди под своим логином.")
+                    Text("Все данные хранятся на сервере Flante. На новом телефоне просто войди под своим логином.")
                 }
                 .listRowBackground(Theme.card)
 
@@ -89,14 +95,15 @@ struct ProfileView: View {
                 .listRowBackground(Theme.card)
 
                 Section {
-                    Text("U7 Fit · версия 1.4").font(.caption).foregroundStyle(Theme.text3)
+                    Text("Flante · версия 2.0").font(.caption).foregroundStyle(Theme.text3)
                         .frame(maxWidth: .infinity)
                         .listRowBackground(Color.clear)
                 }
             }
             .darkForm()
             .keyboardDoneButton()
-            .navigationTitle("Профиль")
+            .navigationTitle("Настройки")
+            .navigationBarTitleDisplayMode(.inline)
             .confirmationDialog("Стереть все записи? Это удалит их и с сервера.", isPresented: $confirmReset, titleVisibility: .visible) {
                 Button("Стереть", role: .destructive) { store.resetAll() }
             }
@@ -137,107 +144,3 @@ struct ProfileView: View {
     }
 }
 
-struct LoginView: View {
-    @EnvironmentObject var store: Store
-    @State private var login = ""
-    @State private var password = ""
-    @State private var error: String? = nil
-    @State private var loading = false
-    @State private var glow = false
-    @FocusState private var focus: Int?
-
-    var body: some View {
-        ZStack {
-            Theme.bg.ignoresSafeArea()
-            Circle().fill(Theme.accent.opacity(0.5)).frame(width: 340).blur(radius: 130)
-                .offset(x: glow ? -100 : -40, y: glow ? -300 : -240)
-            Circle().fill(Theme.accent2.opacity(0.4)).frame(width: 300).blur(radius: 130)
-                .offset(x: glow ? 140 : 80, y: glow ? -160 : -230)
-
-            VStack(spacing: 26) {
-                Spacer()
-                ZStack {
-                    RoundedRectangle(cornerRadius: 30, style: .continuous)
-                        .fill(Theme.accentGradient)
-                        .frame(width: 104, height: 104)
-                        .shadow(color: Theme.accent.opacity(0.7), radius: 30)
-                    Text("U7").font(.system(size: 44, weight: .black, design: .rounded)).foregroundStyle(.white)
-                }
-                VStack(spacing: 6) {
-                    Text("U7 Fit").font(.system(size: 36, weight: .heavy, design: .rounded))
-                    Text("Питание · Тренировки · Вес").font(.subheadline).foregroundStyle(Theme.text2)
-                }
-
-                VStack(spacing: 12) {
-                    field(icon: "person.fill") {
-                        TextField("Логин", text: $login)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                            .textContentType(.username)
-                            .focused($focus, equals: 0)
-                            .submitLabel(.next)
-                            .onSubmit { focus = 1 }
-                    }
-                    field(icon: "lock.fill") {
-                        SecureField("Пароль", text: $password)
-                            .textContentType(.password)
-                            .focused($focus, equals: 1)
-                            .submitLabel(.go)
-                            .onSubmit { submit() }
-                    }
-                    if let error {
-                        Text(error).font(.footnote.weight(.semibold)).foregroundStyle(Theme.bad)
-                            .transition(.opacity)
-                    }
-                }
-
-                Button(action: submit) {
-                    ZStack {
-                        if loading { ProgressView().tint(.white) } else { Text("Войти").font(.headline) }
-                    }
-                    .foregroundStyle(.white)
-                    .frame(maxWidth: .infinity, minHeight: 54)
-                    .background(Theme.accentGradient, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                    .shadow(color: Theme.accent.opacity(0.45), radius: 14, y: 6)
-                }
-                .disabled(loading || login.isEmpty || password.isEmpty)
-                .opacity(login.isEmpty || password.isEmpty ? 0.6 : 1)
-
-                Spacer()
-                Text("Данные синхронизируются с сервером U7").font(.caption).foregroundStyle(Theme.text3)
-            }
-            .padding(.horizontal, 24)
-        }
-        .onAppear {
-            withAnimation(.easeInOut(duration: 6).repeatForever(autoreverses: true)) { glow = true }
-        }
-    }
-
-    private func field<C: View>(icon: String, @ViewBuilder _ content: () -> C) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: icon).foregroundStyle(Theme.text2).frame(width: 20)
-            content()
-        }
-        .padding(.horizontal, 16)
-        .frame(height: 54)
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.card))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Theme.stroke))
-    }
-
-    private func submit() {
-        guard !login.isEmpty, !password.isEmpty, !loading else { return }
-        hideKeyboard()
-        loading = true
-        error = nil
-        Task {
-            do {
-                try await store.signIn(login: login.trimmingCharacters(in: .whitespaces), password: password)
-                UINotificationFeedbackGenerator().notificationOccurred(.success)
-            } catch {
-                UINotificationFeedbackGenerator().notificationOccurred(.error)
-                withAnimation { self.error = error.localizedDescription }
-            }
-            loading = false
-        }
-    }
-}

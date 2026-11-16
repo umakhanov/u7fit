@@ -11,6 +11,7 @@ struct DB: Codable {
     var water: [WaterEntry] = []
     var scans: [ScannedProduct]? = nil
     var steps: [String: Double]? = nil
+    var posts: [JournalPost]? = nil
 }
 
 enum BarcodeLookup {
@@ -328,6 +329,67 @@ final class Store: ObservableObject {
         return .notFound(code)
     }
 
+    // MARK: - Journal & photos
+
+    var sortedPosts: [JournalPost] { (db.posts ?? []).sorted { $0.date > $1.date } }
+
+    func addPost(_ p: JournalPost) {
+        var list = db.posts ?? []
+        list.append(p)
+        db.posts = list
+    }
+
+    func deletePost(_ id: UUID) { db.posts?.removeAll { $0.id == id } }
+
+    /// Uploads a JPEG to the server and returns its public URL.
+    @MainActor
+    func uploadPhoto(_ jpeg: Data) async throws -> String {
+        let body = try JSONSerialization.data(withJSONObject: ["image": jpeg.base64EncodedString()])
+        let json: [String: Any]
+        do {
+            json = try await request("photo", method: "POST", body: body, timeout: 60)
+        } catch let e as APIError {
+            throw e
+        } catch {
+            throw APIError(message: "Не удалось загрузить фото")
+        }
+        guard let url = json["url"] as? String else { throw APIError(message: "Не удалось загрузить фото") }
+        return url
+    }
+
+    /// Days (start of day) on which at least one workout was logged.
+    var workoutDays: Set<Date> { Set(db.workouts.map { $0.date.startOfDay }) }
+
+    /// Best weight per exercise (personal records).
+    var records: [(name: String, weight: Double, reps: Double, date: Date)] {
+        var best: [String: (Double, Double, Date)] = [:]
+        for w in db.workouts {
+            for ex in w.exercises {
+                for s in ex.sets where s.weight > 0 {
+                    let key = ex.name.trimmingCharacters(in: .whitespaces)
+                    if let cur = best[key.lowercased()], cur.0 >= s.weight { continue }
+                    best[key.lowercased()] = (s.weight, s.reps, w.date)
+                    _ = key
+                }
+            }
+        }
+        var names: [String: String] = [:]
+        for w in db.workouts { for ex in w.exercises { names[ex.name.lowercased().trimmingCharacters(in: .whitespaces)] = ex.name } }
+        return best.map { (names[$0.key] ?? $0.key, $0.value.0, $0.value.1, $0.value.2) }
+            .sorted { $0.weight > $1.weight }
+    }
+
+    /// Average weekly weight change over the last 30 days (kg/week).
+    var weeklyPace: Double? {
+        let w = sortedWeights
+        guard let last = w.last else { return nil }
+        let from = last.date.adding(days: -30)
+        guard let first = w.first(where: { $0.date >= from }), first.id != last.id else { return nil }
+        let days = last.date.timeIntervalSince(first.date) / 86400
+        guard days >= 3 else { return nil }
+        return (last.kg - first.kg) / days * 7
+    }
+
     // MARK: - AI
 
     @MainActor
@@ -346,7 +408,7 @@ final class Store: ObservableObject {
         let body = try JSONSerialization.data(withJSONObject: ["messages": msgs, "profile": profile])
         let json: [String: Any]
         do {
-            json = try await request("ai/coach", method: "POST", body: body, timeout: 75)
+            json = try await request("ai/coach", method: "POST", body: body, timeout: 170)
         } catch let e as APIError {
             throw e
         } catch {

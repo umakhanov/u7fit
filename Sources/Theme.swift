@@ -11,26 +11,89 @@ extension Color {
     }
 }
 
-enum Theme {
-    static let bg = Color(hex: 0x09090F)
-    static let card = Color(hex: 0x14141E)
-    static let card2 = Color(hex: 0x1C1C29)
-    static let stroke = Color.white.opacity(0.07)
-    static let text2 = Color.white.opacity(0.55)
-    static let text3 = Color.white.opacity(0.35)
-    static let accent = Color(hex: 0x8B5CFF)
-    static let accent2 = Color(hex: 0xFF4D8D)
-    static let kcal = Color(hex: 0xFF7A45)
-    static let protein = Color(hex: 0x4D9BFF)
-    static let fat = Color(hex: 0xFFC83D)
-    static let carbs = Color(hex: 0x3DDC97)
-    static let water = Color(hex: 0x3DC8FF)
-    static let good = Color(hex: 0x3DDC97)
-    static let bad = Color(hex: 0xFF5A6E)
+enum AppearanceMode: String, CaseIterable, Identifiable {
+    case dark, light
+    var id: String { rawValue }
+    var title: String { self == .dark ? "Тёмная" : "Светлая" }
+}
 
-    static var accentGradient: LinearGradient {
-        LinearGradient(colors: [accent, accent2], startPoint: .topLeading, endPoint: .bottomTrailing)
+enum AccentChoice: String, CaseIterable, Identifiable {
+    case red, blue
+    var id: String { rawValue }
+    var title: String { self == .red ? "Тёмно-красный" : "Тёмно-синий" }
+}
+
+/// User-selectable look. Theme reads from it; the root view is rebuilt when it changes.
+final class ThemeSettings: ObservableObject {
+    static let shared = ThemeSettings()
+    @Published var mode: AppearanceMode {
+        didSet { UserDefaults.standard.set(mode.rawValue, forKey: "flante.mode") }
     }
+    @Published var accent: AccentChoice {
+        didSet { UserDefaults.standard.set(accent.rawValue, forKey: "flante.accent") }
+    }
+    var lastTab = 0
+
+    private init() {
+        mode = AppearanceMode(rawValue: UserDefaults.standard.string(forKey: "flante.mode") ?? "") ?? .dark
+        accent = AccentChoice(rawValue: UserDefaults.standard.string(forKey: "flante.accent") ?? "") ?? .red
+    }
+
+    var key: String { mode.rawValue + accent.rawValue }
+}
+
+enum Theme {
+    static var isDark: Bool { ThemeSettings.shared.mode == .dark }
+    static var isBlue: Bool { ThemeSettings.shared.accent == .blue }
+
+    // Surfaces
+    static var bg: Color {
+        if isDark { return Color(hex: isBlue ? 0x04070F : 0x000000) }
+        return Color(hex: isBlue ? 0xF0F3FA : 0xF6F2EA)
+    }
+    static var card: Color {
+        if isDark { return Color(hex: isBlue ? 0x0D1322 : 0x131210) }
+        return Color(hex: 0xFFFFFF)
+    }
+    static var card2: Color {
+        if isDark { return Color(hex: isBlue ? 0x162038 : 0x1D1B18) }
+        return Color(hex: isBlue ? 0xE4E9F4 : 0xEEE8DC)
+    }
+    /// Base ink colour for text and subtle overlays.
+    static var ink: Color {
+        if isDark { return Color(hex: isBlue ? 0xE9EFFF : 0xF3EBD3) }
+        return Color(hex: isBlue ? 0x0C1430 : 0x1A160F)
+    }
+    static var text: Color { ink }
+    static var text2: Color { ink.opacity(0.62) }
+    static var text3: Color { ink.opacity(0.38) }
+    static var stroke: Color { ink.opacity(isDark ? 0.08 : 0.09) }
+    static let onAccent = Color.white
+
+    // Accent
+    static var accent: Color { Color(hex: isBlue ? 0x3E6BFF : 0xE5333A) }
+    static var accent2: Color { Color(hex: isBlue ? 0x6E93FF : 0xFF6A4D) }
+    static var accentDark: Color { Color(hex: isBlue ? 0x14245E : 0x5C1418) }
+    static var accentGradient: LinearGradient {
+        LinearGradient(colors: isBlue ? [Color(hex: 0x4D78FF), Color(hex: 0x1F3FC4)] : [Color(hex: 0xF0444A), Color(hex: 0xC61F27)],
+                       startPoint: .topLeading, endPoint: .bottomTrailing)
+    }
+    /// Glow at the top of hero screens.
+    static var heroGradient: LinearGradient {
+        let top = isBlue ? Color(hex: 0x173073) : Color(hex: 0x7A1A1E)
+        let mid = isBlue ? Color(hex: 0x0A1638) : Color(hex: 0x2A0A0C)
+        return LinearGradient(colors: isDark ? [top, mid, bg] : [accent.opacity(0.35), accent.opacity(0.08), bg],
+                              startPoint: .top, endPoint: .bottom)
+    }
+
+    // Data colours
+    static let kcal = Color(hex: 0xFF7A45)
+    static let protein = Color(hex: 0x4F8DFF)
+    static let fat = Color(hex: 0xEDB53A)
+    static let carbs = Color(hex: 0x3EC48A)
+    static let water = Color(hex: 0x3FB7EE)
+    static let good = Color(hex: 0x37BF83)
+    static let bad = Color(hex: 0xF0414E)
 }
 
 struct Card<Content: View>: View {
@@ -46,7 +109,7 @@ struct Card<Content: View>: View {
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .stroke(LinearGradient(colors: [Color.white.opacity(0.14), Color.white.opacity(0.03)],
+                    .stroke(LinearGradient(colors: [Theme.ink.opacity(0.14), Theme.ink.opacity(0.03)],
                                            startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
             )
     }
@@ -58,7 +121,7 @@ struct RingView: View {
     var lineWidth: CGFloat = 14
     var body: some View {
         ZStack {
-            Circle().stroke(Color.white.opacity(0.07), lineWidth: lineWidth)
+            Circle().stroke(Theme.ink.opacity(0.07), lineWidth: lineWidth)
             Circle()
                 .trim(from: 0, to: CGFloat(min(max(progress, 0.001), 1)))
                 .stroke(AngularGradient(colors: colors + [colors.first ?? .white], center: .center),
@@ -80,7 +143,7 @@ struct MacroBar: View {
             Text(title).font(.caption.weight(.semibold)).foregroundStyle(Theme.text2)
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
-                    Capsule().fill(Color.white.opacity(0.07))
+                    Capsule().fill(Theme.ink.opacity(0.07))
                     Capsule().fill(color)
                         .frame(width: max(6, geo.size.width * CGFloat(min(goal > 0 ? value / goal : 0, 1))))
                         .shadow(color: color.opacity(0.5), radius: 4)
@@ -123,11 +186,11 @@ struct GradientButton: View {
                 Text(title)
             }
             .font(.headline)
-            .foregroundStyle(.white)
+            .foregroundStyle(Theme.onAccent)
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 16)
-            .background(Theme.accentGradient, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .shadow(color: Theme.accent.opacity(0.4), radius: 12, y: 6)
+            .padding(.vertical, 17)
+            .background(Theme.accentGradient, in: Capsule())
+            .shadow(color: Theme.accent.opacity(0.35), radius: 12, y: 6)
         }
         .buttonStyle(.plain)
     }
@@ -208,7 +271,7 @@ struct DateNavigator: View {
             .disabled(Calendar.current.isDateInToday(date))
             .opacity(Calendar.current.isDateInToday(date) ? 0.3 : 1)
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(Theme.text)
     }
 }
 
@@ -309,7 +372,7 @@ struct QuantityStepper: View {
                             .font(.caption.weight(.bold))
                             .frame(maxWidth: .infinity, minHeight: 30)
                             .background(Capsule().fill(count == n ? AnyShapeStyle(Theme.accentGradient) : AnyShapeStyle(Theme.card2)))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(Theme.text)
                     }
                     .buttonStyle(.plain)
                 }
@@ -325,8 +388,87 @@ struct QuantityStepper: View {
             Image(systemName: icon)
                 .font(.system(size: 14, weight: .bold))
                 .frame(width: 40, height: 38)
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.text)
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// Stance-like 7-day strip; tap a day to select it.
+struct WeekStrip: View {
+    @Binding var date: Date
+    @State private var anchor = Date()   // last day shown
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Button { withAnimation { anchor = anchor.adding(days: -7) } } label: {
+                Image(systemName: "chevron.left").font(.footnote.weight(.bold)).foregroundStyle(Theme.text3).frame(width: 18)
+            }
+            .buttonStyle(.plain)
+            ForEach((0..<7).reversed(), id: \.self) { i in
+                let d = anchor.adding(days: -i)
+                let selected = d.isSameDay(date)
+                let isToday = Calendar.current.isDateInToday(d)
+                Button {
+                    haptic()
+                    withAnimation(.spring(response: 0.3)) { date = d }
+                } label: {
+                    VStack(spacing: 4) {
+                        Text(DF.string(d, "EE").uppercased()).font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(isToday ? Theme.accent : Theme.text3)
+                        Text(DF.string(d, "d")).font(.system(size: 17, weight: .heavy, design: .rounded))
+                            .foregroundStyle(selected ? Theme.text : Theme.text2)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 54)
+                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(selected ? Theme.card2 : Color.clear))
+                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(selected ? Theme.accent : Color.clear, lineWidth: 1.5))
+                }
+                .buttonStyle(.plain)
+            }
+            Button { withAnimation { anchor = min(Date(), anchor.adding(days: 7)) } } label: {
+                Image(systemName: "chevron.right").font(.footnote.weight(.bold))
+                    .foregroundStyle(Calendar.current.isDateInToday(anchor) ? Theme.text3.opacity(0.3) : Theme.text3).frame(width: 18)
+            }
+            .buttonStyle(.plain)
+            .disabled(Calendar.current.isDateInToday(anchor))
+        }
+        .padding(8)
+        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Theme.card))
+    }
+}
+
+/// Half-circle gauge like Stance's "съедено / потрачено".
+struct ArcGauge: View {
+    var value: Double
+    var max: Double
+    var label: String
+    var sub: String
+    var color: Color
+
+    var body: some View {
+        ZStack {
+            ArcShape().stroke(Theme.card2, style: StrokeStyle(lineWidth: 12, lineCap: .round))
+            ArcShape().trim(from: 0, to: CGFloat(Swift.min(Swift.max(value / Swift.max(max, 1), 0), 1)))
+                .stroke(color, style: StrokeStyle(lineWidth: 12, lineCap: .round))
+                .animation(.spring(response: 0.8), value: value)
+            VStack(spacing: 1) {
+                Text(fmt(value)).font(.system(size: 26, weight: .heavy, design: .rounded)).foregroundStyle(Theme.text)
+                    .contentTransition(.numericText())
+                Text(sub).font(.caption2).foregroundStyle(Theme.text3)
+                Text(label).font(.system(size: 10, weight: .heavy)).kerning(1).foregroundStyle(color == Theme.text2 ? Theme.text2 : color)
+            }
+            .offset(y: 14)
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
+struct ArcShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        let r = min(rect.width / 2, rect.height) - 8
+        p.addArc(center: CGPoint(x: rect.midX, y: rect.maxY - 8), radius: r,
+                 startAngle: .degrees(180), endAngle: .degrees(360), clockwise: false)
+        return p
     }
 }

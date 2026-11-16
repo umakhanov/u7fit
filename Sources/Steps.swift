@@ -159,12 +159,12 @@ struct StepsView: View {
                                         .cornerRadius(6)
                                 }
                                 RuleMark(y: .value("Цель", store.stepsGoal))
-                                    .foregroundStyle(Color.white.opacity(0.35))
+                                    .foregroundStyle(Theme.ink.opacity(0.35))
                                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
                             }
                             .chartYAxis {
                                 AxisMarks(position: .leading) { _ in
-                                    AxisGridLine().foregroundStyle(Color.white.opacity(0.05))
+                                    AxisGridLine().foregroundStyle(Theme.ink.opacity(0.05))
                                     AxisValueLabel().foregroundStyle(Theme.text3)
                                 }
                             }
@@ -188,7 +188,7 @@ struct StepsView: View {
                             VStack(alignment: .leading, spacing: 8) {
                                 Label("Нет доступа к «Движению и фитнесу»", systemImage: "exclamationmark.triangle.fill")
                                     .font(.headline).foregroundStyle(Theme.fat)
-                                Text("Открой Настройки → U7 Fit → включи «Движение и фитнес».").font(.subheadline)
+                                Text("Открой Настройки → Flante → включи «Движение и фитнес».").font(.subheadline)
                                 Button("Открыть настройки") {
                                     if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
                                 }

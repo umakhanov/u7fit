@@ -42,7 +42,7 @@ struct NutriScoreBadge: View {
                     let active = letters[i] == grade
                     Text(letters[i].uppercased())
                         .font(.system(size: active ? 17 : 12, weight: .heavy, design: .rounded))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Theme.text)
                         .frame(width: active ? 30 : 20, height: active ? 34 : 24)
                         .background(RoundedRectangle(cornerRadius: active ? 8 : 5).fill(colors[i].opacity(active ? 1 : 0.55)))
                         .overlay(RoundedRectangle(cornerRadius: 8).stroke(active ? Color.white : Color.clear, lineWidth: 2))
@@ -66,7 +66,7 @@ struct NovaBadge: View {
         HStack(spacing: 8) {
             Text("\(nova)")
                 .font(.system(size: 18, weight: .heavy, design: .rounded))
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.text)
                 .frame(width: 32, height: 34)
                 .background(RoundedRectangle(cornerRadius: 8).fill(info.1))
             VStack(alignment: .leading, spacing: 1) {
@@ -106,7 +106,7 @@ struct ProductImage: View {
     private var placeholder: some View {
         ZStack {
             Theme.accentGradient
-            Image(systemName: "barcode.viewfinder").font(.system(size: size * 0.35, weight: .semibold)).foregroundStyle(.white)
+            Image(systemName: "barcode.viewfinder").font(.system(size: size * 0.35, weight: .semibold)).foregroundStyle(Theme.text)
         }
     }
 }
@@ -543,7 +543,7 @@ struct ManualBarcodeView: View {
                                 .font(.caption.weight(.bold))
                                 .frame(maxWidth: .infinity, minHeight: 32)
                                 .background(Capsule().fill(abs(grams - pack * n) < 0.01 ? AnyShapeStyle(Theme.accentGradient) : AnyShapeStyle(Theme.card2)))
-                                .foregroundStyle(.white)
+                                .foregroundStyle(Theme.text)
                                 .buttonStyle(.plain)
                         }
                     }
