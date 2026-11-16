@@ -162,6 +162,21 @@ struct CoachView: View {
                         Text(summary(ex)).font(.caption.monospacedDigit()).foregroundStyle(Theme.text2)
                     }
                 }
+                if !w.exercises.isEmpty {
+                    Button {
+                        haptic(.medium)
+                        var plan = w
+                        plan.id = UUID()
+                        WorkoutSession.shared.start(plan, store: store)
+                    } label: {
+                        Label("Начать тренировку", systemImage: "play.fill")
+                            .font(.subheadline.weight(.bold))
+                            .frame(maxWidth: .infinity, minHeight: 40)
+                            .background(Capsule().stroke(Theme.accent, lineWidth: 1.5))
+                            .foregroundStyle(Theme.accent)
+                    }
+                    .buttonStyle(.plain)
+                }
                 if message.saved {
                     Label("Сохранено в тренировки", systemImage: "checkmark.circle.fill")
                         .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.good)
@@ -177,7 +192,7 @@ struct CoachView: View {
                                 .font(.subheadline.weight(.bold))
                                 .frame(maxWidth: .infinity, minHeight: 40)
                                 .background(Capsule().fill(Theme.accentGradient))
-                                .foregroundStyle(Theme.text)
+                                .foregroundStyle(Theme.onAccent)
                         }
                         .buttonStyle(.plain)
                         Button {

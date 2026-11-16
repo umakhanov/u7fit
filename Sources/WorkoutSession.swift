@@ -1,0 +1,427 @@
+import SwiftUI
+import ActivityKit
+import UserNotifications
+
+/// A workout being performed right now: sets, rest timer, Live Activity.
+@MainActor
+final class WorkoutSession: ObservableObject {
+    static let shared = WorkoutSession()
+
+    @Published var active = false
+    @Published var showScreen = false
+    @Published var title = ""
+    @Published var type: WorkoutType = .strength
+    @Published var exercises: [ExerciseEntry] = []
+    @Published var exIndex = 0
+    @Published var setIndex = 0               // 0-based
+    @Published var doneSets: Set<UUID> = []
+    @Published var restEnd: Date? = nil
+    @Published var startedAt = Date()
+    var restSeconds: Double = 90
+    weak var store: Store?
+    private var activityID: String? = nil
+
+    var current: ExerciseEntry? { exercises.indices.contains(exIndex) ? exercises[exIndex] : nil }
+    var currentSet: WorkoutSet? {
+        guard let ex = current, ex.sets.indices.contains(setIndex) else { return nil }
+        return ex.sets[setIndex]
+    }
+    var totalSets: Int { exercises.reduce(0) { $0 + $1.sets.count } }
+    var finishedAll: Bool { doneSets.count >= totalSets && totalSets > 0 }
+
+    // MARK: Start / finish
+
+    func start(_ w: Workout, store: Store) {
+        self.store = store
+        title = w.displayTitle
+        type = w.type
+        exercises = w.exercises.map { ex in
+            var e = ex
+            e.id = UUID()
+            if e.sets.isEmpty { e.sets = [WorkoutSet()] }
+            e.sets = e.sets.map { var s = $0; s.id = UUID(); return s }
+            return e
+        }
+        exIndex = 0
+        setIndex = 0
+        doneSets = []
+        restEnd = nil
+        startedAt = Date()
+        active = true
+        showScreen = true
+        startActivity()
+    }
+
+    func finish(save: Bool) {
+        if save, let store {
+            let minutes = max(1, Date().timeIntervalSince(startedAt) / 60).rounded()
+            let performed = exercises.map { ex -> ExerciseEntry in
+                var e = ex
+                e.sets = ex.sets.filter { doneSets.contains($0.id) }
+                return e
+            }.filter { !$0.sets.isEmpty }
+            let w = Workout(date: startedAt, type: type, title: title, durationMin: minutes,
+                            calories: store.estimateCalories(type: type, minutes: minutes),
+                            exercises: performed.isEmpty ? exercises : performed, note: "")
+            store.upsertWorkout(w)
+        }
+        endActivity()
+        active = false
+        showScreen = false
+        restEnd = nil
+    }
+
+    // MARK: Sets
+
+    func completeSet() {
+        guard active, let ex = current, ex.sets.indices.contains(setIndex) else { return }
+        doneSets.insert(ex.sets[setIndex].id)
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        if setIndex + 1 < ex.sets.count {
+            setIndex += 1
+        } else if exIndex + 1 < exercises.count {
+            exIndex += 1
+            setIndex = 0
+        } else {
+            restEnd = nil
+            updateActivity(finished: true)
+            return
+        }
+        restEnd = Date().addingTimeInterval(restSeconds)
+        scheduleRestEndAlert()
+        updateActivity()
+    }
+
+    func skipRest() {
+        restEnd = nil
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["flante.rest"])
+        updateActivity()
+    }
+
+    func addRest(_ seconds: Double) {
+        restEnd = max(Date(), restEnd ?? Date()).addingTimeInterval(seconds)
+        scheduleRestEndAlert()
+        updateActivity()
+    }
+
+    func select(exercise i: Int) {
+        guard exercises.indices.contains(i) else { return }
+        exIndex = i
+        let firstOpen = exercises[i].sets.firstIndex { !doneSets.contains($0.id) } ?? 0
+        setIndex = firstOpen
+        updateActivity()
+    }
+
+    func updateCurrentSet(reps: Double? = nil, weight: Double? = nil) {
+        guard exercises.indices.contains(exIndex), exercises[exIndex].sets.indices.contains(setIndex) else { return }
+        if let reps { exercises[exIndex].sets[setIndex].reps = reps }
+        if let weight { exercises[exIndex].sets[setIndex].weight = weight }
+    }
+
+    var nextText: String {
+        guard let ex = current, let set = currentSet else { return "Все подходы выполнены" }
+        let w = set.weight > 0 ? " · \(fmt(set.weight, 1)) кг" : ""
+        if restEnd != nil {
+            return "Дальше: \(ex.name), подход \(setIndex + 1), повторений: \(fmt(set.reps))\(w)"
+        }
+        return "Сейчас подход \(setIndex + 1), повторений: \(fmt(set.reps))\(w)"
+    }
+
+    private func scheduleRestEndAlert() {
+        guard let end = restEnd else { return }
+        let content = UNMutableNotificationContent()
+        content.title = "Отдых закончился 💪"
+        content.body = nextText
+        content.sound = .default
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, end.timeIntervalSinceNow), repeats: false)
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["flante.rest"])
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "flante.rest", content: content, trigger: trigger))
+    }
+
+    // MARK: Live Activity
+
+    private func state(finished: Bool = false) -> WorkoutActivityAttributes.ContentState {
+        WorkoutActivityAttributes.ContentState(
+            exercise: current?.name ?? title,
+            setIndex: min(setIndex + 1, max(current?.sets.count ?? 1, 1)),
+            setCount: max(current?.sets.count ?? 1, 1),
+            nextText: finished ? "Все подходы выполнены — сохрани тренировку" : nextText,
+            restEnd: restEnd,
+            startedAt: startedAt,
+            finished: finished)
+    }
+
+    private func startActivity() {
+        guard #available(iOS 16.1, *) else { return }
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        for a in Activity<WorkoutActivityAttributes>.activities {
+            Task { await a.end(dismissalPolicy: .immediate) }
+        }
+        let attrs = WorkoutActivityAttributes(title: title, blue: ThemeSettings.shared.accent == .blue)
+        if let a = try? Activity.request(attributes: attrs, contentState: state(), pushType: nil) {
+            activityID = a.id
+        }
+    }
+
+    private func updateActivity(finished: Bool = false) {
+        guard #available(iOS 16.1, *) else { return }
+        let s = state(finished: finished)
+        for a in Activity<WorkoutActivityAttributes>.activities where activityID == nil || a.id == activityID {
+            Task { await a.update(using: s) }
+        }
+    }
+
+    private func endActivity() {
+        guard #available(iOS 16.1, *) else { return }
+        let s = state(finished: true)
+        for a in Activity<WorkoutActivityAttributes>.activities {
+            Task { await a.end(using: s, dismissalPolicy: .immediate) }
+        }
+        activityID = nil
+    }
+}
+
+// MARK: - Screen
+
+struct WorkoutSessionView: View {
+    @ObservedObject var session = WorkoutSession.shared
+    @State private var confirmFinish = false
+
+    var body: some View {
+        NavigationStack {
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 16) {
+                    top
+                    if let ex = session.current, let set = session.currentSet, !session.finishedAll {
+                        currentCard(ex, set)
+                    } else {
+                        doneCard
+                    }
+                    exerciseList
+                }
+                .padding(16)
+                .padding(.bottom, 20)
+            }
+            .background(ZStack(alignment: .top) {
+                Theme.bg
+                Theme.heroGradient.frame(height: 360).opacity(0.7)
+            }.ignoresSafeArea())
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button { session.showScreen = false } label: { Image(systemName: "chevron.down").font(.headline) }
+                }
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button("Завершить") { confirmFinish = true }.fontWeight(.semibold)
+                }
+            }
+            .confirmationDialog("Завершить тренировку?", isPresented: $confirmFinish, titleVisibility: .visible) {
+                Button("Сохранить и завершить") { session.finish(save: true) }
+                Button("Завершить без сохранения", role: .destructive) { session.finish(save: false) }
+            }
+        }
+        .preferredColorScheme(Theme.isDark ? .dark : .light)
+    }
+
+    private var top: some View {
+        VStack(spacing: 6) {
+            Text(session.title.uppercased()).font(.system(size: 12, weight: .heavy)).kerning(2).foregroundStyle(Theme.text2)
+            TimelineView(.periodic(from: .now, by: 1)) { _ in
+                Text(Self.clock(Date().timeIntervalSince(session.startedAt)))
+                    .font(.system(size: 54, weight: .heavy, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(Theme.text)
+            }
+            Text("\(session.doneSets.count) из \(session.totalSets) подходов").font(.subheadline).foregroundStyle(Theme.text2)
+            ProgressView(value: Double(session.doneSets.count), total: Double(max(session.totalSets, 1)))
+                .tint(Theme.accent)
+                .padding(.horizontal, 30)
+        }
+        .padding(.top, 8)
+    }
+
+    private func currentCard(_ ex: ExerciseEntry, _ set: WorkoutSet) -> some View {
+        Card(padding: 20) {
+            VStack(spacing: 16) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(ex.name).font(.title2.weight(.heavy)).foregroundStyle(Theme.text)
+                        Text("Подход \(session.setIndex + 1) / \(ex.sets.count)").font(.subheadline).foregroundStyle(Theme.accent)
+                    }
+                    Spacer()
+                }
+                if let end = session.restEnd, end > Date() {
+                    restView(end)
+                } else {
+                    HStack(spacing: 12) {
+                        valueStepper("Повторения", value: set.reps, step: 1, unit: "") { session.updateCurrentSet(reps: $0) }
+                        valueStepper("Вес", value: set.weight, step: 2.5, unit: "кг") { session.updateCurrentSet(weight: $0) }
+                    }
+                }
+                Button {
+                    haptic(.heavy)
+                    withAnimation(.spring()) { session.completeSet() }
+                } label: {
+                    Text("Подход \(session.setIndex + 1) выполнен")
+                        .font(.title3.weight(.bold))
+                        .frame(maxWidth: .infinity, minHeight: 60)
+                        .background(Capsule().fill(Theme.accentGradient))
+                        .foregroundStyle(Theme.onAccent)
+                        .shadow(color: Theme.accent.opacity(0.4), radius: 12, y: 6)
+                }
+                .buttonStyle(.plain)
+                Text(session.nextText).font(.caption).foregroundStyle(Theme.text2).multilineTextAlignment(.center)
+            }
+        }
+    }
+
+    private func restView(_ end: Date) -> some View {
+        TimelineView(.periodic(from: .now, by: 0.5)) { _ in
+            let left = max(0, end.timeIntervalSinceNow)
+            VStack(spacing: 10) {
+                ZStack {
+                    RingView(progress: left / max(session.restSeconds, 1), colors: [Theme.accent2, Theme.accent], lineWidth: 10)
+                    VStack(spacing: 0) {
+                        Text(Self.clock(left)).font(.system(size: 34, weight: .heavy, design: .rounded)).monospacedDigit()
+                        Text("отдых").font(.caption).foregroundStyle(Theme.text2)
+                    }
+                }
+                .frame(width: 150, height: 150)
+                HStack(spacing: 10) {
+                    Button("+30 сек") { session.addRest(30) }
+                    Button("Пропустить") { session.skipRest() }
+                }
+                .font(.subheadline.weight(.semibold))
+                .buttonStyle(.bordered)
+            }
+            .onChange(of: left <= 0) { over in if over { session.skipRest() } }
+        }
+    }
+
+    private func valueStepper(_ title: String, value: Double, step: Double, unit: String, set: @escaping (Double) -> Void) -> some View {
+        VStack(spacing: 8) {
+            Text(title).font(.caption).foregroundStyle(Theme.text2)
+            HStack(spacing: 8) {
+                Button { haptic(); set(max(0, value - step)) } label: {
+                    Image(systemName: "minus").frame(width: 34, height: 34).background(Circle().fill(Theme.card2))
+                }
+                Text(fmt(value, 1) + (unit.isEmpty ? "" : " \(unit)"))
+                    .font(.title3.weight(.heavy)).foregroundStyle(Theme.text).frame(minWidth: 70)
+                Button { haptic(); set(value + step) } label: {
+                    Image(systemName: "plus").frame(width: 34, height: 34).background(Circle().fill(Theme.card2))
+                }
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(Theme.text)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 12)
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Theme.card2.opacity(0.5)))
+    }
+
+    private var doneCard: some View {
+        Card(padding: 22) {
+            VStack(spacing: 14) {
+                Image(systemName: "checkmark.seal.fill").font(.system(size: 50)).foregroundStyle(Theme.accent)
+                Text("Все подходы выполнены!").font(.title2.weight(.heavy)).foregroundStyle(Theme.text)
+                GradientButton(title: "Сохранить тренировку", icon: "checkmark") { session.finish(save: true) }
+            }
+            .frame(maxWidth: .infinity)
+        }
+    }
+
+    private var exerciseList: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("План").font(.headline).foregroundStyle(Theme.text)
+            ForEach(Array(session.exercises.enumerated()), id: \.element.id) { i, ex in
+                let done = ex.sets.filter { session.doneSets.contains($0.id) }.count
+                Button { session.select(exercise: i) } label: {
+                    HStack(spacing: 12) {
+                        ZStack {
+                            Circle().fill(done == ex.sets.count ? Theme.accent : (i == session.exIndex ? Theme.accent.opacity(0.2) : Theme.card2))
+                                .frame(width: 32, height: 32)
+                            if done == ex.sets.count {
+                                Image(systemName: "checkmark").font(.caption.weight(.heavy)).foregroundStyle(Theme.onAccent)
+                            } else {
+                                Text("\(i + 1)").font(.caption.weight(.bold)).foregroundStyle(Theme.text)
+                            }
+                        }
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(ex.name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                            Text("\(done) / \(ex.sets.count) подходов").font(.caption).foregroundStyle(Theme.text2)
+                        }
+                        Spacer()
+                    }
+                    .padding(12)
+                    .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.card))
+                    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(i == session.exIndex ? Theme.accent : Color.clear, lineWidth: 1.5))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    static func clock(_ t: TimeInterval) -> String {
+        let s = Int(t.rounded(.down))
+        let h = s / 3600, m = (s % 3600) / 60, sec = s % 60
+        return h > 0 ? String(format: "%d:%02d:%02d", h, m, sec) : String(format: "%02d:%02d", m, sec)
+    }
+}
+
+/// Small banner shown above the tab bar while a workout is running.
+struct SessionBanner: View {
+    @ObservedObject var session = WorkoutSession.shared
+    var body: some View {
+        Button { session.showScreen = true } label: {
+            HStack(spacing: 10) {
+                Circle().fill(Theme.accent).frame(width: 8, height: 8)
+                Text(session.current?.name ?? session.title).font(.subheadline.weight(.bold)).foregroundStyle(Theme.text).lineLimit(1)
+                Text("\(session.doneSets.count)/\(session.totalSets)").font(.caption).foregroundStyle(Theme.text2)
+                Spacer()
+                TimelineView(.periodic(from: .now, by: 1)) { _ in
+                    Text(WorkoutSessionView.clock(Date().timeIntervalSince(session.startedAt)))
+                        .font(.subheadline.weight(.heavy).monospacedDigit()).foregroundStyle(Theme.accent)
+                }
+            }
+            .padding(.horizontal, 16).padding(.vertical, 12)
+            .background(Capsule().fill(Theme.card))
+            .overlay(Capsule().stroke(Theme.accent.opacity(0.5)))
+            .padding(.horizontal, 14)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+// MARK: - Training reminders (local time zone of the phone)
+
+enum Reminders {
+    static func requestAndSchedule(profile: Profile) {
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
+            if granted { schedule(profile: profile) }
+        }
+    }
+
+    /// Weekly reminders on training days at the chosen time (22:00 if none). Uses the phone's time zone.
+    static func schedule(profile: Profile) {
+        let center = UNUserNotificationCenter.current()
+        let ids = (0..<7).map { "flante.train.\($0)" }
+        center.removePendingNotificationRequests(withIdentifiers: ids)
+        guard profile.remindersOff != true else { return }
+        let hour = profile.trainingHour ?? 22
+        let minute = profile.trainingMinute ?? 0
+        let days = (profile.trainingDays?.isEmpty == false) ? profile.trainingDays! : Array(0..<7)
+        for d in days {
+            var comps = DateComponents()
+            comps.calendar = Calendar.current
+            comps.timeZone = TimeZone.current
+            comps.weekday = d == 6 ? 1 : d + 2     // 0 = Monday → 2 … 6 = Sunday → 1
+            comps.hour = hour
+            comps.minute = minute
+            let content = UNMutableNotificationContent()
+            content.title = "Время тренировки 💪"
+            content.body = profile.name.isEmpty ? "По плану тренировка. Открой Flante — тренер уже готов." : "\(profile.name), по плану тренировка. Открой Flante — тренер уже готов."
+            content.sound = .default
+            let trigger = UNCalendarNotificationTrigger(dateMatching: comps, repeats: true)
+            center.add(UNNotificationRequest(identifier: "flante.train.\(d)", content: content, trigger: trigger))
+        }
+    }
+}

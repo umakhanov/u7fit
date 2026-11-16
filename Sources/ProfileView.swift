@@ -30,6 +30,47 @@ struct ProfileView: View {
                 }
                 .listRowBackground(Theme.card)
 
+                Section {
+                    Toggle("Напоминать о тренировке", isOn: Binding(
+                        get: { store.db.profile.remindersOff != true },
+                        set: { store.db.profile.remindersOff = !$0; Reminders.requestAndSchedule(profile: store.db.profile) }))
+                    if store.db.profile.remindersOff != true {
+                        DatePicker("Время", selection: Binding(
+                            get: {
+                                Calendar.current.date(bySettingHour: store.db.profile.trainingHour ?? 22,
+                                                      minute: store.db.profile.trainingMinute ?? 0, second: 0, of: Date()) ?? Date()
+                            },
+                            set: { d in
+                                store.db.profile.trainingHour = Calendar.current.component(.hour, from: d)
+                                store.db.profile.trainingMinute = Calendar.current.component(.minute, from: d)
+                                Reminders.requestAndSchedule(profile: store.db.profile)
+                            }), displayedComponents: .hourAndMinute)
+                        HStack(spacing: 6) {
+                            ForEach(0..<7, id: \.self) { d in
+                                let on = (store.db.profile.trainingDays ?? []).contains(d)
+                                Button {
+                                    var days = Set(store.db.profile.trainingDays ?? [])
+                                    if on { days.remove(d) } else { days.insert(d) }
+                                    store.db.profile.trainingDays = days.sorted()
+                                    Reminders.requestAndSchedule(profile: store.db.profile)
+                                } label: {
+                                    Text(["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"][d])
+                                        .font(.caption.weight(.bold))
+                                        .frame(maxWidth: .infinity, minHeight: 34)
+                                        .background(RoundedRectangle(cornerRadius: 9).fill(on ? Theme.accent : Theme.card2))
+                                        .foregroundStyle(on ? Theme.onAccent : Theme.text2)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+                } header: {
+                    Text("Тренировки")
+                } footer: {
+                    Text("Время берётся по часовому поясу телефона. Если дни не выбраны — напоминаю каждый день.")
+                }
+                .listRowBackground(Theme.card)
+
                 Section("Моя норма в день") {
                     normRow("Калории", "\(fmt(store.calorieGoal)) ккал", Theme.kcal)
                     normRow("Белки", "\(fmt(store.proteinGoal)) г", Theme.protein)

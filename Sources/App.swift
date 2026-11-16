@@ -71,6 +71,7 @@ struct RootView: View {
 
 struct MainTabs: View {
     @EnvironmentObject var store: Store
+    @ObservedObject private var session = WorkoutSession.shared
     @State private var tab = ThemeSettings.shared.lastTab
     @State private var keyboard = false
 
@@ -84,10 +85,17 @@ struct MainTabs: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if !keyboard {
-                FlanteTabBar(tab: $tab)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                VStack(spacing: 8) {
+                    if session.active && !session.showScreen {
+                        SessionBanner().transition(.move(edge: .bottom).combined(with: .opacity))
+                    }
+                    FlanteTabBar(tab: $tab)
+                }
+                .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
+        .fullScreenCover(isPresented: $session.showScreen) { WorkoutSessionView() }
+        .onAppear { Reminders.schedule(profile: store.db.profile) }
         .onChange(of: tab) { t in ThemeSettings.shared.lastTab = t }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
             withAnimation(.easeOut(duration: 0.2)) { keyboard = true }

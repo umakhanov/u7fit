@@ -236,6 +236,12 @@ struct WorkoutDetailView: View {
                         }
                     }
 
+                    if !w.exercises.isEmpty {
+                        GradientButton(title: "Начать эту тренировку", icon: "play.fill") {
+                            WorkoutSession.shared.start(w, store: store)
+                        }
+                    }
+
                     Button(role: .destructive) { confirmDelete = true } label: {
                         Label("Удалить тренировку", systemImage: "trash")
                             .frame(maxWidth: .infinity).padding(.vertical, 14)

@@ -354,8 +354,14 @@ struct OnboardingFlow: View {
     @State private var weight: Double = 75
     @State private var goalWeight: Double = 70
     @State private var activity: Activity? = nil
+    @State private var timeChoice = 4    // 0..3 fixed times, 4 = "по-разному" (22:00)
 
-    private let total = 10
+    private let total = 11
+    private let times: [(String, String, Int, Int)] = [("Утром, около 7:00", "sunrise.fill", 7, 0),
+                                                        ("Днём, около 12:30", "sun.max.fill", 12, 30),
+                                                        ("В конце дня, около 18:00", "sunset.fill", 18, 0),
+                                                        ("Вечером, около 20:00", "moon.fill", 20, 0),
+                                                        ("По-разному (напомню в 22:00)", "shuffle", 22, 0)]
 
     var body: some View {
         ZStack {
@@ -491,7 +497,15 @@ struct OnboardingFlow: View {
                     option("Очень активный", subtitle: "Тренировки почти каждый день", icon: "bolt.fill", selected: activity == .high) { activity = .high }
                 }
             }
-        case 11: rhythm
+        case 11:
+            StepPage(title: "Во сколько ты обычно тренируешься?", subtitle: "Напомню о тренировке в твои дни. Время — по часам твоего телефона.") {
+                VStack(spacing: 12) {
+                    ForEach(times.indices, id: \.self) { i in
+                        option(times[i].0, icon: times[i].1, selected: timeChoice == i) { timeChoice = i }
+                    }
+                }
+            }
+        case 12: rhythm
         default: ready
         }
     }
@@ -615,6 +629,9 @@ struct OnboardingFlow: View {
         p.trainingDays = days.sorted()
         p.reason = reason.isEmpty ? nil : reason
         p.place = place.isEmpty ? nil : place
+        p.trainingHour = times[timeChoice].2
+        p.trainingMinute = times[timeChoice].3
+        p.remindersOff = false
         return p
     }
 
@@ -663,6 +680,7 @@ struct OnboardingFlow: View {
         if weight > 0 { store.addWeight(weight, date: Date()) }
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         store.db.onboarded = true
+        Reminders.requestAndSchedule(profile: store.db.profile)
     }
 
     private func option(_ title: String, subtitle: String? = nil, icon: String, selected: Bool, action: @escaping () -> Void) -> some View {

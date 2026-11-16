@@ -10,6 +10,10 @@ targets:
     sources:
       - Sources
       - Resources
+      - Shared
+    dependencies:
+      - target: FlanteWidgets
+        embed: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.u7.fit
@@ -18,15 +22,43 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: "Flante"
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait
-        INFOPLIST_KEY_UIUserInterfaceStyle: Dark
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_NSCameraUsageDescription: "Камера нужна, чтобы сканировать штрих-коды и фотографировать еду"
+        INFOPLIST_KEY_NSMotionUsageDescription: "Нужно, чтобы считать твои шаги за день"
+        INFOPLIST_KEY_NSSupportsLiveActivities: YES
         MARKETING_VERSION: "2.0"
-        CURRENT_PROJECT_VERSION: "6"
+        CURRENT_PROJECT_VERSION: "7"
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         SWIFT_VERSION: "5.0"
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) FLANTE_APP"
         CODE_SIGNING_ALLOWED: NO
         CODE_SIGN_IDENTITY: ""
         ENABLE_PREVIEWS: NO
-        INFOPLIST_KEY_NSCameraUsageDescription: "Камера нужна, чтобы сканировать штрих-коды и фотографировать еду"
-        INFOPLIST_KEY_NSMotionUsageDescription: "Нужно, чтобы считать твои шаги за день"
+  FlanteWidgets:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "16.1"
+    sources:
+      - Widgets
+      - Shared
+    info:
+      path: Widgets/Info.plist
+      properties:
+        CFBundleDisplayName: Flante
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.u7.fit.widgets
+        PRODUCT_NAME: FlanteWidgets
+        MARKETING_VERSION: "2.0"
+        CURRENT_PROJECT_VERSION: "7"
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_VERSION: "5.0"
+        SKIP_INSTALL: YES
+        CODE_SIGNING_ALLOWED: NO
+        CODE_SIGN_IDENTITY: ""
+        APPLICATION_EXTENSION_API_ONLY: YES

@@ -66,6 +66,9 @@ struct Profile: Codable, Equatable {
     var trainingDays: [Int]? = nil    // 0 = Mon ... 6 = Sun
     var reason: String? = nil
     var place: String? = nil          // gym / street / home
+    var trainingHour: Int? = nil      // reminder time, phone's local time zone (22:00 if nil)
+    var trainingMinute: Int? = nil
+    var remindersOff: Bool? = nil
 }
 
 enum TrainingLevel: String, CaseIterable, Identifiable {
