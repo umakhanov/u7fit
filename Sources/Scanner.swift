@@ -137,24 +137,27 @@ final class ScannerVC: UIViewController, AVCaptureMetadataOutputObjectsDelegate 
         if configured { startSession() }
     }
 
-    /// Apple's recommended zoom so small codes stay in focus on phones with a long minimum focus distance.
     private func tuneFocus(_ device: AVCaptureDevice) {
         do {
             try device.lockForConfiguration()
             if device.isFocusModeSupported(.continuousAutoFocus) { device.focusMode = .continuousAutoFocus }
             if device.isAutoFocusRangeRestrictionSupported { device.autoFocusRangeRestriction = .near }
             if device.isExposureModeSupported(.continuousAutoExposure) { device.exposureMode = .continuousAutoExposure }
-            let minFocus = Float(device.minimumFocusDistance)
-            if minFocus > 0 {
-                let fov = device.activeFormat.videoFieldOfView
-                let radians = Float(fov / 2) * .pi / 180
-                let filledCodeSize: Float = 20 / 0.8 // 20 mm code filling 80% of the frame width
-                let minSubjectDistance = filledCodeSize / tan(radians)
-                if minSubjectDistance < minFocus {
-                    let zoom = min(CGFloat(minFocus / minSubjectDistance), min(device.activeFormat.videoMaxZoomFactor, 3))
-                    device.videoZoomFactor = max(1, zoom)
-                }
-            }
+            if device.isSmoothAutoFocusSupported { device.isSmoothAutoFocusEnabled = false }
+            device.videoZoomFactor = 1
+            device.unlockForConfiguration()
+        } catch {}
+    }
+
+    private var currentZoom: CGFloat = 1
+
+    func setZoom(_ z: CGFloat) {
+        guard let device, abs(z - currentZoom) > 0.01 else { return }
+        currentZoom = z
+        do {
+            try device.lockForConfiguration()
+            let target = min(max(1, z), device.activeFormat.videoMaxZoomFactor)
+            device.ramp(toVideoZoomFactor: target, withRate: 6)
             device.unlockForConfiguration()
         } catch {}
     }
@@ -213,6 +216,7 @@ final class ScannerVC: UIViewController, AVCaptureMetadataOutputObjectsDelegate 
 
 struct CameraScanner: UIViewControllerRepresentable {
     var torch: Bool
+    var zoom: CGFloat = 1
     var paused: Bool
     var onCode: (String) -> Void
 
@@ -226,6 +230,7 @@ struct CameraScanner: UIViewControllerRepresentable {
         vc.onCode = onCode
         vc.paused = paused
         vc.setTorch(torch)
+        vc.setZoom(zoom)
     }
 }
 
@@ -248,6 +253,7 @@ struct ScanFlowView: View {
     @State private var phase: Phase = .scanning
     @State private var path: [ScanRoute] = []
     @State private var torch = false
+    @State private var zoom: CGFloat = 1
     @State private var laser = false
     @State private var flash = false
     @State private var showManual = false
@@ -262,7 +268,7 @@ struct ScanFlowView: View {
                 Color.black.ignoresSafeArea()
                 switch permission {
                 case .authorized:
-                    CameraScanner(torch: torch, paused: paused) { code in handle(code) }
+                    CameraScanner(torch: torch, zoom: zoom, paused: paused) { code in handle(code) }
                         .ignoresSafeArea()
                     overlay
                 case .notDetermined:
@@ -322,9 +328,15 @@ struct ScanFlowView: View {
                         .compositingGroup()
                     )
                 RoundedRectangle(cornerRadius: 26, style: .continuous)
-                    .stroke(flash ? AnyShapeStyle(Theme.good) : AnyShapeStyle(Theme.accentGradient), lineWidth: 3.5)
-                    .shadow(color: (flash ? Theme.good : Theme.accent).opacity(0.8), radius: 12)
+                    .stroke(Color.white.opacity(0.12), lineWidth: 1)
                     .frame(width: rect.width, height: rect.height)
+                    .position(x: rect.midX, y: rect.midY)
+                ScanCorners(radius: 26, length: 34)
+                    .stroke(flash ? AnyShapeStyle(Theme.good) : AnyShapeStyle(Theme.accentGradient),
+                            style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
+                    .shadow(color: (flash ? Theme.good : Theme.accent).opacity(0.9), radius: 10)
+                    .frame(width: rect.width, height: rect.height)
+                    .scaleEffect(flash ? 0.96 : 1)
                     .position(x: rect.midX, y: rect.midY)
                 Capsule()
                     .fill(LinearGradient(colors: [.clear, Theme.accent2, Theme.accent2, .clear], startPoint: .leading, endPoint: .trailing))
@@ -356,7 +368,22 @@ struct ScanFlowView: View {
                     Text(meal.title).font(.caption).foregroundStyle(Theme.text2)
                 }
                 Spacer()
-                circleButton(torch ? "bolt.fill" : "bolt.slash.fill", active: torch) { torch.toggle(); haptic() }
+                HStack(spacing: 8) {
+                    Button {
+                        haptic()
+                        withAnimation(.spring(response: 0.3)) {
+                            zoom = zoom < 1.25 ? 1.5 : (zoom < 1.75 ? 2 : 1)
+                        }
+                    } label: {
+                        Text(zoom == 1 ? "1×" : (zoom == 1.5 ? "1,5×" : "2×"))
+                            .font(.system(size: 14, weight: .heavy, design: .rounded))
+                            .frame(width: 44, height: 44)
+                            .background(Circle().fill(.ultraThinMaterial))
+                            .foregroundStyle(zoom == 1 ? Color.white : Theme.fat)
+                    }
+                    .buttonStyle(.plain)
+                    circleButton(torch ? "bolt.fill" : "bolt.slash.fill", active: torch) { torch.toggle(); haptic() }
+                }
             }
             .padding(.horizontal, 18)
             .padding(.top, 8)
@@ -522,5 +549,37 @@ struct ScanFlowView: View {
                 }
             }
         }
+    }
+}
+
+/// Four rounded corner brackets of a rectangle.
+struct ScanCorners: Shape {
+    var radius: CGFloat
+    var length: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        let r = radius, l = length
+        // top-left
+        p.move(to: CGPoint(x: rect.minX, y: rect.minY + r + l))
+        p.addLine(to: CGPoint(x: rect.minX, y: rect.minY + r))
+        p.addQuadCurve(to: CGPoint(x: rect.minX + r, y: rect.minY), control: CGPoint(x: rect.minX, y: rect.minY))
+        p.addLine(to: CGPoint(x: rect.minX + r + l, y: rect.minY))
+        // top-right
+        p.move(to: CGPoint(x: rect.maxX - r - l, y: rect.minY))
+        p.addLine(to: CGPoint(x: rect.maxX - r, y: rect.minY))
+        p.addQuadCurve(to: CGPoint(x: rect.maxX, y: rect.minY + r), control: CGPoint(x: rect.maxX, y: rect.minY))
+        p.addLine(to: CGPoint(x: rect.maxX, y: rect.minY + r + l))
+        // bottom-right
+        p.move(to: CGPoint(x: rect.maxX, y: rect.maxY - r - l))
+        p.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY - r))
+        p.addQuadCurve(to: CGPoint(x: rect.maxX - r, y: rect.maxY), control: CGPoint(x: rect.maxX, y: rect.maxY))
+        p.addLine(to: CGPoint(x: rect.maxX - r - l, y: rect.maxY))
+        // bottom-left
+        p.move(to: CGPoint(x: rect.minX + r + l, y: rect.maxY))
+        p.addLine(to: CGPoint(x: rect.minX + r, y: rect.maxY))
+        p.addQuadCurve(to: CGPoint(x: rect.minX, y: rect.maxY - r), control: CGPoint(x: rect.minX, y: rect.maxY))
+        p.addLine(to: CGPoint(x: rect.minX, y: rect.maxY - r - l))
+        return p
     }
 }

@@ -42,11 +42,12 @@ struct Card<Content: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
                 RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .fill(Theme.card)
+                    .fill(LinearGradient(colors: [Theme.card2, Theme.card], startPoint: .top, endPoint: .bottom))
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .stroke(Theme.stroke, lineWidth: 1)
+                    .stroke(LinearGradient(colors: [Color.white.opacity(0.14), Color.white.opacity(0.03)],
+                                           startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
             )
     }
 }

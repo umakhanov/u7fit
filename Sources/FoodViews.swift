@@ -5,6 +5,7 @@ struct FoodView: View {
     @State private var date = Date()
     @State private var addMeal: MealType? = nil
     @State private var showScanner = false
+    @State private var showAI = false
 
     var body: some View {
         NavigationStack {
@@ -28,9 +29,15 @@ struct FoodView: View {
             .navigationTitle("Питание")
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
-                    Button { showScanner = true } label: {
-                        Image(systemName: "barcode.viewfinder").font(.title3.weight(.semibold))
-                            .foregroundStyle(Theme.accentGradient)
+                    HStack(spacing: 14) {
+                        Button { showScanner = true } label: {
+                            Image(systemName: "barcode.viewfinder").font(.title3.weight(.semibold))
+                                .foregroundStyle(Theme.accentGradient)
+                        }
+                        Button { showAI = true } label: {
+                            Image(systemName: "sparkles").font(.title3.weight(.semibold))
+                                .foregroundStyle(LinearGradient(colors: [Theme.accent2, Theme.kcal], startPoint: .top, endPoint: .bottom))
+                        }
                     }
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {
@@ -46,6 +53,10 @@ struct FoodView: View {
             }
             .fullScreenCover(isPresented: $showScanner) {
                 ScanFlowView(date: date, meal: MealType.byTime()) { showScanner = false }
+                    .environmentObject(store)
+            }
+            .fullScreenCover(isPresented: $showAI) {
+                AIFoodView(date: date, meal: MealType.byTime()) { showAI = false }
                     .environmentObject(store)
             }
         }
@@ -179,6 +190,7 @@ struct AddFoodSheet: View {
     @State private var query = ""
     @State private var path = NavigationPath()
     @State private var showScanner = false
+    @State private var showAI = false
 
     private var library: [FoodItem] { filter(store.db.library) }
     private var presets: [FoodItem] { filter(Presets.foods) }
@@ -209,28 +221,27 @@ struct AddFoodSheet: View {
                 }
 
                 Section {
-                    Button {
-                        haptic(.medium)
-                        showScanner = true
-                    } label: {
-                        HStack(spacing: 14) {
-                            Image(systemName: "barcode.viewfinder")
-                                .font(.system(size: 26, weight: .semibold))
-                                .foregroundStyle(.white)
-                                .frame(width: 52, height: 52)
-                                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.accentGradient))
-                                .shadow(color: Theme.accent.opacity(0.5), radius: 10)
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text("Сканировать штрих-код").font(.headline).foregroundStyle(.white)
-                                Text("КБЖУ, сахар, соль и оценка товара за секунду").font(.caption).foregroundStyle(Theme.text2)
-                            }
-                            Spacer()
-                            Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Theme.text3)
+                    HStack(spacing: 12) {
+                        Button {
+                            haptic(.medium)
+                            showScanner = true
+                        } label: {
+                            BigActionTile(icon: "barcode.viewfinder", title: "Сканер", subtitle: "штрих-код",
+                                          colors: [Theme.accent, Color(hex: 0x4D9BFF)])
                         }
-                        .padding(.vertical, 4)
+                        .buttonStyle(.plain)
+                        Button {
+                            haptic(.medium)
+                            showAI = true
+                        } label: {
+                            BigActionTile(icon: "sparkles", title: "Умный ввод", subtitle: "фото или текст",
+                                          colors: [Theme.accent2, Theme.kcal])
+                        }
+                        .buttonStyle(.plain)
                     }
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
                 }
-                .listRowBackground(Theme.card)
 
                 Section {
                     NavigationLink(value: "custom") {
@@ -288,6 +299,13 @@ struct AddFoodSheet: View {
             .fullScreenCover(isPresented: $showScanner) {
                 ScanFlowView(date: date, meal: meal) {
                     showScanner = false
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { dismiss() }
+                }
+                .environmentObject(store)
+            }
+            .fullScreenCover(isPresented: $showAI) {
+                AIFoodView(date: date, meal: meal) {
+                    showAI = false
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { dismiss() }
                 }
                 .environmentObject(store)
@@ -518,5 +536,38 @@ struct NutrientPill: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 10).padding(.vertical, 8)
         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.card2))
+    }
+}
+
+struct BigActionTile: View {
+    var icon: String
+    var title: String
+    var subtitle: String
+    var colors: [Color]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Image(systemName: icon)
+                .font(.system(size: 22, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(width: 46, height: 46)
+                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.white.opacity(0.2)))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.headline).foregroundStyle(.white)
+                Text(subtitle).font(.caption).foregroundStyle(.white.opacity(0.75))
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .background(
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .fill(LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing))
+        )
+        .overlay(alignment: .topTrailing) {
+            Circle().fill(.white.opacity(0.12)).frame(width: 70, height: 70).offset(x: 20, y: -20)
+                .clipped()
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .shadow(color: (colors.first ?? .clear).opacity(0.4), radius: 12, y: 6)
     }
 }

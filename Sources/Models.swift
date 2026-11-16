@@ -344,3 +344,76 @@ enum Presets {
         "Планка", "Скручивания", "Подъём ног в висе", "Берпи", "Скакалка", "Бег", "Велотренажёр", "Гребной тренажёр"
     ]
 }
+
+// MARK: - AI recognition
+
+struct AIItemDTO: Codable {
+    var name: String
+    var portion: String?
+    var count: Int?
+    var grams: Double?
+    var kcal: Double?
+    var protein: Double?
+    var fat: Double?
+    var carbs: Double?
+    var sugar: Double?
+    var fiber: Double?
+    var salt: Double?
+    var isWater: Bool?
+    var confidence: String?
+}
+
+struct AIResultDTO: Codable {
+    var items: [AIItemDTO]
+    var note: String?
+}
+
+/// One recognized food. Base values are for the whole portion as the AI estimated it; `factor` scales it.
+struct AIItem: Identifiable, Hashable {
+    var id = UUID()
+    var name: String
+    var portion: String
+    var grams: Double
+    var kcal: Double
+    var protein: Double
+    var fat: Double
+    var carbs: Double
+    var sugar: Double
+    var fiber: Double
+    var salt: Double
+    var isWater: Bool
+    var confidence: String
+    var factor: Double = 1
+    var included = true
+
+    init(dto: AIItemDTO) {
+        name = dto.name
+        portion = dto.portion ?? ""
+        grams = dto.grams ?? 0
+        kcal = dto.kcal ?? 0
+        protein = dto.protein ?? 0
+        fat = dto.fat ?? 0
+        carbs = dto.carbs ?? 0
+        sugar = dto.sugar ?? 0
+        fiber = dto.fiber ?? 0
+        salt = dto.salt ?? 0
+        isWater = dto.isWater ?? false
+        confidence = dto.confidence ?? "medium"
+    }
+
+    var totalGrams: Double { grams * factor }
+    var totalKcal: Double { kcal * factor }
+
+    /// Converts to a per-100 g FoodItem so it lands in the diary like any other product.
+    var asFoodItem: FoodItem {
+        let g = grams > 0 ? grams : 100
+        let k = 100 / g
+        return FoodItem(name: name, kcal: kcal * k, protein: protein * k, fat: fat * k, carbs: carbs * k,
+                        defaultGrams: g, sugar: sugar * k, fiber: fiber * k, salt: salt * k)
+    }
+}
+
+struct AIResult {
+    var items: [AIItem]
+    var note: String
+}

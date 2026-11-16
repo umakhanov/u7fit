@@ -8,6 +8,9 @@ struct DashboardView: View {
     @State private var showWorkout = false
     @State private var showWeight = false
     @State private var showScanner = false
+    @State private var showAI = false
+    @State private var showAICamera = false
+    @State private var drift = false
     @State private var appeared = false
 
     private var today: Date { Date() }
@@ -24,6 +27,7 @@ struct DashboardView: View {
                         waterCard
                     }
                     quickActions
+                    aiCard
                     weekCard
                     todayWorkouts
                 }
@@ -38,6 +42,14 @@ struct DashboardView: View {
             .sheet(isPresented: $showFood) { AddFoodSheet(date: Date(), meal: MealType.byTime()).environmentObject(store) }
             .sheet(isPresented: $showWorkout) { EditWorkoutSheet(workout: nil).environmentObject(store) }
             .sheet(isPresented: $showWeight) { AddWeightSheet().environmentObject(store) }
+            .fullScreenCover(isPresented: $showAI) {
+                AIFoodView(date: Date(), meal: MealType.byTime()) { showAI = false }
+                    .environmentObject(store)
+            }
+            .fullScreenCover(isPresented: $showAICamera) {
+                AIFoodView(date: Date(), meal: MealType.byTime(), startWithCamera: true) { showAICamera = false }
+                    .environmentObject(store)
+            }
             .fullScreenCover(isPresented: $showScanner) {
                 ScanFlowView(date: Date(), meal: MealType.byTime()) { showScanner = false }
                     .environmentObject(store)
@@ -48,10 +60,60 @@ struct DashboardView: View {
     private var backgroundGlow: some View {
         ZStack {
             Theme.bg
-            Circle().fill(Theme.accent.opacity(0.35)).frame(width: 320).blur(radius: 120).offset(x: -120, y: -380)
-            Circle().fill(Theme.accent2.opacity(0.25)).frame(width: 280).blur(radius: 120).offset(x: 150, y: -300)
+            Circle().fill(Theme.accent.opacity(0.38)).frame(width: 340).blur(radius: 120)
+                .offset(x: drift ? -70 : -150, y: drift ? -330 : -400)
+            Circle().fill(Theme.accent2.opacity(0.26)).frame(width: 300).blur(radius: 120)
+                .offset(x: drift ? 170 : 110, y: drift ? -260 : -320)
+            Circle().fill(Theme.kcal.opacity(0.12)).frame(width: 260).blur(radius: 130)
+                .offset(x: drift ? -80 : 60, y: drift ? 260 : 320)
         }
         .ignoresSafeArea()
+        .onAppear {
+            withAnimation(.easeInOut(duration: 7).repeatForever(autoreverses: true)) { drift = true }
+        }
+    }
+
+    private var aiCard: some View {
+        HStack(spacing: 14) {
+                ZStack {
+                    Circle().fill(.white.opacity(0.18)).frame(width: 54, height: 54)
+                    Image(systemName: "sparkles").font(.system(size: 24, weight: .bold)).foregroundStyle(.white)
+                }
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Умный ввод").font(.headline).foregroundStyle(.white)
+                    Text("Сфоткай тарелку или напиши «3 бургера и кола» — ИИ всё посчитает")
+                        .font(.caption).foregroundStyle(.white.opacity(0.8))
+                        .multilineTextAlignment(.leading)
+                }
+                Spacer(minLength: 4)
+                Button {
+                    haptic(.medium)
+                    showAICamera = true
+                } label: {
+                    Image(systemName: "camera.fill")
+                        .font(.system(size: 17, weight: .bold))
+                        .frame(width: 46, height: 46)
+                        .background(Circle().fill(.white))
+                        .foregroundStyle(Theme.accent2)
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(16)
+            .background(
+                ZStack {
+                    LinearGradient(colors: [Theme.accent, Theme.accent2, Theme.kcal],
+                                   startPoint: drift ? .topLeading : .leading,
+                                   endPoint: drift ? .bottomTrailing : .trailing)
+                    Circle().fill(.white.opacity(0.1)).frame(width: 160).offset(x: 130, y: -50)
+                }
+            )
+            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .shadow(color: Theme.accent2.opacity(0.35), radius: 16, y: 8)
+            .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .onTapGesture {
+                haptic(.medium)
+                showAI = true
+            }
     }
 
     // MARK: Header

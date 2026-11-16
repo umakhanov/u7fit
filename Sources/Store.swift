@@ -63,10 +63,11 @@ final class Store: ObservableObject {
         set { defaults.set(newValue, forKey: "u7fit.dirty") }
     }
 
-    private func request(_ path: String, method: String = "GET", body: Data? = nil) async throws -> [String: Any] {
+    private func request(_ path: String, method: String = "GET", body: Data? = nil,
+                         timeout: TimeInterval = 20) async throws -> [String: Any] {
         var req = URLRequest(url: Store.api.appendingPathComponent(path))
         req.httpMethod = method
-        req.timeoutInterval = 20
+        req.timeoutInterval = timeout
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         if let token { req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
         req.httpBody = body
@@ -324,6 +325,28 @@ final class Store: ObservableObject {
             return .found(product)
         }
         return .notFound(code)
+    }
+
+    // MARK: - AI
+
+    @MainActor
+    func recognizeFood(text: String, imageJPEG: Data?) async throws -> AIResult {
+        var payload: [String: Any] = ["text": text]
+        if let imageJPEG { payload["image"] = imageJPEG.base64EncodedString() }
+        let body = try JSONSerialization.data(withJSONObject: payload)
+        let json: [String: Any]
+        do {
+            json = try await request("ai/food", method: "POST", body: body, timeout: 75)
+        } catch let e as APIError {
+            throw e
+        } catch {
+            throw APIError(message: "Нет связи с сервером — попробуй ещё раз")
+        }
+        let data = try JSONSerialization.data(withJSONObject: json)
+        guard let dto = try? JSONDecoder().decode(AIResultDTO.self, from: data) else {
+            throw APIError(message: "Не получилось разобрать ответ ИИ")
+        }
+        return AIResult(items: dto.items.map { AIItem(dto: $0) }, note: dto.note ?? "")
     }
 
     /// Saves a product the user filled in by hand to the shared barcode base (and locally).
