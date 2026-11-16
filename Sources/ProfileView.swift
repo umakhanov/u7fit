@@ -131,6 +131,11 @@ struct ProfileView: View {
                 .listRowBackground(Theme.card)
 
                 Section {
+                    Button {
+                        store.db.onboarded = false
+                    } label: {
+                        Label("Пройти анкету заново", systemImage: "arrow.counterclockwise")
+                    }
                     Button("Стереть все данные", role: .destructive) { confirmReset = true }
                 }
                 .listRowBackground(Theme.card)
