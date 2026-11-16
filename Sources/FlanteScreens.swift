@@ -489,12 +489,12 @@ struct OnboardingFlow: View {
                 }
             }
         case 10:
-            StepPage(title: "Активность вне тренировок", subtitle: "Сколько двигаешься в обычный день.") {
+            StepPage(title: "Активность вне тренировок", subtitle: "Только обычный день — тренировки считаю отдельно, когда ты их записываешь.") {
                 VStack(spacing: 12) {
-                    option("Сидячий образ", subtitle: "Офис, мало ходьбы", icon: "desktopcomputer", selected: activity == .minimal) { activity = .minimal }
-                    option("Немного двигаюсь", subtitle: "Прогулки, 1–3 тренировки", icon: "figure.walk", selected: activity == .light) { activity = .light }
-                    option("Активный", subtitle: "3–5 тренировок в неделю", icon: "figure.run", selected: activity == .moderate) { activity = .moderate }
-                    option("Очень активный", subtitle: "Тренировки почти каждый день", icon: "bolt.fill", selected: activity == .high) { activity = .high }
+                    option("Сидячий", subtitle: "Офис, учёба, мало хожу", icon: "desktopcomputer", selected: activity == .minimal) { activity = .minimal }
+                    option("Немного хожу", subtitle: "Прогулки, дорога пешком", icon: "figure.walk", selected: activity == .light) { activity = .light }
+                    option("На ногах полдня", subtitle: "Много хожу, стою", icon: "figure.walk.motion", selected: activity == .moderate) { activity = .moderate }
+                    option("Физическая работа", subtitle: "Весь день в движении", icon: "hammer.fill", selected: activity == .high) { activity = .high }
                 }
             }
         case 11:
@@ -583,10 +583,9 @@ struct OnboardingFlow: View {
     private var ready: some View {
         let p = previewProfile
         let w = weight
-        let bmrBase = 10 * w + 6.25 * p.heightCm - 5 * Double(max(10, Calendar.current.component(.year, from: Date()) - p.birthYear))
-        let bmr = p.sex == .male ? bmrBase + 5 : bmrBase - 161
-        let kcal = max(1200, (bmr * p.activity.factor + p.goal.adjust).rounded())
-        let protein = (w * (p.goal == .lose ? 2.0 : 1.8)).rounded()
+        let age = max(10, Calendar.current.component(.year, from: Date()) - p.birthYear)
+        let kcal = Nutrition.calories(weight: w, height: p.heightCm, age: age, sex: p.sex, activity: p.activity, goal: p.goal)
+        let protein = (w * (p.goal == .lose ? 1.8 : 1.6)).rounded()
         return VStack(spacing: 16) {
             Spacer()
             FlanteLogo(size: 70, showBall: false)

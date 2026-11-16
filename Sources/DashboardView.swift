@@ -22,6 +22,7 @@ struct DashboardView: View {
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 14) {
                     header
+                    TasksCard(tab: $tab, onWeight: { showWeight = true }, onFood: { showFood = true })
                     weekTraining
                     calorieCard
                     macrosCard
@@ -30,6 +31,7 @@ struct DashboardView: View {
                         waterCard
                     }
                     StepsCard { showSteps = true }
+                    SeasonCard()
                     quickActions
                     aiCard
                     weekCard

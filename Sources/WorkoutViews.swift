@@ -21,6 +21,9 @@ struct WorkoutsView: View {
                     stats
                         .listRowBackground(Color.clear)
                         .listRowInsets(EdgeInsets(top: 12, leading: 0, bottom: 0, trailing: 0))
+                    RecoveryCard()
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets(top: 12, leading: 0, bottom: 0, trailing: 0))
                 }
                 if store.db.workouts.isEmpty {
                     Section {
@@ -395,7 +398,7 @@ struct EditWorkoutSheet: View {
 
                 Section {
                     Button { showPicker = true } label: {
-                        Label("Добавить упражнение", systemImage: "plus.circle.fill")
+                        Label("Добавить упражнения из каталога", systemImage: "plus.circle.fill")
                             .font(.subheadline.weight(.semibold))
                     }
                 }
@@ -421,9 +424,15 @@ struct EditWorkoutSheet: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Отмена") { dismiss() } }
             }
             .sheet(isPresented: $showPicker) {
-                ExercisePicker { name in
-                    withAnimation { exercises.append(ExerciseEntry(name: name)) }
+                ExerciseLibraryPicker { names in
+                    withAnimation {
+                        for n in names {
+                            let sets = store.lastSets(for: n) ?? [WorkoutSet(reps: 10), WorkoutSet(reps: 10), WorkoutSet(reps: 10)]
+                            exercises.append(ExerciseEntry(name: n, sets: sets))
+                        }
+                    }
                 }
+                .environmentObject(store)
             }
             .onAppear(perform: load)
         }

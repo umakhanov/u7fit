@@ -12,6 +12,9 @@ struct DB: Codable {
     var scans: [ScannedProduct]? = nil
     var steps: [String: Double]? = nil
     var posts: [JournalPost]? = nil
+    var customExercises: [LibExercise]? = nil
+    var pledges: [String: Bool]? = nil
+    var flags: [String]? = nil
 }
 
 enum BarcodeLookup {
@@ -235,11 +238,14 @@ final class Store: ObservableObject {
 
     var calorieGoal: Double {
         if db.profile.customKcal > 0 { return db.profile.customKcal }
-        return max(1200, (tdee + db.profile.goal.adjust).rounded())
+        let p = db.profile
+        return Nutrition.calories(weight: currentWeight, height: p.heightCm, age: age, sex: p.sex, activity: p.activity, goal: p.goal)
     }
 
-    var proteinGoal: Double { (currentWeight * (db.profile.goal == .lose ? 2.0 : 1.8)).rounded() }
-    var fatGoal: Double { (currentWeight * 0.9).rounded() }
+    var isTeen: Bool { age < 18 }
+
+    var proteinGoal: Double { (currentWeight * (db.profile.goal == .lose ? 1.8 : 1.6)).rounded() }
+    var fatGoal: Double { max((currentWeight * 0.8).rounded(), (calorieGoal * 0.25 / 9).rounded()) }
     var carbsGoal: Double { max(0, ((calorieGoal - proteinGoal * 4 - fatGoal * 9) / 4).rounded()) }
 
     var bmi: Double {
@@ -327,6 +333,38 @@ final class Store: ObservableObject {
             return .found(product)
         }
         return .notFound(code)
+    }
+
+    // MARK: - Flags, pledges, history
+
+    func hasFlag(_ f: String) -> Bool { (db.flags ?? []).contains(f) }
+    func setFlag(_ f: String) {
+        guard !hasFlag(f) else { return }
+        db.flags = (db.flags ?? []) + [f]
+    }
+
+    static func weekKey(_ d: Date = Date()) -> String {
+        var cal = Calendar(identifier: .iso8601)
+        cal.timeZone = .current
+        return "\(cal.component(.yearForWeekOfYear, from: d))-W\(cal.component(.weekOfYear, from: d))"
+    }
+
+    var pledgedThisWeek: Bool { db.pledges?[Store.weekKey()] == true }
+    func pledge(_ on: Bool) {
+        var p = db.pledges ?? [:]
+        p[Store.weekKey()] = on
+        db.pledges = p
+    }
+
+    /// Sets from the most recent time this exercise was done (to prefill a new workout).
+    func lastSets(for name: String) -> [WorkoutSet]? {
+        let n = name.lowercased()
+        for w in db.workouts.sorted(by: { $0.date > $1.date }) {
+            if let ex = w.exercises.first(where: { $0.name.lowercased() == n }), !ex.sets.isEmpty {
+                return ex.sets.map { WorkoutSet(reps: $0.reps, weight: $0.weight) }
+            }
+        }
+        return nil
     }
 
     // MARK: - Journal & photos

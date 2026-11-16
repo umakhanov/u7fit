@@ -17,35 +17,49 @@ enum Goal: String, Codable, CaseIterable, Identifiable {
         case .gain: return "Набрать массу"
         }
     }
-    var adjust: Double {
-        switch self {
-        case .lose: return -450
-        case .maintain: return 0
-        case .gain: return 300
-        }
-    }
+    var adjust: Double { 0 }
 }
 
+/// Everyday activity WITHOUT workouts (workouts are added separately, like MyFitnessPal / FatSecret).
 enum Activity: String, Codable, CaseIterable, Identifiable {
     case minimal, light, moderate, high, extreme
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .minimal: return "Минимальная"
-        case .light: return "Лёгкая (1–3 трен.)"
-        case .moderate: return "Средняя (3–5 трен.)"
-        case .high: return "Высокая (6–7 трен.)"
-        case .extreme: return "Очень высокая"
+        case .minimal: return "Сидячий (офис, учёба)"
+        case .light: return "Немного хожу"
+        case .moderate: return "На ногах полдня"
+        case .high: return "Весь день на ногах"
+        case .extreme: return "Физическая работа"
         }
     }
     var factor: Double {
         switch self {
         case .minimal: return 1.2
-        case .light: return 1.375
-        case .moderate: return 1.55
-        case .high: return 1.725
-        case .extreme: return 1.9
+        case .light: return 1.3
+        case .moderate: return 1.4
+        case .high: return 1.55
+        case .extreme: return 1.7
         }
+    }
+}
+
+enum Nutrition {
+    /// Daily calorie target: Mifflin–St Jeor × everyday activity, then goal adjustment.
+    /// Lose: −20% (max −500 kcal); gain: +10% (max +300). Under 18: deficit max −10%, higher floor.
+    static func calories(weight: Double, height: Double, age: Int, sex: Sex, activity: Activity, goal: Goal) -> Double {
+        let base = 10 * weight + 6.25 * height - 5 * Double(age)
+        let bmr = sex == .male ? base + 5 : base - 161
+        let tdee = bmr * activity.factor
+        let teen = age < 18
+        var target = tdee
+        switch goal {
+        case .lose: target = tdee - min(tdee * (teen ? 0.10 : 0.20), teen ? 300 : 500)
+        case .gain: target = tdee + min(tdee * 0.10, 300)
+        case .maintain: break
+        }
+        let floor: Double = teen ? (sex == .male ? 1900 : 1700) : (sex == .male ? 1500 : 1200)
+        return (max(floor, target) / 10).rounded() * 10
     }
 }
 

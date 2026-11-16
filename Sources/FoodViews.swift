@@ -17,6 +17,9 @@ struct FoodView: View {
                     summary
                         .listRowBackground(Color.clear)
                         .listRowInsets(EdgeInsets())
+                    NextMealCard(date: date, onScan: { showScanner = true }, onAdd: { addMeal = MealType.byTime() })
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets(top: 10, leading: 0, bottom: 0, trailing: 0))
                 }
                 .listRowSeparator(.hidden)
 

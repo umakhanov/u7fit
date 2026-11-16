@@ -110,7 +110,9 @@ struct ProfileView: View {
                 } header: {
                     Text("Цель")
                 } footer: {
-                    Text("Норма считается по формуле Миффлина — Сан-Жеора от твоего последнего веса. Если впишешь «Свою норму ккал», будет использоваться она (0 — авто).")
+                    Text(store.isTeen
+                         ? "Норма: формула Миффлина — Сан-Жеора × обычная активность (без тренировок — их калории добавляются отдельно). До 18 лет организм растёт, поэтому дефицит не больше 10%. «Своя норма ккал» заменяет расчёт (0 — авто)."
+                         : "Норма: формула Миффлина — Сан-Жеора × обычная активность (без тренировок — их калории добавляются отдельно, как в MyFitnessPal). Похудение: −20%, но не больше 500 ккал. «Своя норма ккал» заменяет расчёт (0 — авто).")
                 }
                 .listRowBackground(Theme.card)
 
@@ -141,7 +143,7 @@ struct ProfileView: View {
                 .listRowBackground(Theme.card)
 
                 Section {
-                    Text("Flante · версия 2.0").font(.caption).foregroundStyle(Theme.text3)
+                    Text("Flante · версия 2.1").font(.caption).foregroundStyle(Theme.text3)
                         .frame(maxWidth: .infinity)
                         .listRowBackground(Color.clear)
                 }

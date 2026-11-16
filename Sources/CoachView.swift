@@ -281,6 +281,7 @@ struct CoachView: View {
                         msg.workout = workout
                     }
                     thinking = false
+                    store.setFlag("coach")
                     withAnimation(.spring()) { messages.append(msg) }
                 }
             } catch {
