@@ -4,6 +4,7 @@ import Charts
 struct WorkoutsView: View {
     @EnvironmentObject var store: Store
     @State private var showAdd = false
+    @State private var showCoach = false
 
     private var grouped: [(Date, [Workout])] {
         let dict = Dictionary(grouping: store.db.workouts) { $0.date.startOfDay }
@@ -14,9 +15,12 @@ struct WorkoutsView: View {
         NavigationStack {
             List {
                 Section {
-                    stats
+                    coachCard
                         .listRowBackground(Color.clear)
                         .listRowInsets(EdgeInsets())
+                    stats
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets(top: 12, leading: 0, bottom: 0, trailing: 0))
                 }
                 if store.db.workouts.isEmpty {
                     Section {
@@ -61,6 +65,37 @@ struct WorkoutsView: View {
                 }
             }
             .sheet(isPresented: $showAdd) { EditWorkoutSheet(workout: nil).environmentObject(store) }
+            .fullScreenCover(isPresented: $showCoach) { CoachView().environmentObject(store) }
+        }
+    }
+
+    private var coachCard: some View {
+        HStack(spacing: 14) {
+            ZStack {
+                Circle().fill(.white.opacity(0.18)).frame(width: 52, height: 52)
+                Image(systemName: "figure.strengthtraining.traditional").font(.system(size: 24, weight: .bold)).foregroundStyle(.white)
+            }
+            VStack(alignment: .leading, spacing: 3) {
+                Text("ИИ-тренер").font(.headline).foregroundStyle(.white)
+                Text("Напиши «жим лёжа 3×12 по 100» — запишу и посчитаю калории. Спрашивай про технику и программы.")
+                    .font(.caption).foregroundStyle(.white.opacity(0.85))
+            }
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(.white.opacity(0.7))
+        }
+        .padding(16)
+        .background(
+            ZStack {
+                LinearGradient(colors: [Theme.accent, Color(hex: 0x4D9BFF)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                Circle().fill(.white.opacity(0.1)).frame(width: 150).offset(x: 140, y: -40)
+            }
+        )
+        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .shadow(color: Theme.accent.opacity(0.35), radius: 14, y: 6)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            haptic(.medium)
+            showCoach = true
         }
     }
 

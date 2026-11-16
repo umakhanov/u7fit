@@ -59,6 +59,8 @@ struct Profile: Codable, Equatable {
     var goal: Goal = .maintain
     var waterGoalMl: Double = 2500
     var customKcal: Double = 0
+    var stepsGoal: Double? = nil
+    var countSteps: Bool? = nil
 }
 
 enum MealType: String, Codable, CaseIterable, Identifiable {
@@ -416,4 +418,39 @@ struct AIItem: Identifiable, Hashable {
 struct AIResult {
     var items: [AIItem]
     var note: String
+}
+
+// MARK: - AI coach
+
+struct CoachMessage: Identifiable, Hashable {
+    var id = UUID()
+    var role: String          // "user" / "assistant"
+    var text: String
+    var workout: Workout? = nil
+    var saved = false
+}
+
+struct CoachSetDTO: Codable { var reps: Double?; var weight: Double? }
+struct CoachExerciseDTO: Codable { var name: String; var sets: [CoachSetDTO]? }
+struct CoachWorkoutDTO: Codable {
+    var type: String?
+    var title: String?
+    var durationMin: Double?
+    var calories: Double?
+    var exercises: [CoachExerciseDTO]?
+    var note: String?
+
+    func toWorkout(date: Date) -> Workout {
+        let ex = (exercises ?? []).map { e in
+            ExerciseEntry(name: e.name, sets: (e.sets ?? []).map { WorkoutSet(reps: $0.reps ?? 0, weight: $0.weight ?? 0) })
+        }
+        return Workout(date: date, type: WorkoutType(rawValue: type ?? "") ?? (ex.isEmpty ? .other : .strength),
+                       title: title ?? "", durationMin: durationMin ?? 0, calories: calories ?? 0,
+                       exercises: ex, note: note ?? "")
+    }
+}
+struct CoachResponseDTO: Codable {
+    var reply: String?
+    var needInfo: Bool?
+    var workout: CoachWorkoutDTO?
 }

@@ -10,6 +10,7 @@ struct DB: Codable {
     var weights: [WeightEntry] = []
     var water: [WaterEntry] = []
     var scans: [ScannedProduct]? = nil
+    var steps: [String: Double]? = nil
 }
 
 enum BarcodeLookup {
@@ -330,6 +331,35 @@ final class Store: ObservableObject {
     // MARK: - AI
 
     @MainActor
+    func askCoach(_ history: [CoachMessage]) async throws -> CoachResponseDTO {
+        let msgs = history.suffix(14).map { m -> [String: String] in
+            var text = m.text
+            if let w = m.workout {   // give the model the parsed workout so it can extend it
+                let ex = w.exercises.map { e in "\(e.name): " + e.sets.map { "\(fmtPlain($0.reps))×\(fmtPlain($0.weight))кг" }.joined(separator: ", ") }
+                text += "\n[Разобрано: \(w.type.rawValue), \(fmtPlain(w.durationMin)) мин, \(fmtPlain(w.calories)) ккал; " + ex.joined(separator: "; ") + "]"
+            }
+            return ["role": m.role, "content": text]
+        }
+        let p = db.profile
+        let profile: [String: Any] = ["weight": currentWeight, "height": p.heightCm, "age": age,
+                                      "sex": p.sex.rawValue, "goal": p.goal.rawValue]
+        let body = try JSONSerialization.data(withJSONObject: ["messages": msgs, "profile": profile])
+        let json: [String: Any]
+        do {
+            json = try await request("ai/coach", method: "POST", body: body, timeout: 75)
+        } catch let e as APIError {
+            throw e
+        } catch {
+            throw APIError(message: "Нет связи с сервером — попробуй ещё раз")
+        }
+        let data = try JSONSerialization.data(withJSONObject: json)
+        guard let dto = try? JSONDecoder().decode(CoachResponseDTO.self, from: data) else {
+            throw APIError(message: "Не получилось разобрать ответ тренера")
+        }
+        return dto
+    }
+
+    @MainActor
     func recognizeFood(text: String, imageJPEG: Data?) async throws -> AIResult {
         var payload: [String: Any] = ["text": text]
         if let imageJPEG { payload["image"] = imageJPEG.base64EncodedString() }
@@ -391,7 +421,34 @@ final class Store: ObservableObject {
     }
 
     func burned(on day: Date) -> Double {
-        workouts(on: day).reduce(0) { $0 + $1.calories }
+        let w = workouts(on: day).reduce(0) { $0 + $1.calories }
+        return w + (db.profile.countSteps == true ? stepsKcal(on: day) : 0)
+    }
+
+    // MARK: - Steps
+
+    private static let dayKey: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        return f
+    }()
+
+    var stepsGoal: Double { max(1000, db.profile.stepsGoal ?? 10000) }
+
+    func steps(on day: Date) -> Double { db.steps?[Store.dayKey.string(from: day)] ?? 0 }
+
+    /// ≈ steps × body weight × 0.0005 kcal
+    func stepsKcal(on day: Date) -> Double { (steps(on: day) * currentWeight * 0.0005).rounded() }
+
+    func setSteps(_ value: Double, for day: Date) {
+        let key = Store.dayKey.string(from: day)
+        let old = db.steps?[key] ?? 0
+        guard value > old || (old - value) > 500 else { return }   // only grow (or real correction)
+        if old > 0 && abs(value - old) < 80 && Calendar.current.isDateInToday(day) { return }  // throttle live updates
+        var dict = db.steps ?? [:]
+        dict[key] = value
+        db.steps = dict
     }
 
     func upsertWorkout(_ w: Workout) {

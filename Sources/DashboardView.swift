@@ -3,6 +3,7 @@ import Charts
 
 struct DashboardView: View {
     @EnvironmentObject var store: Store
+    @EnvironmentObject var steps: StepsManager
     @Binding var tab: Int
     @State private var showFood = false
     @State private var showWorkout = false
@@ -11,6 +12,7 @@ struct DashboardView: View {
     @State private var showAI = false
     @State private var showAICamera = false
     @State private var drift = false
+    @State private var showSteps = false
     @State private var appeared = false
 
     private var today: Date { Date() }
@@ -26,6 +28,7 @@ struct DashboardView: View {
                         weightCard
                         waterCard
                     }
+                    StepsCard { showSteps = true }
                     quickActions
                     aiCard
                     weekCard
@@ -42,6 +45,7 @@ struct DashboardView: View {
             .sheet(isPresented: $showFood) { AddFoodSheet(date: Date(), meal: MealType.byTime()).environmentObject(store) }
             .sheet(isPresented: $showWorkout) { EditWorkoutSheet(workout: nil).environmentObject(store) }
             .sheet(isPresented: $showWeight) { AddWeightSheet().environmentObject(store) }
+            .sheet(isPresented: $showSteps) { StepsView().environmentObject(store).environmentObject(steps) }
             .fullScreenCover(isPresented: $showAI) {
                 AIFoodView(date: Date(), meal: MealType.byTime()) { showAI = false }
                     .environmentObject(store)

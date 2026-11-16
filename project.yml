@@ -20,8 +20,8 @@ targets:
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait
         INFOPLIST_KEY_UIUserInterfaceStyle: Dark
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
-        MARKETING_VERSION: "1.3"
-        CURRENT_PROJECT_VERSION: "4"
+        MARKETING_VERSION: "1.4"
+        CURRENT_PROJECT_VERSION: "5"
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         SWIFT_VERSION: "5.0"
@@ -29,3 +29,4 @@ targets:
         CODE_SIGN_IDENTITY: ""
         ENABLE_PREVIEWS: NO
         INFOPLIST_KEY_NSCameraUsageDescription: "Камера нужна, чтобы сканировать штрих-коды и фотографировать еду"
+        INFOPLIST_KEY_NSMotionUsageDescription: "Нужно, чтобы считать твои шаги за день"

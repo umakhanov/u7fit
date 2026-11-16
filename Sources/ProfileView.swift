@@ -53,6 +53,12 @@ struct ProfileView: View {
                         ForEach(Activity.allCases) { Text($0.title).tag($0) }
                     }
                     FieldRow(title: "Норма воды", value: $store.db.profile.waterGoalMl, unit: "мл", integer: true)
+                    FieldRow(title: "Цель по шагам", value: Binding(
+                        get: { store.db.profile.stepsGoal ?? 10000 },
+                        set: { store.db.profile.stepsGoal = $0 > 0 ? $0 : nil }), unit: "шагов", integer: true)
+                    Toggle("Калории от шагов в «Сожжено»", isOn: Binding(
+                        get: { store.db.profile.countSteps == true },
+                        set: { store.db.profile.countSteps = $0 }))
                     FieldRow(title: "Своя норма ккал", value: $store.db.profile.customKcal, unit: "ккал", integer: true)
                 } header: {
                     Text("Цель")
@@ -83,7 +89,7 @@ struct ProfileView: View {
                 .listRowBackground(Theme.card)
 
                 Section {
-                    Text("U7 Fit · версия 1.3").font(.caption).foregroundStyle(Theme.text3)
+                    Text("U7 Fit · версия 1.4").font(.caption).foregroundStyle(Theme.text3)
                         .frame(maxWidth: .infinity)
                         .listRowBackground(Color.clear)
                 }

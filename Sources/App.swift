@@ -3,6 +3,7 @@ import SwiftUI
 @main
 struct U7FitApp: App {
     @StateObject private var store = Store()
+    @StateObject private var steps = StepsManager()
 
     init() {
         let tab = UITabBarAppearance()
@@ -24,6 +25,7 @@ struct U7FitApp: App {
         WindowGroup {
             RootView()
                 .environmentObject(store)
+                .environmentObject(steps)
                 .preferredColorScheme(.dark)
                 .environment(\.locale, DF.ru)
                 .tint(Theme.accent)
@@ -33,6 +35,7 @@ struct U7FitApp: App {
 
 struct RootView: View {
     @EnvironmentObject var store: Store
+    @EnvironmentObject var steps: StepsManager
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -45,7 +48,12 @@ struct RootView: View {
         }
         .animation(.easeInOut(duration: 0.35), value: store.token == nil)
         .onChange(of: scenePhase) { phase in
-            if phase == .active { Task { await store.pull() } }
+            if phase == .active {
+                Task {
+                    await store.pull()
+                    if store.token != nil { steps.refresh(store: store) }
+                }
+            }
             if phase == .background { Task { await store.syncNow() } }
         }
     }
