@@ -154,11 +154,11 @@ final class WorkoutSession: ObservableObject {
     private func startActivity() {
         guard #available(iOS 16.1, *) else { return }
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
-        for a in Activity<WorkoutActivityAttributes>.activities {
+        for a in ActivityKit.Activity<WorkoutActivityAttributes>.activities {
             Task { await a.end(dismissalPolicy: .immediate) }
         }
         let attrs = WorkoutActivityAttributes(title: title, blue: ThemeSettings.shared.accent == .blue)
-        if let a = try? Activity.request(attributes: attrs, contentState: state(), pushType: nil) {
+        if let a = try? ActivityKit.Activity<WorkoutActivityAttributes>.request(attributes: attrs, contentState: state(), pushType: nil) {
             activityID = a.id
         }
     }
@@ -166,7 +166,7 @@ final class WorkoutSession: ObservableObject {
     private func updateActivity(finished: Bool = false) {
         guard #available(iOS 16.1, *) else { return }
         let s = state(finished: finished)
-        for a in Activity<WorkoutActivityAttributes>.activities where activityID == nil || a.id == activityID {
+        for a in ActivityKit.Activity<WorkoutActivityAttributes>.activities where activityID == nil || a.id == activityID {
             Task { await a.update(using: s) }
         }
     }
@@ -174,7 +174,7 @@ final class WorkoutSession: ObservableObject {
     private func endActivity() {
         guard #available(iOS 16.1, *) else { return }
         let s = state(finished: true)
-        for a in Activity<WorkoutActivityAttributes>.activities {
+        for a in ActivityKit.Activity<WorkoutActivityAttributes>.activities {
             Task { await a.end(using: s, dismissalPolicy: .immediate) }
         }
         activityID = nil
