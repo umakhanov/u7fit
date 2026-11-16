@@ -41,7 +41,10 @@ struct DashboardView: View {
             }
             .background(backgroundGlow)
             .toolbar(.hidden, for: .navigationBar)
-            .onAppear { withAnimation(.easeOut(duration: 0.5)) { appeared = true } }
+            .onAppear {
+                withAnimation(.easeOut(duration: 0.5)) { appeared = true }
+                steps.refresh(store: store)
+            }
             .sheet(isPresented: $showFood) { AddFoodSheet(date: Date(), meal: MealType.byTime()).environmentObject(store) }
             .sheet(isPresented: $showWorkout) { EditWorkoutSheet(workout: nil).environmentObject(store) }
             .sheet(isPresented: $showWeight) { AddWeightSheet().environmentObject(store) }
