@@ -12,7 +12,7 @@ struct ProfileView: View {
                     HStack(spacing: 14) {
                         ZStack {
                             Circle().fill(Theme.accentGradient).frame(width: 64, height: 64)
-                            Text(initials).font(.title2.weight(.heavy)).foregroundStyle(Theme.text)
+                            Text(initials).font(.title2.weight(.semibold)).foregroundStyle(Theme.onAccent)
                         }
                         VStack(alignment: .leading, spacing: 4) {
                             Text(store.db.profile.name.isEmpty ? "Без имени" : store.db.profile.name).font(.title3.bold())

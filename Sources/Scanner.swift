@@ -341,7 +341,6 @@ struct ScanFlowView: View {
                 Capsule()
                     .fill(LinearGradient(colors: [.clear, Theme.accent2, Theme.accent2, .clear], startPoint: .leading, endPoint: .trailing))
                     .frame(width: rect.width - 30, height: 2.5)
-                    .shadow(color: Theme.accent2, radius: 8)
                     .position(x: rect.midX, y: laser ? rect.maxY - 16 : rect.minY + 16)
                     .opacity(phase == .scanning ? 1 : 0)
                 Text("Наведи камеру на штрих-код")
@@ -457,7 +456,8 @@ struct ScanFlowView: View {
                 Button("Сканировать снова") { phase = .scanning }
                     .font(.headline)
                     .padding(.horizontal, 22).padding(.vertical, 12)
-                    .background(Capsule().fill(Theme.accentGradient))
+                    .background(Capsule().fill(Theme.accent))
+                    .foregroundStyle(Theme.onAccent)
                     .buttonStyle(.plain)
             }
         }
@@ -487,7 +487,8 @@ struct ScanFlowView: View {
             }
             .font(.headline)
             .padding(.horizontal, 22).padding(.vertical, 12)
-            .background(Capsule().fill(Theme.accentGradient))
+            .background(Capsule().fill(Theme.accent))
+            .foregroundStyle(Theme.onAccent)
             .buttonStyle(.plain)
         }
         .foregroundStyle(Theme.text)

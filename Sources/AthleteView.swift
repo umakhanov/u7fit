@@ -14,7 +14,7 @@ struct AthleteView: View {
     var body: some View {
         NavigationStack {
             ScrollView(showsIndicators: false) {
-                VStack(spacing: 14) {
+                VStack(alignment: .leading, spacing: S.l) {
                     PageHeader(title: "Профиль", subtitle: "Прогресс и журнал") {
                         HeaderButton(icon: "gearshape.fill") { showSettings = true }
                     }
@@ -24,8 +24,8 @@ struct AthleteView: View {
                     if !store.records.isEmpty { recordsCard }
                     feed
                 }
-                .padding(.horizontal, 16)
-                .padding(.bottom, 24)
+                .padding(.horizontal, S.page)
+                .padding(.bottom, S.l)
             }
             .tabBarRoom()
             .background(AppBackground())
@@ -44,9 +44,9 @@ struct AthleteView: View {
     // MARK: Header (FatSecret-like profile)
 
     private var header: some View {
-        Card(padding: 18) {
-            VStack(spacing: 16) {
-                HStack(spacing: 16) {
+        Card {
+            VStack(spacing: S.m) {
+                HStack(spacing: S.m) {
                     PhotosPicker(selection: $avatarItem, matching: .images) {
                         ZStack(alignment: .bottomTrailing) {
                             AvatarView(url: store.db.profile.avatarURL, name: store.db.profile.name.isEmpty ? store.login : store.db.profile.name, size: 84)
@@ -71,24 +71,23 @@ struct AthleteView: View {
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(store.db.profile.name.isEmpty ? "Атлет" : store.db.profile.name)
-                        .font(.title2.weight(.heavy)).foregroundStyle(Theme.text)
+                        .font(F.title).foregroundStyle(Theme.text)
                     HStack(spacing: 6) {
                         Text("@\(store.login)").foregroundStyle(Theme.text2)
                         if let l = store.db.profile.level, let lvl = TrainingLevel(rawValue: l) {
                             Text("· \(lvl.title)").foregroundStyle(Theme.accent)
                         }
                     }
-                    .font(.subheadline)
+                    .font(F.sub)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
                 Button { haptic(.medium); showPost = true } label: {
-                    Label("ЗАПИСЬ В ДНЕВНИКЕ", systemImage: "square.and.pencil")
-                        .font(.subheadline.weight(.heavy))
-                        .kerning(0.5)
-                        .frame(maxWidth: .infinity, minHeight: 46)
-                        .foregroundStyle(Theme.accent)
-                        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Theme.accent, lineWidth: 1.5))
+                    Label("Новая запись в журнал", systemImage: "square.and.pencil")
+                        .font(F.headline)
+                        .frame(maxWidth: .infinity, minHeight: 48)
+                        .background(Capsule().fill(Theme.card2))
+                        .foregroundStyle(Theme.text)
                 }
                 .buttonStyle(.plain)
             }
@@ -97,8 +96,8 @@ struct AthleteView: View {
 
     private func stat(_ v: String, _ t: String) -> some View {
         VStack(spacing: 2) {
-            Text(v).font(.system(size: 22, weight: .bold)).foregroundStyle(Theme.text)
-            Text(t).font(.caption).foregroundStyle(Theme.text2)
+            Text(v).font(F.number(22)).foregroundStyle(Theme.text)
+            Text(t).font(F.caption).foregroundStyle(Theme.text2)
         }
         .frame(maxWidth: .infinity)
     }
@@ -113,37 +112,34 @@ struct AthleteView: View {
         let done = total > 0 ? min(max(abs(now - start) / total * (((goal - start) * (now - start)) >= 0 ? 1 : 0), 0), 1) : 1
         let delta = now - start
         let losing = goal < start
-        return Card(padding: 18) {
-            VStack(alignment: .leading, spacing: 14) {
+        return Card {
+            VStack(alignment: .leading, spacing: S.m) {
                 HStack {
-                    Text("Прогресс веса").font(.headline).foregroundStyle(Theme.text)
+                    Text("Прогресс веса").font(F.headline).foregroundStyle(Theme.text)
                     Spacer()
                     Button { showAddWeight = true } label: {
-                        Label("Взвеситься", systemImage: "plus").font(.caption.weight(.bold))
-                            .padding(.horizontal, 10).padding(.vertical, 6)
-                            .background(Capsule().fill(Theme.accent.opacity(0.15)))
-                            .foregroundStyle(Theme.accent)
+                        Text("Взвеситься").font(F.sub.weight(.semibold)).foregroundStyle(Theme.accent)
                     }
                     .buttonStyle(.plain)
                 }
                 GeometryReader { geo in
                     ZStack(alignment: .leading) {
                         Capsule().fill(Theme.card2)
-                        Capsule().fill(Theme.accentGradient)
-                            .frame(width: max(14, geo.size.width * CGFloat(done)))
+                        Capsule().fill(Theme.accent)
+                            .frame(width: max(8, geo.size.width * CGFloat(done)))
                             .animation(.spring(), value: done)
                     }
                 }
-                .frame(height: 14)
+                .frame(height: 8)
                 HStack {
                     Text("\(fmt(start, 1)) кг").foregroundStyle(Theme.text3)
                     Spacer()
-                    Text("\(fmt(now, 1)) кг").font(.title3.weight(.heavy)).foregroundStyle(Theme.accent)
+                    Text("\(fmt(now, 1)) кг").font(F.number(20)).foregroundStyle(Theme.text)
                     Spacer()
                     Text("\(fmt(goal, 1)) кг").foregroundStyle(Theme.text3)
                 }
-                .font(.subheadline.weight(.semibold))
-                VStack(spacing: 6) {
+                .font(F.sub)
+                VStack(spacing: 0) {
                     infoRow(losing ? "Сброшено до сих пор" : "Набрано до сих пор",
                             "\(fmt(abs(delta), 1)) кг")
                     if let pace = store.weeklyPace {
@@ -153,7 +149,7 @@ struct AthleteView: View {
                 }
                 Button { showWeight = true } label: {
                     HStack {
-                        Text("График и история").font(.subheadline.weight(.semibold))
+                        Text("График и история").font(F.sub.weight(.medium))
                         Spacer()
                         Image(systemName: "chevron.right").font(.footnote.weight(.bold))
                     }
@@ -170,9 +166,9 @@ struct AthleteView: View {
             Spacer()
             Text(v).fontWeight(.semibold).foregroundStyle(Theme.text)
         }
-        .font(.subheadline)
-        .padding(.horizontal, 12).padding(.vertical, 9)
-        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.card2))
+        .font(F.sub)
+        .padding(.vertical, 10)
+        .overlay(alignment: .bottom) { Rectangle().fill(Theme.stroke).frame(height: 1) }
     }
 
     // MARK: Records
@@ -180,8 +176,7 @@ struct AthleteView: View {
     private var recordsCard: some View {
         Card {
             VStack(alignment: .leading, spacing: 12) {
-                Label("РЕКОРДЫ", systemImage: "trophy.fill")
-                    .font(.system(size: 13, weight: .bold)).kerning(1.5).foregroundStyle(Theme.accent)
+                Text("Рекорды").font(F.headline).foregroundStyle(Theme.text)
                 ForEach(Array(store.records.prefix(5).enumerated()), id: \.offset) { _, r in
                     HStack {
                         Text(r.name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).lineLimit(1)
@@ -228,7 +223,7 @@ struct AthleteView: View {
     private var feed: some View {
         let items = Array(feedItems.prefix(feedLimit))
         return VStack(alignment: .leading, spacing: 12) {
-            Text("Мой журнал").font(.title3.weight(.heavy)).foregroundStyle(Theme.text).padding(.top, 8)
+            SectionLabel(title: "Журнал")
             if items.isEmpty {
                 Card {
                     VStack(spacing: 8) {
@@ -244,10 +239,10 @@ struct AthleteView: View {
             }
             if feedItems.count > feedLimit {
                 Button { withAnimation { feedLimit += 20 } } label: {
-                    Text("СЛЕДУЮЩИЕ").font(.subheadline.weight(.heavy)).kerning(1)
-                        .frame(maxWidth: .infinity, minHeight: 48)
-                        .background(RoundedRectangle(cornerRadius: 14).fill(Theme.card))
-                        .foregroundStyle(Theme.text2)
+                    Text("Показать ещё").font(F.headline)
+                        .frame(maxWidth: .infinity, minHeight: 50)
+                        .background(Capsule().fill(Theme.card2))
+                        .foregroundStyle(Theme.text)
                 }
                 .buttonStyle(.plain)
             }
@@ -257,9 +252,9 @@ struct AthleteView: View {
     @ViewBuilder
     private func feedCard(_ item: FeedItem) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(DF.string(item.date, "d MMMM yyyy").uppercased())
-                .font(.system(size: 13, weight: .bold)).kerning(0.6)
-                .foregroundStyle(Theme.accent)
+            Text(DF.string(item.date, "d MMMM yyyy"))
+                .font(F.caption)
+                .foregroundStyle(Theme.text3)
                 .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 10)
             switch item {
             case .post(let p):
@@ -309,8 +304,9 @@ struct AthleteView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Theme.card))
-        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .background(RoundedRectangle(cornerRadius: S.radius, style: .continuous).fill(Theme.card))
+        .clipShape(RoundedRectangle(cornerRadius: S.radius, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: S.radius, style: .continuous).stroke(Theme.stroke))
         .contextMenu {
             if case .post(let p) = item {
                 Button(role: .destructive) { store.deletePost(p.id) } label: { Label("Удалить запись", systemImage: "trash") }
@@ -351,29 +347,21 @@ struct AvatarView: View {
     var body: some View {
         let ring = max(2.5, size * 0.045)
         ZStack {
-            Circle()
-                .stroke(AngularGradient(colors: [Theme.accent, Theme.accent2, Theme.accent], center: .center), lineWidth: ring)
-            Circle()
-                .fill(
-                    LinearGradient(colors: [Theme.accent.opacity(Theme.isDark ? 0.35 : 0.22), Theme.card2, Theme.accent2.opacity(0.18)],
-                                   startPoint: .topLeading, endPoint: .bottomTrailing)
-                )
-                .padding(ring * 2)
+            Circle().fill(Theme.card2)
             Text(initials)
-                .font(.system(size: size * 0.36, weight: .bold))
-                .foregroundStyle(LinearGradient(colors: [Theme.text, Theme.accent2], startPoint: .top, endPoint: .bottom))
+                .font(.system(size: size * 0.38, weight: .semibold))
+                .foregroundStyle(Theme.text)
             if let url, let u = URL(string: url) {
                 AsyncImage(url: u) { phase in
                     if case .success(let img) = phase {
                         img.resizable().scaledToFill()
                             .clipShape(Circle())
-                            .padding(ring * 2)
                     }
                 }
             }
         }
         .frame(width: size, height: size)
-        .shadow(color: Theme.accent.opacity(0.35), radius: size * 0.12)
+        .overlay(Circle().stroke(Theme.stroke, lineWidth: max(1, ring * 0.4)))
     }
 
     private var initials: String {
@@ -404,12 +392,12 @@ struct YearMonthsCard: View {
     var body: some View {
         let year = cal.component(.year, from: Date())
         let count = days.filter { cal.component(.year, from: $0) == year }.count
-        return Card(padding: 18) {
-            VStack(alignment: .leading, spacing: 12) {
-                Text("ТВОЙ ГОД").font(.system(size: 13, weight: .bold)).kerning(2).foregroundStyle(Theme.text2)
+        return Card {
+            VStack(alignment: .leading, spacing: S.m) {
+                Text("Твой год").font(F.sub).foregroundStyle(Theme.text2)
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text("\(count)").font(.system(size: 40, weight: .bold)).foregroundStyle(Theme.text)
-                    Text(word(count)).font(.headline).foregroundStyle(Theme.text)
+                    Text("\(count)").font(F.number(34)).foregroundStyle(Theme.text)
+                    Text(word(count)).font(F.headline).foregroundStyle(Theme.text2)
                 }
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 4), spacing: 12) {
                     ForEach(1...12, id: \.self) { m in

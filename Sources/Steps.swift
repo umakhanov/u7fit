@@ -74,33 +74,23 @@ struct StepsCard: View {
         let value = max(steps.today, store.steps(on: Date()))
         let goal = store.stepsGoal
         return Card {
-            HStack(spacing: 16) {
-                ZStack {
-                    RingView(progress: value / goal, colors: [Theme.carbs, Theme.water], lineWidth: 10)
-                    Image(systemName: "figure.walk").font(.system(size: 22, weight: .bold)).foregroundStyle(Theme.carbs)
-                }
-                .frame(width: 70, height: 70)
+            HStack(spacing: S.m) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Шаги").font(.caption).foregroundStyle(Theme.text2)
+                    Text("Шаги").font(F.sub).foregroundStyle(Theme.text2)
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        Text(fmt(value)).font(.system(size: 26, weight: .bold))
-                            .contentTransition(.numericText())
-                        Text("/ \(fmt(goal))").font(.caption).foregroundStyle(Theme.text3)
+                        Text(fmt(value)).font(F.number(28)).contentTransition(.numericText())
+                        Text("из \(fmt(goal))").font(F.sub).foregroundStyle(Theme.text3)
                     }
-                    HStack(spacing: 10) {
-                        Label(fmt(steps.distanceKm, 1) + " км", systemImage: "location.fill")
-                        Label(fmt(store.stepsKcal(on: Date())) + " ккал", systemImage: "flame.fill")
-                    }
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(Theme.text2)
-                    .labelStyle(CompactLabel())
+                    Text(steps.denied ? "Нет доступа к движению — открой настройки"
+                         : "\(fmt(steps.distanceKm, 1)) км · \(fmt(store.stepsKcal(on: Date()))) ккал")
+                        .font(F.caption).foregroundStyle(steps.denied ? Theme.fat : Theme.text2)
                 }
                 Spacer(minLength: 0)
-                if steps.denied || !steps.available {
-                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.fat)
-                } else {
-                    Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Theme.text3)
+                ZStack {
+                    RingView(progress: value / goal, colors: [Theme.carbs], lineWidth: 8)
+                    Image(systemName: "figure.walk").font(.system(size: 18, weight: .semibold)).foregroundStyle(Theme.carbs)
                 }
+                .frame(width: 60, height: 60)
             }
         }
         .contentShape(Rectangle())
@@ -144,8 +134,7 @@ struct StepsView: View {
                     Card(padding: 22) {
                         VStack(spacing: 16) {
                             ZStack {
-                                RingView(progress: sel / store.stepsGoal,
-                                         colors: [Theme.carbs, Theme.water, Theme.accent], lineWidth: 16)
+                                RingView(progress: sel / store.stepsGoal, colors: [Theme.carbs], lineWidth: 14)
                                 VStack(spacing: 2) {
                                     Text(fmt(sel))
                                         .font(.system(size: 34, weight: .bold))

@@ -100,13 +100,12 @@ struct ProductImage: View {
         }
         .frame(width: size, height: size)
         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .shadow(color: Theme.accent.opacity(0.35), radius: 20, y: 8)
     }
 
     private var placeholder: some View {
         ZStack {
             Theme.accentGradient
-            Image(systemName: "barcode.viewfinder").font(.system(size: size * 0.35, weight: .semibold)).foregroundStyle(Theme.text)
+            Image(systemName: "barcode.viewfinder").font(.system(size: size * 0.35, weight: .semibold)).foregroundStyle(Theme.onAccent)
         }
     }
 }
@@ -314,7 +313,7 @@ struct ProductView: View {
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
                     .fill(active ? AnyShapeStyle(Theme.accentGradient) : AnyShapeStyle(Theme.card2))
             )
-            .foregroundStyle(active ? Color.white : Theme.text2)
+            .foregroundStyle(active ? Theme.onAccent : Theme.text2)
         }
         .buttonStyle(.plain)
     }
@@ -542,8 +541,8 @@ struct ManualBarcodeView: View {
                             Button(n == 0.5 ? "½ уп." : "\(Int(n)) уп.") { haptic(); grams = pack * n }
                                 .font(.caption.weight(.bold))
                                 .frame(maxWidth: .infinity, minHeight: 32)
-                                .background(Capsule().fill(abs(grams - pack * n) < 0.01 ? AnyShapeStyle(Theme.accentGradient) : AnyShapeStyle(Theme.card2)))
-                                .foregroundStyle(Theme.text)
+                                .background(Capsule().fill(abs(grams - pack * n) < 0.01 ? Theme.accent : Theme.card2))
+                                .foregroundStyle(abs(grams - pack * n) < 0.01 ? Theme.onAccent : Theme.text)
                                 .buttonStyle(.plain)
                         }
                     }

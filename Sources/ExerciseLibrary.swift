@@ -179,7 +179,7 @@ struct ExerciseLibraryPicker: View {
                         Section {
                             ForEach(items.filter { $0.group == g }) { e in row(e) }
                         } header: {
-                            Text(g.title.uppercased()).font(.caption.weight(.heavy)).foregroundStyle(Theme.text3)
+                            Text(g.title).font(F.sub.weight(.semibold)).foregroundStyle(Theme.text3)
                         }
                         .listRowBackground(Theme.card)
                     }
@@ -378,18 +378,17 @@ struct RecoveryCard: View {
         let recovering = all.filter { $0.percent < 0.99 }.sorted { $0.percent < $1.percent }
         let ready = all.filter { $0.percent >= 0.99 }
         let overall = all.isEmpty ? 1 : all.reduce(0) { $0 + $1.percent } / Double(all.count)
-        return Card(padding: 16) {
-            VStack(alignment: .leading, spacing: 14) {
-                Text("Восстановление").font(.headline).foregroundStyle(Theme.text)
+        return Card {
+            VStack(alignment: .leading, spacing: S.m) {
+                Text("Восстановление").font(F.headline).foregroundStyle(Theme.text)
                 HStack(spacing: 16) {
                     ZStack {
                         Circle().stroke(Theme.card2, lineWidth: 10)
                         Circle().trim(from: 0, to: CGFloat(overall))
-                            .stroke(AngularGradient(colors: [color(overall), Theme.accent2, color(overall)], center: .center),
-                                    style: StrokeStyle(lineWidth: 10, lineCap: .round))
+                            .stroke(color(overall), style: StrokeStyle(lineWidth: 10, lineCap: .round))
                             .rotationEffect(.degrees(-90))
                         VStack(spacing: 0) {
-                            Text("\(Int(overall * 100))%").font(.system(size: 22, weight: .bold)).foregroundStyle(Theme.text)
+                            Text("\(Int(overall * 100))%").font(F.number(22)).foregroundStyle(Theme.text)
                             Text("тело").font(.caption2).foregroundStyle(Theme.text3)
                         }
                     }
@@ -418,11 +417,11 @@ struct RecoveryCard: View {
                                 GeometryReader { geo in
                                     ZStack(alignment: .leading) {
                                         Capsule().fill(Theme.card2)
-                                        Capsule().fill(LinearGradient(colors: [color(it.percent).opacity(0.7), color(it.percent)], startPoint: .leading, endPoint: .trailing))
+                                        Capsule().fill(color(it.percent))
                                             .frame(width: max(6, geo.size.width * CGFloat(it.percent)))
                                     }
                                 }
-                                .frame(height: 7)
+                                .frame(height: 5)
                             }
                         }
                     }

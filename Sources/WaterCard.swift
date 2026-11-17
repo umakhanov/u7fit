@@ -26,8 +26,8 @@ struct WaterCard: View {
                         .frame(width: 40, height: 40)
                         .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(Theme.water.opacity(0.14)))
                     VStack(alignment: .leading, spacing: 1) {
-                        Text("Вода").font(.headline).foregroundStyle(Theme.text)
-                        Text("\(liters(ml)) из \(liters(goal)) л").font(.subheadline).foregroundStyle(Theme.text2)
+                        Text("Вода").font(F.headline).foregroundStyle(Theme.text)
+                        Text("\(liters(ml)) из \(liters(goal)) л").font(F.sub).foregroundStyle(Theme.text2)
                             .contentTransition(.numericText())
                     }
                     Spacer(minLength: 0)
@@ -67,7 +67,7 @@ struct WaterCard: View {
                 .animation(.spring(response: 0.5), value: ml)
 
                 HStack {
-                    Text("Стакан \(Int(store.glassMl)) мл").font(.caption).foregroundStyle(Theme.text3)
+                    Text("Стакан \(Int(store.glassMl)) мл").font(F.caption).foregroundStyle(Theme.text3)
                     Spacer()
                     if ml > 0 {
                         Button {

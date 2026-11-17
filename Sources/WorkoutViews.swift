@@ -4,7 +4,6 @@ import Charts
 struct WorkoutsView: View {
     @EnvironmentObject var store: Store
     @State private var showAdd = false
-    @State private var showCoach = false
     @State private var openID: UUID? = nil
     @State private var limit = 15
 
@@ -16,7 +15,7 @@ struct WorkoutsView: View {
     var body: some View {
         NavigationStack {
             ScrollView(showsIndicators: false) {
-                VStack(spacing: 16) {
+                VStack(alignment: .leading, spacing: S.l) {
                     PageHeader(title: "Тренировки", subtitle: "Неделя \(weekNumber)") {
                         HeaderButton(icon: "plus", filled: true) { showAdd = true }
                     }
@@ -25,8 +24,8 @@ struct WorkoutsView: View {
                     RecoveryCard()
                     history
                 }
-                .padding(.horizontal, 16)
-                .padding(.bottom, 24)
+                .padding(.horizontal, S.page)
+                .padding(.bottom, S.l)
             }
             .tabBarRoom()
             .background(AppBackground())
@@ -35,142 +34,128 @@ struct WorkoutsView: View {
                 if let id = openID { WorkoutDetailView(id: id) }
             }
             .sheet(isPresented: $showAdd) { EditWorkoutSheet(workout: nil).environmentObject(store) }
-            .fullScreenCover(isPresented: $showCoach) { CoachView().environmentObject(store) }
         }
     }
 
     private var weekNumber: Int { Calendar(identifier: .iso8601).component(.weekOfYear, from: Date()) }
 
     private var coachCard: some View {
-        HStack(spacing: 14) {
-            ZStack {
-                Circle().fill(.white.opacity(0.18)).frame(width: 54, height: 54)
-                FlanteLogo(size: 40)
-            }
-            VStack(alignment: .leading, spacing: 3) {
-                Text("Тренер").font(.headline).foregroundStyle(Theme.onAccent)
-                Text("«Жим лёжа 3×12 по 100» — запишу и посчитаю. Спроси про технику или программу.")
-                    .font(.caption).foregroundStyle(Theme.onAccent.opacity(0.85))
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 0)
-            Image(systemName: "arrow.up.right").font(.headline).foregroundStyle(Theme.onAccent.opacity(0.85))
-        }
-        .padding(16)
-        .background(
-            ZStack {
-                Theme.accentGradient
-                Circle().fill(Theme.accent2.opacity(0.35)).frame(width: 180).blur(radius: 40).offset(x: 130, y: -40)
-            }
-        )
-        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .shadow(color: Theme.accent.opacity(0.35), radius: 16, y: 8)
-        .contentShape(Rectangle())
-        .onTapGesture {
+        Button {
             haptic(.medium)
-            showCoach = true
+            AppNav.shared.showCoach = true
+        } label: {
+            VStack(alignment: .leading, spacing: S.m) {
+                HStack {
+                    Image(systemName: "bubble.left.and.text.bubble.right.fill")
+                        .font(.system(size: 17, weight: .semibold))
+                        .frame(width: 42, height: 42)
+                        .background(Circle().fill(Theme.onAccent.opacity(0.12)))
+                    Spacer()
+                    Image(systemName: "arrow.up.right").font(.system(size: 15, weight: .semibold))
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Спросить тренера").font(F.title)
+                    Text("Составит план, разберёт технику или запишет подходы из обычного текста.")
+                        .font(F.sub).opacity(0.75)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .multilineTextAlignment(.leading)
+                }
+            }
+            .foregroundStyle(Theme.onAccent)
+            .padding(S.m + 2)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: S.radius, style: .continuous).fill(Theme.accent))
         }
+        .buttonStyle(PressStyle())
     }
 
     private struct DayMin: Identifiable {
-        let id = UUID()
-        let label: String
+        var id: Date { date }
+        let date: Date
         let minutes: Double
     }
 
     private var stats: some View {
         let week = store.weekWorkouts
         let days: [DayMin] = (0..<7).reversed().map { i in
-            let d = Date().adding(days: -i)
-            return DayMin(label: DF.string(d, "EE"), minutes: store.workouts(on: d).reduce(0) { $0 + $1.durationMin })
+            let d = Date().adding(days: -i).startOfDay
+            return DayMin(date: d, minutes: store.workouts(on: d).reduce(0) { $0 + $1.durationMin })
         }
         let hasData = days.contains { $0.minutes > 0 }
-        return Card(padding: 16) {
-            VStack(alignment: .leading, spacing: 14) {
-                Text("Последние 7 дней").font(.headline).foregroundStyle(Theme.text)
-                HStack(spacing: 8) {
-                    stat("\(week.count)", "трен.", "dumbbell.fill")
-                    stat(fmt(week.reduce(0) { $0 + $1.durationMin }), "мин", "clock.fill")
-                    stat(fmt(week.reduce(0) { $0 + $1.calories }), "ккал", "flame.fill")
-                    stat("\(store.workoutStreakDays)", "серия", "bolt.fill")
+        return Card {
+            VStack(alignment: .leading, spacing: S.m) {
+                Text("Последние 7 дней").font(F.headline)
+                HStack(spacing: 0) {
+                    stat("\(week.count)", "тренировок")
+                    stat(fmt(week.reduce(0) { $0 + $1.durationMin }), "минут")
+                    stat(fmt(week.reduce(0) { $0 + $1.calories }), "ккал")
+                    stat("\(store.workoutStreakDays)", "дней подряд")
                 }
-                if hasData {
-                    Chart(days) { d in
-                        BarMark(x: .value("День", d.label), y: .value("мин", d.minutes), width: .ratio(0.5))
-                            .foregroundStyle(Theme.glowGradient)
-                            .cornerRadius(5)
-                    }
-                    .chartYAxis(.hidden)
-                    .chartXAxis { AxisMarks { _ in AxisValueLabel().foregroundStyle(Theme.text3) } }
-                    .frame(height: 90)
-                } else {
-                    HStack(spacing: 6) {
-                        ForEach(days) { d in
-                            VStack(spacing: 6) {
-                                RoundedRectangle(cornerRadius: 6).fill(Theme.card2).frame(height: 28)
-                                Text(d.label).font(.caption2).foregroundStyle(Theme.text3)
-                            }
-                        }
-                    }
-                    Text("Запиши первую тренировку — здесь появится график.").font(.caption).foregroundStyle(Theme.text3)
+                Chart(days) { d in
+                    BarMark(x: .value("День", d.date, unit: .day), y: .value("мин", max(d.minutes, hasData ? 0 : 1)), width: .ratio(0.5))
+                        .foregroundStyle(d.minutes > 0 ? Theme.accent : Theme.card2)
+                        .cornerRadius(4)
                 }
+                .chartYAxis(.hidden)
+                .chartXAxis {
+                    AxisMarks(values: .stride(by: .day)) { _ in
+                        AxisValueLabel(format: .dateTime.weekday(.abbreviated)).foregroundStyle(Theme.text3)
+                    }
+                }
+                .frame(height: 90)
             }
         }
     }
 
-    private func stat(_ value: String, _ title: String, _ icon: String) -> some View {
-        VStack(spacing: 4) {
-            Image(systemName: icon).font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.accent)
-            Text(value).font(.system(size: 22, weight: .bold)).foregroundStyle(Theme.text)
-            Text(title).font(.caption2).foregroundStyle(Theme.text2)
+    private func stat(_ value: String, _ title: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(value).font(F.number(22)).foregroundStyle(Theme.text)
+            Text(title).font(F.caption).foregroundStyle(Theme.text3)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 10)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.card2.opacity(0.55)))
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @ViewBuilder
     private var history: some View {
-        SectionLabel(title: "История", trailing: store.db.workouts.isEmpty ? nil : "\(store.db.workouts.count) всего")
-            .padding(.top, 4)
+        SectionLabel(title: "История", trailing: store.db.workouts.isEmpty ? nil : "\(store.db.workouts.count)")
         if store.db.workouts.isEmpty {
-            Card(padding: 22) {
-                VStack(spacing: 12) {
-                    Image(systemName: "dumbbell.fill").font(.system(size: 34)).foregroundStyle(Theme.accentGradient)
-                    Text("Пока нет тренировок").font(.headline).foregroundStyle(Theme.text)
+            Card(padding: S.l) {
+                VStack(alignment: .leading, spacing: S.m) {
+                    Text("Пока пусто").font(F.headline)
                     Text("Нажми «+» или напиши тренеру — упражнения, подходы и вес запишутся сами.")
-                        .font(.subheadline).foregroundStyle(Theme.text2).multilineTextAlignment(.center)
-                    GradientButton(title: "Записать тренировку", icon: "plus") { showAdd = true }
-                        .padding(.top, 4)
+                        .font(F.sub).foregroundStyle(Theme.text2)
+                    PrimaryButton(title: "Записать тренировку", icon: "plus") { showAdd = true }
                 }
-                .frame(maxWidth: .infinity)
             }
         } else {
             ForEach(grouped.prefix(limit), id: \.0) { day, list in
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: S.s) {
                     Text(DF.dayTitle(day) + (Calendar.current.isDateInToday(day) || Calendar.current.isDateInYesterday(day) ? "" : DF.string(day, ", EEEE")))
-                        .font(.caption.weight(.bold)).foregroundStyle(Theme.text3)
-                        .padding(.leading, 4)
-                    ForEach(list) { w in
-                        Button { openID = w.id } label: {
-                            Card(padding: 14) {
+                        .font(F.sub).foregroundStyle(Theme.text2)
+                    VStack(spacing: 0) {
+                        ForEach(Array(list.enumerated()), id: \.element.id) { i, w in
+                            if i > 0 { RowDivider(inset: 70) }
+                            Button { openID = w.id } label: {
                                 HStack {
                                     WorkoutRow(workout: w)
-                                    Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(Theme.text3)
+                                    Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.text3)
                                 }
+                                .padding(.horizontal, S.m).padding(.vertical, 12)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .contextMenu {
+                                Button { WorkoutSession.shared.start(w, store: store) } label: { Label("Начать снова", systemImage: "play.fill") }
+                                Button(role: .destructive) { withAnimation { store.deleteWorkout(w.id) } } label: { Label("Удалить", systemImage: "trash") }
                             }
                         }
-                        .buttonStyle(.plain)
-                        .contextMenu {
-                            Button { WorkoutSession.shared.start(w, store: store) } label: { Label("Начать снова", systemImage: "play.fill") }
-                            Button(role: .destructive) { withAnimation { store.deleteWorkout(w.id) } } label: { Label("Удалить", systemImage: "trash") }
-                        }
                     }
+                    .background(RoundedRectangle(cornerRadius: S.radius, style: .continuous).fill(Theme.card))
+                    .overlay(RoundedRectangle(cornerRadius: S.radius, style: .continuous).stroke(Theme.stroke))
                 }
             }
             if grouped.count > limit {
-                Button("Показать ещё") { withAnimation { limit += 15 } }
-                    .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.accent)
+                SecondaryButton(title: "Показать ещё") { withAnimation { limit += 15 } }
             }
         }
     }
@@ -179,24 +164,16 @@ struct WorkoutsView: View {
 struct WorkoutRow: View {
     var workout: Workout
     var body: some View {
-        HStack(spacing: 12) {
-            IconBadge(system: workout.type.icon, color: workout.type.color, size: 42)
+        HStack(spacing: 14) {
+            IconBadge(system: workout.type.icon, color: workout.type.color, size: 40)
             VStack(alignment: .leading, spacing: 3) {
-                Text(workout.displayTitle).font(.subheadline.weight(.semibold)).lineLimit(1)
-                HStack(spacing: 10) {
-                    Label(fmt(workout.durationMin) + " мин", systemImage: "clock")
-                    Label(fmt(workout.calories) + " ккал", systemImage: "flame")
-                    if !workout.exercises.isEmpty {
-                        Label("\(workout.exercises.count)", systemImage: "list.bullet")
-                    }
-                }
-                .font(.caption)
-                .foregroundStyle(Theme.text2)
-                .labelStyle(CompactLabel())
+                Text(workout.displayTitle).font(F.headline).foregroundStyle(Theme.text).lineLimit(1)
+                Text([fmt(workout.durationMin) + " мин", fmt(workout.calories) + " ккал",
+                      workout.exercises.isEmpty ? nil : "\(workout.exercises.count) упр."].compactMap { $0 }.joined(separator: " · "))
+                    .font(F.sub).foregroundStyle(Theme.text2)
             }
             Spacer(minLength: 0)
         }
-        .padding(.vertical, 2)
     }
 }
 

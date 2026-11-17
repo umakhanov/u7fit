@@ -48,7 +48,6 @@ struct SplashView: View {
             Theme.bg.ignoresSafeArea()
             VStack(spacing: 22) {
                 FlanteBadge(size: 112)
-                    .shadow(color: Theme.accent.opacity(0.45), radius: 30, y: 10)
                     .scaleEffect(appear ? 1 : 0.7)
                     .opacity(appear ? 1 : 0)
                 Text("Flante")
@@ -852,7 +851,7 @@ struct AppearancePicker: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Оформление").font(.headline).foregroundStyle(Theme.text)
+            Text("Оформление").font(F.headline).foregroundStyle(Theme.text)
             HStack(spacing: 10) {
                 ForEach(AppearanceMode.allCases) { m in
                     Button {
@@ -861,7 +860,7 @@ struct AppearancePicker: View {
                     } label: {
                         VStack(spacing: 8) {
                             RoundedRectangle(cornerRadius: 12)
-                                .fill(m == .dark ? Color.black : Color(hex: 0xF6F2EA))
+                                .fill(m == .dark ? Color(hex: 0x0A0B0D) : Color(hex: 0xF3F4F6))
                                 .frame(height: 54)
                                 .overlay(
                                     VStack(alignment: .leading, spacing: 5) {
@@ -886,7 +885,7 @@ struct AppearancePicker: View {
                         theme.accent = a
                     } label: {
                         HStack(spacing: 10) {
-                            Circle().fill(LinearGradient(colors: a.swatch, startPoint: .topLeading, endPoint: .bottomTrailing)).frame(width: 22, height: 22)
+                            Circle().fill(a.color).frame(width: 20, height: 20)
                             Text(a.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
                             Spacer(minLength: 0)
                         }

@@ -37,7 +37,7 @@ struct AIFoodView: View {
                 case .error(let msg): errorView(msg)
                 }
             }
-            .navigationTitle("Умный ввод")
+            .navigationTitle("")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Закрыть") { dismiss() } }
@@ -74,75 +74,61 @@ struct AIFoodView: View {
     }
 
     private var background: some View {
-        ZStack {
-            Theme.bg
-            Circle().fill(Theme.accent.opacity(0.35)).frame(width: 320).blur(radius: 120).offset(x: -110, y: -320)
-            Circle().fill(Theme.accent2.opacity(0.25)).frame(width: 280).blur(radius: 120).offset(x: 130, y: -260)
-        }
-        .ignoresSafeArea()
+        Theme.bg.ignoresSafeArea()
     }
 
     // MARK: Input
 
     private var inputView: some View {
         ScrollView(showsIndicators: false) {
-            VStack(spacing: 16) {
-                VStack(spacing: 8) {
-                    ZStack {
-                        Circle().fill(Theme.accentGradient).frame(width: 64, height: 64)
-                            .shadow(color: Theme.accent.opacity(0.6), radius: 18)
-                        Image(systemName: "sparkles").font(.system(size: 28, weight: .bold)).foregroundStyle(Theme.text)
-                    }
-                    Text("Сфоткай еду или напиши, что съел").font(.headline).multilineTextAlignment(.center)
-                    Text("ИИ разберёт блюда, оценит порции и посчитает КБЖУ").font(.caption).foregroundStyle(Theme.text2)
+            VStack(alignment: .leading, spacing: S.l) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Что ты съел?").font(F.display).foregroundStyle(Theme.text)
+                    Text("Сфотографируй тарелку или опиши словами — посчитаю КБЖУ каждого блюда.")
+                        .font(F.body).foregroundStyle(Theme.text2)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                .padding(.top, 8)
+                .padding(.top, S.s)
 
                 photoBlock
 
-                Card(padding: 14) {
-                    VStack(alignment: .leading, spacing: 10) {
-                        TextField("Например: 3 куриных бургера и вода", text: $text, axis: .vertical)
-                            .lineLimit(2...6)
-                            .focused($focused)
-                            .font(.body)
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 8) {
-                                ForEach(examples, id: \.self) { ex in
-                                    Button {
-                                        haptic()
-                                        text = ex
-                                    } label: {
-                                        Text(ex).font(.caption.weight(.semibold))
-                                            .padding(.horizontal, 10).padding(.vertical, 6)
-                                            .background(Capsule().fill(Theme.card2))
-                                            .foregroundStyle(Theme.text2)
-                                    }
-                                    .buttonStyle(.plain)
+                VStack(alignment: .leading, spacing: S.s) {
+                    TextField("Например: гречка с курицей и салат", text: $text, axis: .vertical)
+                        .lineLimit(2...6)
+                        .focused($focused)
+                        .font(F.body)
+                        .padding(14)
+                        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.card))
+                        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(focused ? Theme.accent : Theme.stroke))
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(examples, id: \.self) { ex in
+                                Button {
+                                    haptic()
+                                    text = ex
+                                } label: {
+                                    Text(ex).font(F.caption)
+                                        .padding(.horizontal, 12).padding(.vertical, 7)
+                                        .background(Capsule().fill(Theme.card2))
+                                        .foregroundStyle(Theme.text2)
                                 }
+                                .buttonStyle(.plain)
                             }
                         }
                     }
                 }
 
-                Card(padding: 14) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Куда записать").font(.caption.weight(.semibold)).foregroundStyle(Theme.text2)
-                        Picker("Приём пищи", selection: $meal) {
-                            ForEach(MealType.allCases) { Text($0.title).tag($0) }
-                        }
-                        .pickerStyle(.segmented)
-                    }
+                VStack(alignment: .leading, spacing: S.s) {
+                    Text("Куда записать").font(F.sub).foregroundStyle(Theme.text2)
+                    MealChips(meal: $meal)
                 }
 
-                GradientButton(title: "Распознать", icon: "sparkles") { analyze() }
-                    .opacity(canAnalyze ? 1 : 0.5)
-                    .disabled(!canAnalyze)
+                PrimaryButton(title: "Распознать", enabled: canAnalyze) { analyze() }
 
-                Text("Можно и фото, и текст вместе — например, фото тарелки и «порция побольше».")
-                    .font(.caption).foregroundStyle(Theme.text3).multilineTextAlignment(.center)
+                Text("Можно фото и текст вместе — например, фото тарелки и «порция побольше».")
+                    .font(F.caption).foregroundStyle(Theme.text3)
             }
-            .padding(16)
+            .padding(.horizontal, S.page).padding(.bottom, S.l)
         }
         .scrollDismissesKeyboard(.interactively)
     }
@@ -184,7 +170,7 @@ struct AIFoodView: View {
                 .disabled(!UIImagePickerController.isSourceTypeAvailable(.camera))
 
                 PhotosPicker(selection: $pickerItem, matching: .images) {
-                    photoTile(icon: "photo.on.rectangle.angled", title: "Из галереи", color: Theme.accent2)
+                    photoTile(icon: "photo.on.rectangle.angled", title: "Из галереи", color: Theme.accent)
                 }
                 .buttonStyle(.plain)
             }
@@ -196,8 +182,8 @@ struct AIFoodView: View {
             Image(systemName: icon).font(.system(size: 26, weight: .semibold)).foregroundStyle(color)
             Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
         }
-        .frame(maxWidth: .infinity, minHeight: 120)
-        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Theme.card))
+        .frame(maxWidth: .infinity, minHeight: 112)
+        .background(RoundedRectangle(cornerRadius: S.radius, style: .continuous).fill(Theme.card))
         .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous)
             .strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [6, 5]))
             .foregroundStyle(color.opacity(0.5)))
@@ -343,7 +329,7 @@ struct AIFoodView: View {
                 .font(.headline)
                 .padding(.horizontal, 24).padding(.vertical, 12)
                 .background(Capsule().fill(Theme.accentGradient))
-                .foregroundStyle(Theme.text)
+                .foregroundStyle(Theme.onAccent)
             Button("Изменить запрос") { withAnimation { phase = .input } }
                 .foregroundStyle(Theme.text2)
         }
@@ -487,8 +473,8 @@ struct AIItemCard: View {
                             Text("×" + fmt(f, 1))
                                 .font(.caption.weight(.bold))
                                 .frame(maxWidth: .infinity, minHeight: 30)
-                                .background(Capsule().fill(item.factor == f ? AnyShapeStyle(Theme.accentGradient) : AnyShapeStyle(Theme.card2)))
-                                .foregroundStyle(Theme.text)
+                                .background(Capsule().fill(item.factor == f ? Theme.accent : Theme.card2))
+                                .foregroundStyle(item.factor == f ? Theme.onAccent : Theme.text)
                         }
                         .buttonStyle(.plain)
                     }
