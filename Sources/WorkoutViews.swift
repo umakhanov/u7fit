@@ -44,7 +44,7 @@ struct WorkoutsView: View {
         HStack(spacing: 14) {
             ZStack {
                 Circle().fill(.white.opacity(0.18)).frame(width: 54, height: 54)
-                FlanteLogo(size: 30, color: .white)
+                FlanteLogo(size: 40)
             }
             VStack(alignment: .leading, spacing: 3) {
                 Text("Тренер").font(.headline).foregroundStyle(Theme.onAccent)

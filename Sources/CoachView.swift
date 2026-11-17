@@ -29,7 +29,7 @@ struct CoachView: View {
                         if thinking {
                             VStack(alignment: .leading, spacing: 6) {
                                 HStack(spacing: 8) {
-                                    FlanteLogo(size: 16)
+                                    FlanteLogo(size: 22)
                                     Text(slowHint ? "Подожди чуть-чуть, ещё думаю…" : "Тренер печатает")
                                         .font(.caption).foregroundStyle(Theme.text2)
                                     TypingDots()
@@ -82,7 +82,7 @@ struct CoachView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 14) {
-            FlanteLogo(size: 30)
+            FlanteLogo(size: 52)
                 .padding(.top, messages.isEmpty ? 30 : 6)
             Text(store.db.profile.name.isEmpty ? "Над чем поработаем сегодня?" : "Привет, \(store.db.profile.name), над чем поработаем сегодня?")
                 .font(.system(size: 28, weight: .heavy))

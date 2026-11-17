@@ -18,39 +18,27 @@ struct FlanteMarkShape: Shape {
     }
 }
 
+/// Brand logo = the app icon, with rounded corners so it looks the same everywhere.
 struct FlanteLogo: View {
     var size: CGFloat = 80
-    var color: Color = Theme.text
+    var color: Color = Theme.text      // kept for call-site compatibility
     var ball: Color = Theme.accent2
     var showBall = true
 
     var body: some View {
-        let w = size, h = size * 100 / 120
-        ZStack(alignment: .topLeading) {
-            FlanteMarkShape().fill(color)
-            if showBall {
-                // dot centre at (88 − 0.2·50 + 20, 50) in the 120×100 box
-                Circle().fill(ball)
-                    .frame(width: 22 * w / 120, height: 22 * w / 120)
-                    .offset(x: (98 - 11) * w / 120, y: (50 - 11) * h / 100)
-            }
-        }
-        .frame(width: w, height: h, alignment: .topLeading)
+        Image("BrandIcon")
+            .resizable()
+            .interpolation(.high)
+            .scaledToFill()
+            .frame(width: size, height: size)
+            .clipShape(RoundedRectangle(cornerRadius: size * 0.24, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: size * 0.24, style: .continuous).stroke(.white.opacity(0.08), lineWidth: 0.5))
     }
 }
 
-/// App-icon style badge: gradient tile with the white mark.
 struct FlanteBadge: View {
     var size: CGFloat = 64
-    var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: size * 0.27, style: .continuous)
-                .fill(LinearGradient(colors: [Theme.accent.opacity(0.95), Theme.accentDark], startPoint: .top, endPoint: .bottom))
-            FlanteLogo(size: size * 0.6, color: .white, ball: Theme.accent2)
-                .offset(x: size * 0.02)
-        }
-        .frame(width: size, height: size)
-    }
+    var body: some View { FlanteLogo(size: size) }
 }
 
 struct SplashView: View {

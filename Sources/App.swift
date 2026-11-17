@@ -69,7 +69,20 @@ struct RootView: View {
     }
 }
 
+/// Reserves room at the bottom of a tab for the docked tab bar (keyboard-aware).
+struct BarSpace: ViewModifier {
+    var h: CGFloat
+    @State private var keyboard = false
+    func body(content: Content) -> some View {
+        content
+            .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: keyboard ? 0 : h) }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboard = true }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboard = false }
+    }
+}
+
 struct MainTabs: View {
+    @State private var barH: CGFloat = 64
     @EnvironmentObject var store: Store
     @ObservedObject private var session = WorkoutSession.shared
     @State private var tab = ThemeSettings.shared.lastTab
@@ -77,13 +90,13 @@ struct MainTabs: View {
 
     var body: some View {
         TabView(selection: $tab) {
-            DashboardView(tab: $tab).toolbar(.hidden, for: .tabBar).tag(0)
-            FoodView().toolbar(.hidden, for: .tabBar).tag(1)
-            CoachView(embedded: true).toolbar(.hidden, for: .tabBar).tag(2)
-            WorkoutsView().toolbar(.hidden, for: .tabBar).tag(3)
-            AthleteView().toolbar(.hidden, for: .tabBar).tag(4)
+            DashboardView(tab: $tab).toolbar(.hidden, for: .tabBar).modifier(BarSpace(h: barH)).tag(0)
+            FoodView().toolbar(.hidden, for: .tabBar).modifier(BarSpace(h: barH)).tag(1)
+            CoachView(embedded: true).toolbar(.hidden, for: .tabBar).modifier(BarSpace(h: barH)).tag(2)
+            WorkoutsView().toolbar(.hidden, for: .tabBar).modifier(BarSpace(h: barH)).tag(3)
+            AthleteView().toolbar(.hidden, for: .tabBar).modifier(BarSpace(h: barH)).tag(4)
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        .overlay(alignment: .bottom) {
             if !keyboard {
                 VStack(spacing: 8) {
                     if session.active && !session.showScreen {
@@ -91,8 +104,21 @@ struct MainTabs: View {
                     }
                     FlanteTabBar(tab: $tab)
                 }
+                .background(GeometryReader { g in
+                    Color.clear
+                        .onAppear { barH = g.size.height }
+                        .onChange(of: g.size.height) { barH = $0 }
+                })
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
+        }
+        .overlay(alignment: .top) {
+            // soft fade under the status bar so scrolled content doesn't clash with the clock
+            LinearGradient(stops: [.init(color: Theme.bg, location: 0), .init(color: Theme.bg.opacity(0.9), location: 0.6), .init(color: Theme.bg.opacity(0), location: 1)],
+                           startPoint: .top, endPoint: .bottom)
+                .frame(height: 14)
+                .ignoresSafeArea(edges: .top)
+                .allowsHitTesting(false)
         }
         .fullScreenCover(isPresented: $session.showScreen) { WorkoutSessionView() }
         .onAppear { Reminders.schedule(profile: store.db.profile) }
