@@ -29,6 +29,7 @@ struct FoodView: View {
                     ForEach(MealType.allCases) { meal in
                         MealCard(meal: meal, date: date) { addMeal = meal }
                     }
+                    WaterCard(date: date)
                     details
                 }
                 .padding(.horizontal, 16)

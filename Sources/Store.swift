@@ -600,10 +600,19 @@ final class Store: ObservableObject {
         db.water.filter { $0.date.isSameDay(day) }.reduce(0) { $0 + $1.ml }
     }
 
+    var glassMl: Double { db.profile.glassMl ?? 250 }
+
+    /// Replace the day's total with an exact amount.
+    func setWater(_ ml: Double, day: Date) {
+        db.water.removeAll { $0.date.isSameDay(day) }
+        if ml > 0 { db.water.append(WaterEntry(date: combine(day: day), ml: ml)) }
+    }
+
     func addWater(_ ml: Double, day: Date) {
         if ml < 0 {
             let current = water(on: day)
             guard current > 0 else { return }
+            if current + ml < 0 { setWater(0, day: day); return }
         }
         db.water.append(WaterEntry(date: combine(day: day), ml: ml))
     }

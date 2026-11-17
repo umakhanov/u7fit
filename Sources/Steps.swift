@@ -110,57 +110,85 @@ struct StepsView: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var steps: StepsManager
     @Environment(\.dismiss) private var dismiss
+    @State private var selected = Calendar.current.startOfDay(for: Date())
+    @State private var range = 7
 
     private struct Day: Identifiable {
-        let id = UUID()
-        let label: String
+        var id: Date { date }
+        let date: Date
         let steps: Double
     }
 
+    private func value(_ d: Date) -> Double {
+        d.isSameDay(Date()) ? max(steps.today, store.steps(on: d)) : store.steps(on: d)
+    }
+
     var body: some View {
-        let days: [Day] = (0..<7).reversed().map { i in
-            let d = Date().adding(days: -i)
-            return Day(label: DF.string(d, "EE"), steps: store.steps(on: d))
+        let cal = Calendar.current
+        let days: [Day] = (0..<range).reversed().map { i in
+            let d = cal.startOfDay(for: Date().adding(days: -i))
+            return Day(date: d, steps: value(d))
         }
-        let avg = days.map(\.steps).reduce(0, +) / 7
+        let withData = days.filter { $0.steps > 0 }
+        let avg = withData.isEmpty ? 0 : withData.map(\.steps).reduce(0, +) / Double(withData.count)
+        let sel = value(selected)
+        let kcal = (sel * store.currentWeight * 0.0005).rounded()
+        let km = selected.isSameDay(Date()) && steps.distanceKm > 0 ? steps.distanceKm : sel * 0.00075
         return NavigationStack {
-            ScrollView {
-                VStack(spacing: 14) {
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 18) {
+                    DateNavigator(date: $selected)
+
                     Card(padding: 22) {
-                        VStack(spacing: 14) {
+                        VStack(spacing: 16) {
                             ZStack {
-                                RingView(progress: max(steps.today, store.steps(on: Date())) / store.stepsGoal,
+                                RingView(progress: sel / store.stepsGoal,
                                          colors: [Theme.carbs, Theme.water, Theme.accent], lineWidth: 16)
                                 VStack(spacing: 2) {
-                                    Text(fmt(max(steps.today, store.steps(on: Date()))))
-                                        .font(.system(size: 34, weight: .heavy, design: .rounded))
+                                    Text(fmt(sel))
+                                        .font(.system(size: 34, weight: .bold, design: .rounded))
+                                        .contentTransition(.numericText())
                                     Text("из \(fmt(store.stepsGoal))").font(.caption).foregroundStyle(Theme.text2)
                                 }
                             }
                             .frame(width: 170, height: 170)
                             HStack(spacing: 0) {
-                                stat(fmt(steps.distanceKm, 1), "км")
-                                stat(fmt(store.stepsKcal(on: Date())), "ккал")
-                                stat(fmt(avg), "в среднем")
+                                stat(fmt(km, 1), "км")
+                                stat(fmt(kcal), "ккал")
+                                stat(sel >= store.stepsGoal ? "да" : "\(Int(min(sel / store.stepsGoal, 1) * 100))%", "цель")
                             }
                         }
                         .frame(maxWidth: .infinity)
                     }
 
                     Card {
-                        VStack(alignment: .leading, spacing: 12) {
-                            Text("За неделю").font(.headline)
+                        VStack(alignment: .leading, spacing: 14) {
+                            HStack {
+                                Text("История").font(.headline)
+                                Spacer()
+                                Picker("", selection: $range) {
+                                    Text("7 дней").tag(7)
+                                    Text("30 дней").tag(30)
+                                }
+                                .pickerStyle(.segmented)
+                                .frame(width: 170)
+                            }
                             Chart {
                                 ForEach(days) { d in
-                                    BarMark(x: .value("День", d.label), y: .value("Шаги", d.steps), width: .ratio(0.55))
-                                        .foregroundStyle(d.steps >= store.stepsGoal
-                                                         ? AnyShapeStyle(Theme.carbs.gradient)
-                                                         : AnyShapeStyle(LinearGradient(colors: [Theme.water, Theme.accent], startPoint: .top, endPoint: .bottom)))
-                                        .cornerRadius(6)
+                                    BarMark(x: .value("День", d.date, unit: .day), y: .value("Шаги", d.steps))
+                                        .foregroundStyle(d.date.isSameDay(selected) ? Theme.accent
+                                                         : (d.steps >= store.stepsGoal ? Theme.carbs : Theme.water.opacity(0.75)))
+                                        .cornerRadius(4)
                                 }
                                 RuleMark(y: .value("Цель", store.stepsGoal))
                                     .foregroundStyle(Theme.ink.opacity(0.35))
                                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
+                            }
+                            .chartXAxis {
+                                AxisMarks(values: .stride(by: .day, count: range == 7 ? 1 : 7)) { _ in
+                                    AxisValueLabel(format: range == 7 ? .dateTime.weekday(.abbreviated) : .dateTime.day().month(.abbreviated))
+                                        .foregroundStyle(Theme.text2)
+                                }
                             }
                             .chartYAxis {
                                 AxisMarks(position: .leading) { _ in
@@ -168,17 +196,56 @@ struct StepsView: View {
                                     AxisValueLabel().foregroundStyle(Theme.text3)
                                 }
                             }
-                            .chartXAxis { AxisMarks { _ in AxisValueLabel().foregroundStyle(Theme.text2) } }
+                            .chartOverlay { proxy in
+                                GeometryReader { g in
+                                    Rectangle().fill(.clear).contentShape(Rectangle())
+                                        .onTapGesture { loc in
+                                            let x = loc.x - g[proxy.plotAreaFrame].origin.x
+                                            if let d: Date = proxy.value(atX: x) {
+                                                haptic()
+                                                withAnimation { selected = cal.startOfDay(for: min(d, Date())) }
+                                            }
+                                        }
+                                }
+                            }
                             .frame(height: 180)
+                            Text("В среднем \(fmt(avg)) шагов в день").font(.caption).foregroundStyle(Theme.text2)
+                        }
+                    }
+
+                    Card(padding: 0) {
+                        VStack(spacing: 0) {
+                            ForEach(Array(days.reversed().enumerated()), id: \.element.id) { idx, d in
+                                Button {
+                                    haptic()
+                                    withAnimation { selected = d.date }
+                                } label: {
+                                    HStack(spacing: 12) {
+                                        Circle().fill(d.steps >= store.stepsGoal ? Theme.carbs : (d.steps > 0 ? Theme.water : Theme.card2))
+                                            .frame(width: 10, height: 10)
+                                        Text(DF.dayTitle(d.date)).foregroundStyle(Theme.text)
+                                        Spacer()
+                                        Text(d.steps > 0 ? fmt(d.steps) : "—")
+                                            .font(.body.weight(.semibold)).foregroundStyle(d.steps > 0 ? Theme.text : Theme.text3)
+                                        if d.date.isSameDay(selected) {
+                                            Image(systemName: "checkmark").font(.footnote.weight(.bold)).foregroundStyle(Theme.accent)
+                                        }
+                                    }
+                                    .padding(.horizontal, 18).padding(.vertical, 13)
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                if idx < days.count - 1 { Rectangle().fill(Theme.stroke).frame(height: 0.5).padding(.leading, 40) }
+                            }
                         }
                     }
 
                     Card {
                         VStack(alignment: .leading, spacing: 10) {
-                            Toggle("Добавлять калории от шагов к «Сожжено»", isOn: Binding(
+                            Toggle("Шаги идут в «Сожжено»", isOn: Binding(
                                 get: { store.db.profile.countSteps != false },
                                 set: { store.db.profile.countSteps = $0 }))
-                            Text("Если включить, калории от шагов увеличат дневной лимит еды. Выключено по умолчанию: обычная ходьба уже учтена в уровне активности профиля.")
+                            Text("Калории от шагов прибавляются к дневному лимиту еды. iPhone хранит шаги за последние 7 дней — более старые дни берутся из того, что приложение уже успело сохранить.")
                                 .font(.caption).foregroundStyle(Theme.text2)
                         }
                     }
@@ -195,12 +262,10 @@ struct StepsView: View {
                             }
                         }
                     } else if !steps.available {
-                        Card {
-                            Text("Этот iPhone не умеет считать шаги.").font(.subheadline)
-                        }
+                        Card { Text("Этот iPhone не умеет считать шаги.").font(.subheadline) }
                     }
                 }
-                .padding(16)
+                .padding(20)
             }
             .background(Theme.bg.ignoresSafeArea())
             .navigationTitle("Шаги")
@@ -209,8 +274,10 @@ struct StepsView: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Закрыть") { dismiss() } }
             }
             .onAppear { steps.refresh(store: store) }
+            .onChange(of: selected) { d in
+                if d > Date() { selected = Calendar.current.startOfDay(for: Date()) }
+            }
         }
-        .preferredColorScheme(.dark)
     }
 
     private func stat(_ v: String, _ t: String) -> some View {

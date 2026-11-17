@@ -72,6 +72,7 @@ struct Profile: Codable, Equatable {
     var activity: Activity = .moderate
     var goal: Goal = .maintain
     var waterGoalMl: Double = 2500
+    var glassMl: Double? = nil
     var customKcal: Double = 0
     var stepsGoal: Double? = nil
     var countSteps: Bool? = nil

@@ -29,10 +29,8 @@ struct DashboardView: View {
                     weekTraining
                     SeasonCard()
                     SectionLabel(title: "Тело")
-                    HStack(spacing: 12) {
-                        weightCard
-                        waterCard
-                    }
+                    weightCard
+                    WaterCard(date: Date())
                     StepsCard { showSteps = true }
                     weekCard
                 }
