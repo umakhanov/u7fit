@@ -41,6 +41,7 @@ struct DashboardView: View {
                 .opacity(appeared ? 1 : 0)
                 .offset(y: appeared ? 0 : 20)
             }
+            .tabBarRoom()
             .background(AppBackground())
             .toolbar(.hidden, for: .navigationBar)
             .onAppear {
@@ -236,7 +237,7 @@ struct DashboardView: View {
                     .frame(width: 132, height: 132)
                     VStack(alignment: .leading, spacing: 14) {
                         todayLine("Съедено", t.kcal, Theme.accent)
-                        todayLine("Тренировки", burned, Theme.kcal)
+                        todayLine("Сожжено", burned, Theme.kcal)
                         todayLine("Норма", goal, Theme.text3)
                     }
                     Spacer(minLength: 0)

@@ -27,6 +27,7 @@ struct AthleteView: View {
                 .padding(.horizontal, 16)
                 .padding(.bottom, 24)
             }
+            .tabBarRoom()
             .background(AppBackground())
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $showSettings) { ProfileView().environmentObject(store) }

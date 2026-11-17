@@ -28,6 +28,7 @@ struct WorkoutsView: View {
                 .padding(.horizontal, 16)
                 .padding(.bottom, 24)
             }
+            .tabBarRoom()
             .background(AppBackground())
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(isPresented: Binding(get: { openID != nil }, set: { if !$0 { openID = nil } })) {

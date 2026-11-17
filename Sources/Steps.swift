@@ -176,7 +176,7 @@ struct StepsView: View {
                     Card {
                         VStack(alignment: .leading, spacing: 10) {
                             Toggle("Добавлять калории от шагов к «Сожжено»", isOn: Binding(
-                                get: { store.db.profile.countSteps == true },
+                                get: { store.db.profile.countSteps != false },
                                 set: { store.db.profile.countSteps = $0 }))
                             Text("Если включить, калории от шагов увеличат дневной лимит еды. Выключено по умолчанию: обычная ходьба уже учтена в уровне активности профиля.")
                                 .font(.caption).foregroundStyle(Theme.text2)

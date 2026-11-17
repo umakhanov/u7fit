@@ -522,7 +522,7 @@ final class Store: ObservableObject {
 
     func burned(on day: Date) -> Double {
         let w = workouts(on: day).reduce(0) { $0 + $1.calories }
-        return w + (db.profile.countSteps == true ? stepsKcal(on: day) : 0)
+        return w + (db.profile.countSteps != false ? stepsKcal(on: day) : 0)
     }
 
     // MARK: - Steps

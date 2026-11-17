@@ -34,6 +34,7 @@ struct FoodView: View {
                 .padding(.horizontal, 16)
                 .padding(.bottom, 24)
             }
+            .tabBarRoom()
             .background(AppBackground())
             .toolbar(.hidden, for: .navigationBar)
             .sheet(item: $addMeal) { meal in
@@ -79,7 +80,7 @@ struct FoodView: View {
                     .frame(width: 128, height: 128)
                     VStack(alignment: .leading, spacing: 12) {
                         heroRow("fork.knife", "Съедено", t.kcal, Theme.accent)
-                        heroRow("flame.fill", "Тренировки", workouts, Theme.kcal)
+                        heroRow("flame.fill", "Сожжено", workouts, Theme.kcal)
                         heroRow("target", "Норма", store.calorieGoal, Theme.text2)
                     }
                 }

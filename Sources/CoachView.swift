@@ -4,6 +4,7 @@ struct CoachView: View {
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
     var embedded = false
+    @Environment(\.tabBarSpace) private var tabSpace
     @State private var slowHint = false
     @State private var requestID = UUID()
 
@@ -52,7 +53,7 @@ struct CoachView: View {
                 }
             }
             .background(AppBackground())
-            .safeAreaInset(edge: .bottom) { inputBar }
+            .safeAreaInset(edge: .bottom) { inputBar.padding(.bottom, tabSpace) }
             .navigationTitle(messages.isEmpty ? "" : "Тренер")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

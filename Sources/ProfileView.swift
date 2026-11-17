@@ -104,7 +104,7 @@ struct ProfileView: View {
                         get: { store.db.profile.stepsGoal ?? 10000 },
                         set: { store.db.profile.stepsGoal = $0 > 0 ? $0 : nil }), unit: "шагов", integer: true)
                     Toggle("Калории от шагов в «Сожжено»", isOn: Binding(
-                        get: { store.db.profile.countSteps == true },
+                        get: { store.db.profile.countSteps != false },
                         set: { store.db.profile.countSteps = $0 }))
                     FieldRow(title: "Своя норма ккал", value: $store.db.profile.customKcal, unit: "ккал", integer: true)
                 } header: {
@@ -143,7 +143,7 @@ struct ProfileView: View {
                 .listRowBackground(Theme.card)
 
                 Section {
-                    Text("Flante · версия 2.4").font(.caption).foregroundStyle(Theme.text3)
+                    Text("Flante · версия 2.5").font(.caption).foregroundStyle(Theme.text3)
                         .frame(maxWidth: .infinity)
                         .listRowBackground(Color.clear)
                 }

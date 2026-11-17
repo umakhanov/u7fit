@@ -69,17 +69,24 @@ struct RootView: View {
     }
 }
 
-/// Reserves room at the bottom of a tab for the docked tab bar (keyboard-aware).
-struct BarSpace: ViewModifier {
-    var h: CGFloat
-    @State private var keyboard = false
-    func body(content: Content) -> some View {
-        content
-            .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: keyboard ? 0 : h) }
-            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboard = true }
-            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboard = false }
+private struct TabBarSpaceKey: EnvironmentKey { static let defaultValue: CGFloat = 0 }
+extension EnvironmentValues {
+    var tabBarSpace: CGFloat {
+        get { self[TabBarSpaceKey.self] }
+        set { self[TabBarSpaceKey.self] = newValue }
     }
 }
+
+/// Gives a ScrollView room at the bottom so its last card clears the docked tab bar.
+struct TabBarRoom: ViewModifier {
+    @Environment(\.tabBarSpace) private var space
+    func body(content: Content) -> some View {
+        content.safeAreaInset(edge: .bottom, spacing: 0) {
+            Color.clear.frame(height: space > 0 ? space + 12 : 0).allowsHitTesting(false)
+        }
+    }
+}
+extension View { func tabBarRoom() -> some View { modifier(TabBarRoom()) } }
 
 struct MainTabs: View {
     @State private var barH: CGFloat = 64
@@ -90,11 +97,11 @@ struct MainTabs: View {
 
     var body: some View {
         TabView(selection: $tab) {
-            DashboardView(tab: $tab).toolbar(.hidden, for: .tabBar).modifier(BarSpace(h: barH)).tag(0)
-            FoodView().toolbar(.hidden, for: .tabBar).modifier(BarSpace(h: barH)).tag(1)
-            CoachView(embedded: true).toolbar(.hidden, for: .tabBar).modifier(BarSpace(h: barH)).tag(2)
-            WorkoutsView().toolbar(.hidden, for: .tabBar).modifier(BarSpace(h: barH)).tag(3)
-            AthleteView().toolbar(.hidden, for: .tabBar).modifier(BarSpace(h: barH)).tag(4)
+            DashboardView(tab: $tab).toolbar(.hidden, for: .tabBar).environment(\.tabBarSpace, keyboard ? 0 : max(barH, 60)).tag(0)
+            FoodView().toolbar(.hidden, for: .tabBar).environment(\.tabBarSpace, keyboard ? 0 : max(barH, 60)).tag(1)
+            CoachView(embedded: true).toolbar(.hidden, for: .tabBar).environment(\.tabBarSpace, keyboard ? 0 : max(barH, 60)).tag(2)
+            WorkoutsView().toolbar(.hidden, for: .tabBar).environment(\.tabBarSpace, keyboard ? 0 : max(barH, 60)).tag(3)
+            AthleteView().toolbar(.hidden, for: .tabBar).environment(\.tabBarSpace, keyboard ? 0 : max(barH, 60)).tag(4)
         }
         .overlay(alignment: .bottom) {
             if !keyboard {
@@ -116,7 +123,7 @@ struct MainTabs: View {
             // soft fade under the status bar so scrolled content doesn't clash with the clock
             LinearGradient(stops: [.init(color: Theme.bg, location: 0), .init(color: Theme.bg.opacity(0.9), location: 0.6), .init(color: Theme.bg.opacity(0), location: 1)],
                            startPoint: .top, endPoint: .bottom)
-                .frame(height: 14)
+                .frame(height: 24)
                 .ignoresSafeArea(edges: .top)
                 .allowsHitTesting(false)
         }
