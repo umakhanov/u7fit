@@ -1,6 +1,12 @@
 import SwiftUI
 import UIKit
 
+// ============================================================
+//  Flante design system
+//  Colours · type · spacing · card · button · row. Every screen
+//  uses only what is defined here.
+// ============================================================
+
 extension Color {
     init(hex: UInt32, alpha: Double = 1) {
         self.init(.sRGB,
@@ -18,176 +24,264 @@ enum AppearanceMode: String, CaseIterable, Identifiable {
 }
 
 enum AccentChoice: String, CaseIterable, Identifiable {
-    case blue, green, red
+    case green, blue, red
     var id: String { rawValue }
     var title: String {
         switch self {
+        case .green: return "Лайм"
         case .blue: return "Синий"
-        case .green: return "Зелёный"
         case .red: return "Красный"
         }
     }
-    var swatch: [Color] {
+    var color: Color {
         switch self {
-        case .blue: return [Color(hex: 0x6C9BFF), Color(hex: 0x2F5BFF)]
-        case .green: return [Color(hex: 0x4BE3A0), Color(hex: 0x10A86B)]
-        case .red: return [Color(hex: 0xFF5A5F), Color(hex: 0xC61F27)]
+        case .green: return Color(hex: 0xB4F03C)
+        case .blue: return Color(hex: 0x4D84FF)
+        case .red: return Color(hex: 0xFF4F55)
         }
     }
+    var swatch: [Color] { [color, color] }
 }
 
-/// User-selectable look. Theme reads from it; the root view is rebuilt when it changes.
 final class ThemeSettings: ObservableObject {
     static let shared = ThemeSettings()
     @Published var mode: AppearanceMode {
         didSet { UserDefaults.standard.set(mode.rawValue, forKey: "flante.mode") }
     }
     @Published var accent: AccentChoice {
-        didSet { UserDefaults.standard.set(accent.rawValue, forKey: "flante.accent.v2") }
+        didSet { UserDefaults.standard.set(accent.rawValue, forKey: "flante.accent.v3") }
     }
     var lastTab = 0
 
     private init() {
         mode = AppearanceMode(rawValue: UserDefaults.standard.string(forKey: "flante.mode") ?? "") ?? .dark
-        accent = AccentChoice(rawValue: UserDefaults.standard.string(forKey: "flante.accent.v2") ?? "") ?? .blue
+        accent = AccentChoice(rawValue: UserDefaults.standard.string(forKey: "flante.accent.v3") ?? "") ?? .green
     }
 
     var key: String { mode.rawValue + accent.rawValue }
 }
 
+// MARK: Colour tokens
+
 enum Theme {
     static var isDark: Bool { ThemeSettings.shared.mode == .dark }
     static var choice: AccentChoice { ThemeSettings.shared.accent }
-    static var isBlue: Bool { choice == .blue }
 
-    // Surfaces (slightly tinted by the accent)
-    static var bg: Color {
-        if isDark {
-            switch choice {
-            case .blue: return Color(hex: 0x05070E)
-            case .green: return Color(hex: 0x040907)
-            case .red: return Color(hex: 0x080506)
-            }
-        }
-        switch choice {
-        case .blue: return Color(hex: 0xEEF2FA)
-        case .green: return Color(hex: 0xEDF5F0)
-        case .red: return Color(hex: 0xF6F1EE)
-        }
-    }
-    static var card: Color {
-        if isDark {
-            switch choice {
-            case .blue: return Color(hex: 0x0D1220)
-            case .green: return Color(hex: 0x0B1410)
-            case .red: return Color(hex: 0x15100F)
-            }
-        }
-        return Color(hex: 0xFFFFFF)
-    }
-    static var card2: Color {
-        if isDark {
-            switch choice {
-            case .blue: return Color(hex: 0x172036)
-            case .green: return Color(hex: 0x14231C)
-            case .red: return Color(hex: 0x231A18)
-            }
-        }
-        switch choice {
-        case .blue: return Color(hex: 0xE2E8F5)
-        case .green: return Color(hex: 0xDFEDE5)
-        case .red: return Color(hex: 0xEEE5E1)
-        }
-    }
-    /// Base ink colour for text and subtle overlays.
-    static var ink: Color {
-        if isDark { return Color(hex: 0xEEF1F8) }
-        return Color(hex: 0x0E1322)
-    }
+    // Surfaces — neutral, no tint
+    static var bg: Color { isDark ? Color(hex: 0x0A0B0D) : Color(hex: 0xF3F4F6) }
+    static var card: Color { isDark ? Color(hex: 0x15171A) : Color(hex: 0xFFFFFF) }
+    static var card2: Color { isDark ? Color(hex: 0x1F2226) : Color(hex: 0xECEEF1) }
+    static var ink: Color { isDark ? Color(hex: 0xF3F4F6) : Color(hex: 0x111317) }
     static var text: Color { ink }
-    static var text2: Color { ink.opacity(0.62) }
-    static var text3: Color { ink.opacity(0.38) }
-    static var stroke: Color { ink.opacity(isDark ? 0.08 : 0.09) }
-    static let onAccent = Color.white
+    static var text2: Color { isDark ? Color(hex: 0x9EA3AB) : Color(hex: 0x5D636C) }
+    static var text3: Color { isDark ? Color(hex: 0x62676F) : Color(hex: 0x9A9FA7) }
+    static var stroke: Color { isDark ? Color.white.opacity(0.07) : Color.black.opacity(0.07) }
 
     // Accent
     static var accent: Color {
-        switch choice {
-        case .blue: return Color(hex: 0x4479FF)
-        case .green: return Color(hex: 0x1FC27D)
-        case .red: return Color(hex: 0xE5333A)
-        }
+        // lime is too pale on white — use a deeper shade in light mode
+        if choice == .green && !isDark { return Color(hex: 0x5FA312) }
+        return choice.color
     }
-    static var accent2: Color {
-        switch choice {
-        case .blue: return Color(hex: 0x38D0FF)
-        case .green: return Color(hex: 0xB7F04A)
-        case .red: return Color(hex: 0xFF8A4D)
-        }
-    }
-    static var accentDark: Color {
-        switch choice {
-        case .blue: return Color(hex: 0x132A6B)
-        case .green: return Color(hex: 0x0B4A30)
-        case .red: return Color(hex: 0x5C1418)
-        }
-    }
-    static var accentGradient: LinearGradient {
-        LinearGradient(colors: choice.swatch, startPoint: .topLeading, endPoint: .bottomTrailing)
-    }
-    /// Two-tone accent → accent2 (for rings, charts, highlights).
-    static var glowGradient: LinearGradient {
-        LinearGradient(colors: [accent, accent2], startPoint: .leading, endPoint: .trailing)
-    }
-    /// Glow at the top of hero screens.
-    static var heroGradient: LinearGradient {
-        LinearGradient(colors: [accent.opacity(isDark ? 0.45 : 0.30), accent.opacity(isDark ? 0.12 : 0.08), bg],
-                       startPoint: .top, endPoint: .bottom)
-    }
+    static var onAccent: Color { choice == .green && isDark ? Color(hex: 0x0A0B0D) : .white }
+    static var accent2: Color { accent.opacity(0.7) }
+    static var accentSoft: Color { accent.opacity(isDark ? 0.14 : 0.12) }
+    static var accentDark: Color { accent.opacity(0.5) }
+    // kept for older call sites — all flat now
+    static var accentGradient: LinearGradient { LinearGradient(colors: [accent, accent], startPoint: .top, endPoint: .bottom) }
+    static var glowGradient: LinearGradient { accentGradient }
+    static var heroGradient: LinearGradient { LinearGradient(colors: [bg, bg], startPoint: .top, endPoint: .bottom) }
 
     // Data colours
-    static let kcal = Color(hex: 0xFF7A45)
-    static let protein = Color(hex: 0x4F8DFF)
-    static let fat = Color(hex: 0xEDB53A)
-    static let carbs = Color(hex: 0x3EC48A)
-    static let water = Color(hex: 0x3FB7EE)
-    static let good = Color(hex: 0x37BF83)
-    static let bad = Color(hex: 0xF0414E)
+    static let kcal = Color(hex: 0xFF8A3D)
+    static let protein = Color(hex: 0x5B8CFF)
+    static let fat = Color(hex: 0xF0B33A)
+    static let carbs = Color(hex: 0x3FC48C)
+    static let water = Color(hex: 0x3DB4EC)
+    static let good = Color(hex: 0x3FC48C)
+    static let bad = Color(hex: 0xF04452)
 }
 
+// MARK: Spacing (8pt grid)
+
+enum S {
+    static let xs: CGFloat = 4
+    static let s: CGFloat = 8
+    static let m: CGFloat = 16
+    static let l: CGFloat = 24
+    static let xl: CGFloat = 32
+    static let page: CGFloat = 20      // horizontal page margin
+    static let radius: CGFloat = 20    // card corner
+}
+
+// MARK: Type scale
+
+enum F {
+    static let display = Font.system(size: 34, weight: .bold)            // big numbers, page titles
+    static let title = Font.system(size: 22, weight: .bold)              // section titles
+    static let headline = Font.system(size: 17, weight: .semibold)       // card titles, rows
+    static let body = Font.system(size: 16, weight: .regular)
+    static let sub = Font.system(size: 14, weight: .regular)             // secondary lines
+    static let caption = Font.system(size: 12, weight: .medium)
+    static func number(_ size: CGFloat) -> Font { .system(size: size, weight: .bold).monospacedDigit() }
+}
+
+// MARK: Card
+
 struct Card<Content: View>: View {
-    var padding: CGFloat = 18
+    var padding: CGFloat = S.m + 2
     @ViewBuilder var content: Content
     var body: some View {
         content
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .fill(Theme.card)
-                    .shadow(color: .black.opacity(Theme.isDark ? 0 : 0.05), radius: 12, y: 4)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .stroke(Theme.ink.opacity(Theme.isDark ? 0.07 : 0.05), lineWidth: 1)
-            )
+            .background(RoundedRectangle(cornerRadius: S.radius, style: .continuous).fill(Theme.card))
+            .overlay(RoundedRectangle(cornerRadius: S.radius, style: .continuous).stroke(Theme.stroke, lineWidth: 1))
+    }
+}
+
+// MARK: Buttons
+
+struct PrimaryButton: View {
+    var title: String
+    var icon: String? = nil
+    var enabled = true
+    var action: () -> Void
+    var body: some View {
+        Button {
+            haptic(.medium)
+            action()
+        } label: {
+            HStack(spacing: 8) {
+                if let icon { Image(systemName: icon).font(.system(size: 15, weight: .bold)) }
+                Text(title)
+            }
+            .font(F.headline)
+            .foregroundStyle(Theme.onAccent)
+            .frame(maxWidth: .infinity, minHeight: 54)
+            .background(Capsule().fill(Theme.accent))
+            .opacity(enabled ? 1 : 0.4)
+        }
+        .buttonStyle(PressStyle())
+        .disabled(!enabled)
+    }
+}
+
+struct SecondaryButton: View {
+    var title: String
+    var icon: String? = nil
+    var action: () -> Void
+    var body: some View {
+        Button {
+            haptic()
+            action()
+        } label: {
+            HStack(spacing: 8) {
+                if let icon { Image(systemName: icon).font(.system(size: 15, weight: .semibold)) }
+                Text(title)
+            }
+            .font(F.headline)
+            .foregroundStyle(Theme.text)
+            .frame(maxWidth: .infinity, minHeight: 54)
+            .background(Capsule().fill(Theme.card2))
+        }
+        .buttonStyle(PressStyle())
+    }
+}
+
+/// Old name — same as PrimaryButton.
+struct GradientButton: View {
+    var title: String
+    var icon: String? = nil
+    var action: () -> Void
+    var body: some View { PrimaryButton(title: title, icon: icon, action: action) }
+}
+
+struct PressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
+    }
+}
+
+/// Round icon button for page headers.
+struct HeaderButton: View {
+    var icon: String
+    var filled = false
+    var action: () -> Void
+    var body: some View {
+        Button {
+            haptic()
+            action()
+        } label: {
+            Image(systemName: icon)
+                .font(.system(size: 16, weight: .semibold))
+                .frame(width: 42, height: 42)
+                .background(Circle().fill(filled ? Theme.accent : Theme.card))
+                .overlay(Circle().stroke(filled ? Color.clear : Theme.stroke))
+                .foregroundStyle(filled ? Theme.onAccent : Theme.text)
+        }
+        .buttonStyle(PressStyle())
+    }
+}
+
+// MARK: List row
+
+struct ListRow<Trailing: View>: View {
+    var icon: String? = nil
+    var tint: Color = Theme.accent
+    var title: String
+    var subtitle: String? = nil
+    @ViewBuilder var trailing: Trailing
+    var body: some View {
+        HStack(spacing: 14) {
+            if let icon { IconBadge(system: icon, color: tint, size: 36) }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(F.headline).foregroundStyle(Theme.text).lineLimit(2)
+                if let subtitle { Text(subtitle).font(F.sub).foregroundStyle(Theme.text2).lineLimit(2) }
+            }
+            Spacer(minLength: 8)
+            trailing
+        }
+        .padding(.horizontal, S.m)
+        .padding(.vertical, 13)
+        .contentShape(Rectangle())
+    }
+}
+
+struct RowDivider: View {
+    var inset: CGFloat = S.m
+    var body: some View { Rectangle().fill(Theme.stroke).frame(height: 1).padding(.leading, inset) }
+}
+
+// MARK: Small pieces
+
+struct IconBadge: View {
+    var system: String
+    var color: Color
+    var size: CGFloat = 38
+    var body: some View {
+        Image(systemName: system)
+            .font(.system(size: size * 0.42, weight: .semibold))
+            .foregroundStyle(color)
+            .frame(width: size, height: size)
+            .background(RoundedRectangle(cornerRadius: size * 0.3, style: .continuous).fill(color.opacity(0.14)))
     }
 }
 
 struct RingView: View {
     var progress: Double
-    var colors: [Color]
-    var lineWidth: CGFloat = 14
+    var colors: [Color] = [Theme.accent]
+    var lineWidth: CGFloat = 12
     var body: some View {
         ZStack {
-            Circle().stroke(Theme.ink.opacity(0.07), lineWidth: lineWidth)
+            Circle().stroke(Theme.card2, lineWidth: lineWidth)
             Circle()
                 .trim(from: 0, to: CGFloat(min(max(progress, 0.001), 1)))
-                .stroke(AngularGradient(colors: colors + [colors.first ?? .white], center: .center),
-                        style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                .stroke(colors.first ?? Theme.accent, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                 .rotationEffect(.degrees(-90))
-                .shadow(color: (colors.last ?? .clear).opacity(0.45), radius: 8)
-                .animation(.spring(response: 0.9, dampingFraction: 0.8), value: progress)
+                .animation(.spring(response: 0.7, dampingFraction: 0.85), value: progress)
         }
     }
 }
@@ -199,58 +293,20 @@ struct MacroBar: View {
     var color: Color
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.caption.weight(.semibold)).foregroundStyle(Theme.text2)
+            Text(title).font(F.caption).foregroundStyle(Theme.text2)
+            HStack(alignment: .firstTextBaseline, spacing: 2) {
+                Text(fmt(value)).font(F.number(17)).foregroundStyle(Theme.text)
+                Text("/\(fmt(goal)) г").font(F.caption).foregroundStyle(Theme.text3)
+            }
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
-                    Capsule().fill(Theme.ink.opacity(0.07))
+                    Capsule().fill(Theme.card2)
                     Capsule().fill(color)
-                        .frame(width: max(6, geo.size.width * CGFloat(min(goal > 0 ? value / goal : 0, 1))))
-                        .shadow(color: color.opacity(0.5), radius: 4)
-                        .animation(.spring(), value: value)
+                        .frame(width: max(4, geo.size.width * CGFloat(min(goal > 0 ? value / goal : 0, 1))))
                 }
             }
-            .frame(height: 7)
-            HStack(spacing: 2) {
-                Text(fmt(value)).font(.subheadline.weight(.bold))
-                Text("/ \(fmt(goal)) г").font(.caption).foregroundStyle(Theme.text3)
-            }
+            .frame(height: 5)
         }
-    }
-}
-
-struct IconBadge: View {
-    var system: String
-    var color: Color
-    var size: CGFloat = 38
-    var body: some View {
-        Image(systemName: system)
-            .font(.system(size: size * 0.42, weight: .semibold))
-            .foregroundStyle(color)
-            .frame(width: size, height: size)
-            .background(RoundedRectangle(cornerRadius: size * 0.32, style: .continuous).fill(color.opacity(0.16)))
-    }
-}
-
-struct GradientButton: View {
-    var title: String
-    var icon: String? = nil
-    var action: () -> Void
-    var body: some View {
-        Button(action: {
-            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-            action()
-        }) {
-            HStack(spacing: 8) {
-                if let icon { Image(systemName: icon) }
-                Text(title)
-            }
-            .font(.headline)
-            .foregroundStyle(Theme.onAccent)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 17)
-            .background(Theme.accent, in: Capsule())
-        }
-        .buttonStyle(.plain)
     }
 }
 
@@ -293,15 +349,13 @@ struct FieldRow: View {
     var integer: Bool = false
     var body: some View {
         HStack {
-            Text(title)
+            Text(title).font(F.body)
             Spacer()
             DecimalField(value: $value, integer: integer)
                 .multilineTextAlignment(.trailing)
                 .frame(maxWidth: 110)
-                .font(.body.weight(.semibold))
-            if !unit.isEmpty {
-                Text(unit).foregroundStyle(Theme.text2)
-            }
+                .font(F.headline)
+            if !unit.isEmpty { Text(unit).font(F.sub).foregroundStyle(Theme.text2) }
         }
     }
 }
@@ -311,25 +365,47 @@ struct DateNavigator: View {
     var body: some View {
         HStack {
             Button { withAnimation { date = date.adding(days: -1) } } label: {
-                Image(systemName: "chevron.left").font(.headline)
+                Image(systemName: "chevron.left").font(.system(size: 15, weight: .semibold))
                     .frame(width: 40, height: 40)
-                    .background(Circle().fill(Theme.card2))
+                    .background(Circle().fill(Theme.card))
             }
             Spacer()
             VStack(spacing: 2) {
-                Text(DF.dayTitle(date)).font(.headline)
-                Text(DF.string(date, "EEEE, d MMMM")).font(.caption).foregroundStyle(Theme.text2)
+                Text(DF.dayTitle(date)).font(F.headline)
+                Text(DF.string(date, "EEEE, d MMMM")).font(F.caption).foregroundStyle(Theme.text2)
             }
             Spacer()
             Button { withAnimation { date = date.adding(days: 1) } } label: {
-                Image(systemName: "chevron.right").font(.headline)
+                Image(systemName: "chevron.right").font(.system(size: 15, weight: .semibold))
                     .frame(width: 40, height: 40)
-                    .background(Circle().fill(Theme.card2))
+                    .background(Circle().fill(Theme.card))
             }
             .disabled(Calendar.current.isDateInToday(date))
             .opacity(Calendar.current.isDateInToday(date) ? 0.3 : 1)
         }
         .foregroundStyle(Theme.text)
+    }
+}
+
+/// Bottom toast with an optional action (used for "Удалено · Вернуть").
+struct Toast: View {
+    var text: String
+    var action: String? = nil
+    var onAction: () -> Void = {}
+    var body: some View {
+        HStack(spacing: 12) {
+            Text(text).font(F.sub.weight(.medium)).foregroundStyle(Theme.isDark ? Color(hex: 0x111317) : .white)
+            Spacer(minLength: 8)
+            if let action {
+                Button(action: onAction) {
+                    Text(action).font(F.sub.weight(.bold)).foregroundStyle(Theme.isDark ? Color(hex: 0x111317) : .white)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 18).frame(height: 50)
+        .background(Capsule().fill(Theme.isDark ? Color(hex: 0xF3F4F6) : Color(hex: 0x1A1C20)))
+        .padding(.horizontal, S.page)
     }
 }
 
@@ -429,8 +505,8 @@ struct QuantityStepper: View {
                         Text(n == 0.5 ? "½" : "×\(Int(n))")
                             .font(.caption.weight(.bold))
                             .frame(maxWidth: .infinity, minHeight: 30)
-                            .background(Capsule().fill(count == n ? AnyShapeStyle(Theme.accentGradient) : AnyShapeStyle(Theme.card2)))
-                            .foregroundStyle(Theme.text)
+                            .background(Capsule().fill(count == n ? Theme.accent : Theme.card2))
+                            .foregroundStyle(count == n ? Theme.onAccent : Theme.text)
                     }
                     .buttonStyle(.plain)
                 }
@@ -472,14 +548,13 @@ struct WeekStrip: View {
                     withAnimation(.spring(response: 0.3)) { date = d }
                 } label: {
                     VStack(spacing: 4) {
-                        Text(DF.string(d, "EE").uppercased()).font(.system(size: 10, weight: .bold))
-                            .foregroundStyle(isToday ? Theme.accent : Theme.text3)
-                        Text(DF.string(d, "d")).font(.system(size: 17, weight: .heavy, design: .rounded))
-                            .foregroundStyle(selected ? Theme.text : Theme.text2)
+                        Text(DF.string(d, "EE")).font(F.caption)
+                            .foregroundStyle(selected ? Theme.onAccent.opacity(0.8) : (isToday ? Theme.accent : Theme.text3))
+                        Text(DF.string(d, "d")).font(F.number(17))
+                            .foregroundStyle(selected ? Theme.onAccent : Theme.text)
                     }
                     .frame(maxWidth: .infinity, minHeight: 54)
-                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(selected ? Theme.card2 : Color.clear))
-                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(selected ? Theme.accent : Color.clear, lineWidth: 1.5))
+                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(selected ? Theme.accent : Color.clear))
                 }
                 .buttonStyle(.plain)
             }
@@ -490,8 +565,9 @@ struct WeekStrip: View {
             .buttonStyle(.plain)
             .disabled(Calendar.current.isDateInToday(anchor))
         }
-        .padding(8)
-        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Theme.card))
+        .padding(6)
+        .background(RoundedRectangle(cornerRadius: S.radius, style: .continuous).fill(Theme.card))
+        .overlay(RoundedRectangle(cornerRadius: S.radius, style: .continuous).stroke(Theme.stroke))
     }
 }
 
@@ -510,10 +586,10 @@ struct ArcGauge: View {
                 .stroke(color, style: StrokeStyle(lineWidth: 12, lineCap: .round))
                 .animation(.spring(response: 0.8), value: value)
             VStack(spacing: 1) {
-                Text(fmt(value)).font(.system(size: 26, weight: .heavy, design: .rounded)).foregroundStyle(Theme.text)
+                Text(fmt(value)).font(F.number(26)).foregroundStyle(Theme.text)
                     .contentTransition(.numericText())
                 Text(sub).font(.caption2).foregroundStyle(Theme.text3)
-                Text(label).font(.system(size: 10, weight: .heavy)).kerning(1).foregroundStyle(color == Theme.text2 ? Theme.text2 : color)
+                Text(label).font(.system(size: 10, weight: .bold)).kerning(1).foregroundStyle(color == Theme.text2 ? Theme.text2 : color)
             }
             .offset(y: 14)
         }
@@ -534,38 +610,27 @@ struct ArcShape: Shape {
 
 // MARK: - Flante layout system
 
-/// App background: deep base with soft accent glows.
+/// Plain app background.
 struct AppBackground: View {
-    var body: some View {
-        ZStack(alignment: .top) {
-            Theme.bg
-            LinearGradient(colors: [Theme.accent.opacity(Theme.isDark ? 0.16 : 0.10), .clear],
-                           startPoint: .top, endPoint: .bottom)
-                .frame(height: 340)
-        }
-        .ignoresSafeArea()
-    }
+    var body: some View { Theme.bg.ignoresSafeArea() }
 }
 
-/// Large page title used instead of the system navigation title.
+/// Page title used instead of the system navigation title.
 struct PageHeader<Trailing: View>: View {
     var title: String
     var subtitle: String? = nil
     @ViewBuilder var trailing: Trailing
 
     var body: some View {
-        HStack(alignment: .bottom, spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
-                if let subtitle {
-                    Text(subtitle).font(.subheadline.weight(.medium)).foregroundStyle(Theme.text2)
-                }
-                Text(title).font(.system(size: 32, weight: .bold)).foregroundStyle(Theme.text)
-                    .lineLimit(1).minimumScaleFactor(0.7)
+        HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                if let subtitle { Text(subtitle).font(F.sub).foregroundStyle(Theme.text2) }
+                Text(title).font(F.display).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.7)
             }
             Spacer(minLength: 0)
             trailing
         }
-        .padding(.top, 8)
+        .padding(.top, S.s)
     }
 }
 
@@ -575,30 +640,10 @@ struct SectionLabel: View {
     var trailing: String? = nil
     var body: some View {
         HStack(spacing: 8) {
-            Text(title).font(.system(size: 20, weight: .bold)).foregroundStyle(Theme.text)
+            Text(title).font(F.title).foregroundStyle(Theme.text)
             Spacer()
-            if let trailing { Text(trailing).font(.caption.weight(.semibold)).foregroundStyle(Theme.text3) }
+            if let trailing { Text(trailing).font(F.sub).foregroundStyle(Theme.text3) }
         }
     }
 }
 
-/// Round icon button for page headers.
-struct HeaderButton: View {
-    var icon: String
-    var filled = false
-    var action: () -> Void
-    var body: some View {
-        Button {
-            haptic()
-            action()
-        } label: {
-            Image(systemName: icon)
-                .font(.system(size: 17, weight: .bold))
-                .frame(width: 44, height: 44)
-                .background(Circle().fill(filled ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(Theme.card)))
-                .overlay(Circle().stroke(filled ? Color.clear : Theme.ink.opacity(0.07)))
-                .foregroundStyle(filled ? Theme.onAccent : Theme.text)
-        }
-        .buttonStyle(.plain)
-    }
-}

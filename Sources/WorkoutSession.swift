@@ -224,10 +224,10 @@ struct WorkoutSessionView: View {
 
     private var top: some View {
         VStack(spacing: 6) {
-            Text(session.title.uppercased()).font(.system(size: 12, weight: .heavy)).kerning(2).foregroundStyle(Theme.text2)
+            Text(session.title.uppercased()).font(.system(size: 12, weight: .bold)).kerning(2).foregroundStyle(Theme.text2)
             TimelineView(.periodic(from: .now, by: 1)) { _ in
                 Text(Self.clock(Date().timeIntervalSince(session.startedAt)))
-                    .font(.system(size: 54, weight: .heavy, design: .rounded))
+                    .font(.system(size: 54, weight: .bold))
                     .monospacedDigit()
                     .foregroundStyle(Theme.text)
             }
@@ -281,7 +281,7 @@ struct WorkoutSessionView: View {
                 ZStack {
                     RingView(progress: left / max(session.restSeconds, 1), colors: [Theme.accent2, Theme.accent], lineWidth: 10)
                     VStack(spacing: 0) {
-                        Text(Self.clock(left)).font(.system(size: 34, weight: .heavy, design: .rounded)).monospacedDigit()
+                        Text(Self.clock(left)).font(.system(size: 34, weight: .bold)).monospacedDigit()
                         Text("отдых").font(.caption).foregroundStyle(Theme.text2)
                     }
                 }

@@ -50,8 +50,10 @@ final class StepsManager: ObservableObject {
             DispatchQueue.main.async {
                 guard Calendar.current.isDate(start, inSameDayAs: Date()) else { return }
                 let steps = data.numberOfSteps.doubleValue
-                self?.today = steps
-                self?.distanceKm = (data.distance?.doubleValue ?? 0) / 1000
+                // redraw at most every ~25 steps — live updates otherwise re-render the whole app
+                guard let self, abs(steps - self.today) >= 25 else { return }
+                self.today = steps
+                self.distanceKm = (data.distance?.doubleValue ?? 0) / 1000
                 store.setSteps(steps, for: start)
             }
         }
@@ -81,7 +83,7 @@ struct StepsCard: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Шаги").font(.caption).foregroundStyle(Theme.text2)
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        Text(fmt(value)).font(.system(size: 26, weight: .heavy, design: .rounded))
+                        Text(fmt(value)).font(.system(size: 26, weight: .bold))
                             .contentTransition(.numericText())
                         Text("/ \(fmt(goal))").font(.caption).foregroundStyle(Theme.text3)
                     }
@@ -146,7 +148,7 @@ struct StepsView: View {
                                          colors: [Theme.carbs, Theme.water, Theme.accent], lineWidth: 16)
                                 VStack(spacing: 2) {
                                     Text(fmt(sel))
-                                        .font(.system(size: 34, weight: .bold, design: .rounded))
+                                        .font(.system(size: 34, weight: .bold))
                                         .contentTransition(.numericText())
                                     Text("из \(fmt(store.stepsGoal))").font(.caption).foregroundStyle(Theme.text2)
                                 }
@@ -282,7 +284,7 @@ struct StepsView: View {
 
     private func stat(_ v: String, _ t: String) -> some View {
         VStack(spacing: 2) {
-            Text(v).font(.system(size: 20, weight: .heavy, design: .rounded))
+            Text(v).font(.system(size: 20, weight: .bold))
             Text(t).font(.caption).foregroundStyle(Theme.text2)
         }
         .frame(maxWidth: .infinity)

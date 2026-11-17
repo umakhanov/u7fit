@@ -36,12 +36,12 @@ struct NutriScoreBadge: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("NUTRI-SCORE").font(.system(size: 9, weight: .heavy)).foregroundStyle(Theme.text2)
+            Text("NUTRI-SCORE").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.text2)
             HStack(spacing: 2) {
                 ForEach(0..<5, id: \.self) { i in
                     let active = letters[i] == grade
                     Text(letters[i].uppercased())
-                        .font(.system(size: active ? 17 : 12, weight: .heavy, design: .rounded))
+                        .font(.system(size: active ? 17 : 12, weight: .bold))
                         .foregroundStyle(Theme.text)
                         .frame(width: active ? 30 : 20, height: active ? 34 : 24)
                         .background(RoundedRectangle(cornerRadius: active ? 8 : 5).fill(colors[i].opacity(active ? 1 : 0.55)))
@@ -65,12 +65,12 @@ struct NovaBadge: View {
     var body: some View {
         HStack(spacing: 8) {
             Text("\(nova)")
-                .font(.system(size: 18, weight: .heavy, design: .rounded))
+                .font(.system(size: 18, weight: .bold))
                 .foregroundStyle(Theme.text)
                 .frame(width: 32, height: 34)
                 .background(RoundedRectangle(cornerRadius: 8).fill(info.1))
             VStack(alignment: .leading, spacing: 1) {
-                Text("NOVA").font(.system(size: 9, weight: .heavy)).foregroundStyle(Theme.text2)
+                Text("NOVA").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.text2)
                 Text(info.0).font(.caption.weight(.semibold)).lineLimit(2)
             }
         }
@@ -276,7 +276,7 @@ struct ProductView: View {
                     Spacer()
                     VStack(alignment: .trailing, spacing: 0) {
                         Text(fmt((product.kcal ?? 0) * k))
-                            .font(.system(size: 38, weight: .heavy, design: .rounded))
+                            .font(.system(size: 38, weight: .bold))
                             .foregroundStyle(Theme.accentGradient)
                             .contentTransition(.numericText())
                             .animation(.spring(), value: grams)
@@ -323,7 +323,7 @@ struct ProductView: View {
         VStack(spacing: 6) {
             ZStack {
                 RingView(progress: goal > 0 ? v / goal : 0, colors: [color.opacity(0.6), color], lineWidth: 6)
-                Text(fmt(v, v < 10 ? 1 : 0)).font(.system(size: 13, weight: .heavy, design: .rounded))
+                Text(fmt(v, v < 10 ? 1 : 0)).font(.system(size: 13, weight: .bold))
             }
             .frame(width: 54, height: 54)
             Text(title).font(.caption2.weight(.semibold)).foregroundStyle(Theme.text2)

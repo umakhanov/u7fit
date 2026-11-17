@@ -93,7 +93,7 @@ struct WeightView: View {
         return Card(padding: 20) {
             VStack(spacing: 16) {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text(fmt(current, 1)).font(.system(size: 52, weight: .heavy, design: .rounded))
+                    Text(fmt(current, 1)).font(.system(size: 52, weight: .bold))
                         .foregroundStyle(Theme.accentGradient)
                     Text("кг").font(.title3).foregroundStyle(Theme.text2)
                     Spacer()
@@ -230,7 +230,7 @@ struct AddWeightSheet: View {
                     VStack(spacing: 14) {
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
                             DecimalField(placeholder: "0", value: $kg)
-                                .font(.system(size: 56, weight: .heavy, design: .rounded))
+                                .font(.system(size: 56, weight: .bold))
                                 .multilineTextAlignment(.center)
                                 .frame(maxWidth: 200)
                             Text("кг").font(.title2).foregroundStyle(Theme.text2)

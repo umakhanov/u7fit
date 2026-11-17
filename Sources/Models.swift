@@ -143,10 +143,10 @@ enum MealType: String, Codable, CaseIterable, Identifiable {
     }
     var color: Color {
         switch self {
-        case .breakfast: return Color(hex: 0xFFB13D)
-        case .lunch: return Color(hex: 0xFF7A45)
-        case .dinner: return Color(hex: 0xE5333A)
-        case .snack: return Color(hex: 0x3DDC97)
+        case .breakfast: return Color(hex: 0xF0B33A)
+        case .lunch: return Color(hex: 0xFF8A3D)
+        case .dinner: return Color(hex: 0x8F7CFF)
+        case .snack: return Color(hex: 0x3FC48C)
         }
     }
     static func byTime(_ d: Date = Date()) -> MealType {
@@ -486,7 +486,51 @@ struct CoachMessage: Identifiable, Hashable {
     var role: String          // "user" / "assistant"
     var text: String
     var workout: Workout? = nil
+    var plan: CoachPlanDTO? = nil
+    var offTopic = false
     var saved = false
+}
+
+struct CoachPlanItemDTO: Codable, Hashable {
+    var name: String
+    var sets: Int?
+    var reps: String?
+    var rest: String?
+    var detail: String?
+}
+struct CoachPlanBlockDTO: Codable, Hashable {
+    var title: String?
+    var items: [CoachPlanItemDTO]
+}
+struct CoachPlanDTO: Codable, Hashable {
+    var title: String?
+    var intro: String?
+    var blocks: [CoachPlanBlockDTO]
+    var tips: [String]?
+
+    /// Turn the plan's strength items into a workout the session screen can run.
+    func toWorkout() -> Workout {
+        var ex: [ExerciseEntry] = []
+        for b in blocks {
+            for it in b.items where (it.sets ?? 0) > 0 {
+                let digits = (it.reps ?? "").prefix { $0.isNumber }
+                let reps = Double(String(digits)) ?? 10
+                ex.append(ExerciseEntry(name: it.name, sets: (0..<(it.sets ?? 3)).map { _ in WorkoutSet(reps: reps, weight: 0) }))
+            }
+        }
+        return Workout(date: Date(), type: .strength, title: title ?? "", durationMin: 0, calories: 0, exercises: ex, note: "")
+    }
+
+    /// Short text version sent back to the server as chat history.
+    var asText: String {
+        var lines: [String] = [title ?? "План"]
+        for b in blocks {
+            lines.append((b.title ?? "") + ": " + b.items.map { i in
+                i.name + ((i.sets ?? 0) > 0 ? " \(i.sets!)×\(i.reps ?? "")" : "")
+            }.joined(separator: ", "))
+        }
+        return lines.joined(separator: "\n")
+    }
 }
 
 struct CoachSetDTO: Codable { var reps: Double?; var weight: Double? }
@@ -512,4 +556,6 @@ struct CoachResponseDTO: Codable {
     var reply: String?
     var needInfo: Bool?
     var workout: CoachWorkoutDTO?
+    var plan: CoachPlanDTO?
+    var offTopic: Bool?
 }

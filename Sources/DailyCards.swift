@@ -39,7 +39,7 @@ struct SeasonCard: View {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(alignment: .firstTextBaseline) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("СЕЗОН").font(.system(size: 11, weight: .heavy)).kerning(2).foregroundStyle(Theme.text3)
+                        Text("СЕЗОН").font(.system(size: 11, weight: .bold)).kerning(2).foregroundStyle(Theme.text3)
                         Text(season.title).font(.title3.weight(.heavy)).foregroundStyle(Theme.text)
                     }
                     Spacer()
@@ -236,7 +236,7 @@ struct TasksCard: View {
                             .frame(width: 40, height: 40)
                             .background(RoundedRectangle(cornerRadius: 12).fill(Theme.accent.opacity(0.14)))
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("ЗАДАНИЕ \(doneCount + 1) / \(list.count)").font(.system(size: 11, weight: .heavy)).kerning(1.2).foregroundStyle(Theme.accent)
+                            Text("ЗАДАНИЕ \(doneCount + 1) / \(list.count)").font(.system(size: 11, weight: .bold)).kerning(1.2).foregroundStyle(Theme.accent)
                             Text(cur.title).font(.headline).foregroundStyle(Theme.text)
                         }
                         Spacer()
@@ -276,11 +276,11 @@ struct TasksCard: View {
     private func go(_ id: String) {
         haptic(.medium)
         switch id {
-        case "coach": tab = 2
-        case "days", "photo": tab = 4
+        case "coach": AppNav.shared.showCoach = true
+        case "days", "photo": tab = 3
         case "food": onFood()
         case "weight": onWeight()
-        default: tab = 3
+        default: tab = 2
         }
     }
 }

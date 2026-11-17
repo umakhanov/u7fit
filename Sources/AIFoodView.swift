@@ -463,7 +463,7 @@ struct AIItemCard: View {
                     }
                     Spacer(minLength: 0)
                     VStack(alignment: .trailing, spacing: 0) {
-                        Text(fmt(item.totalKcal)).font(.system(size: 22, weight: .heavy, design: .rounded))
+                        Text(fmt(item.totalKcal)).font(.system(size: 22, weight: .bold))
                             .contentTransition(.numericText())
                         Text("ккал").font(.caption2).foregroundStyle(Theme.text2)
                     }
@@ -572,7 +572,7 @@ struct AIResultRow: View {
                     RoundedRectangle(cornerRadius: 7, style: .continuous)
                         .stroke(item.included ? Theme.accent : Theme.text3, lineWidth: 2)
                     if item.included {
-                        Image(systemName: "checkmark").font(.system(size: 13, weight: .heavy)).foregroundStyle(Theme.onAccent)
+                        Image(systemName: "checkmark").font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.onAccent)
                     }
                 }
                 .frame(width: 26, height: 26)

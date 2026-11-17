@@ -9,7 +9,7 @@ struct FlanteApp: App {
     init() {
         let nav = UINavigationBarAppearance()
         nav.configureWithTransparentBackground()
-        nav.largeTitleTextAttributes = [.font: UIFont.systemFont(ofSize: 34, weight: .heavy)]
+        nav.largeTitleTextAttributes = [.font: UIFont.systemFont(ofSize: 34, weight: .bold)]
         UINavigationBar.appearance().standardAppearance = nav
         UINavigationBar.appearance().scrollEdgeAppearance = nav
     }
@@ -64,7 +64,7 @@ struct RootView: View {
                     if store.token != nil { steps.refresh(store: store) }
                 }
             }
-            if phase == .background { Task { await store.syncNow() } }
+            if phase == .background { steps.stop(); store.saveNow(); Task { await store.syncNow() } }
         }
     }
 }
@@ -88,20 +88,27 @@ struct TabBarRoom: ViewModifier {
 }
 extension View { func tabBarRoom() -> some View { modifier(TabBarRoom()) } }
 
+/// App-wide navigation flags (e.g. open the coach from any screen).
+final class AppNav: ObservableObject {
+    static let shared = AppNav()
+    @Published var showCoach = false
+}
+
 struct MainTabs: View {
     @State private var barH: CGFloat = 64
     @EnvironmentObject var store: Store
     @ObservedObject private var session = WorkoutSession.shared
-    @State private var tab = ThemeSettings.shared.lastTab
+    @ObservedObject private var nav = AppNav.shared
+    @State private var tab = min(ThemeSettings.shared.lastTab, 3)
     @State private var keyboard = false
 
     var body: some View {
+        let space = keyboard ? 0 : max(barH, 60)
         TabView(selection: $tab) {
-            DashboardView(tab: $tab).toolbar(.hidden, for: .tabBar).environment(\.tabBarSpace, keyboard ? 0 : max(barH, 60)).tag(0)
-            FoodView().toolbar(.hidden, for: .tabBar).environment(\.tabBarSpace, keyboard ? 0 : max(barH, 60)).tag(1)
-            CoachView(embedded: true).toolbar(.hidden, for: .tabBar).environment(\.tabBarSpace, keyboard ? 0 : max(barH, 60)).tag(2)
-            WorkoutsView().toolbar(.hidden, for: .tabBar).environment(\.tabBarSpace, keyboard ? 0 : max(barH, 60)).tag(3)
-            AthleteView().toolbar(.hidden, for: .tabBar).environment(\.tabBarSpace, keyboard ? 0 : max(barH, 60)).tag(4)
+            DashboardView(tab: $tab).toolbar(.hidden, for: .tabBar).environment(\.tabBarSpace, space).tag(0)
+            FoodView().toolbar(.hidden, for: .tabBar).environment(\.tabBarSpace, space).tag(1)
+            WorkoutsView().toolbar(.hidden, for: .tabBar).environment(\.tabBarSpace, space).tag(2)
+            AthleteView().toolbar(.hidden, for: .tabBar).environment(\.tabBarSpace, space).tag(3)
         }
         .overlay(alignment: .bottom) {
             if !keyboard {
@@ -120,14 +127,11 @@ struct MainTabs: View {
             }
         }
         .overlay(alignment: .top) {
-            // soft fade under the status bar so scrolled content doesn't clash with the clock
-            LinearGradient(stops: [.init(color: Theme.bg, location: 0), .init(color: Theme.bg.opacity(0.9), location: 0.6), .init(color: Theme.bg.opacity(0), location: 1)],
-                           startPoint: .top, endPoint: .bottom)
-                .frame(height: 24)
-                .ignoresSafeArea(edges: .top)
-                .allowsHitTesting(false)
+            // solid strip under the status bar so scrolled content never runs into the clock
+            StatusBarCover()
         }
         .fullScreenCover(isPresented: $session.showScreen) { WorkoutSessionView() }
+        .fullScreenCover(isPresented: $nav.showCoach) { CoachView().environmentObject(store) }
         .onAppear { Reminders.schedule(profile: store.db.profile) }
         .onChange(of: tab) { t in ThemeSettings.shared.lastTab = t }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
@@ -136,5 +140,18 @@ struct MainTabs: View {
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
             withAnimation(.easeOut(duration: 0.2)) { keyboard = false }
         }
+    }
+}
+
+/// Opaque strip exactly as tall as the status bar, so scrolled content never runs under the clock.
+struct StatusBarCover: View {
+    var body: some View {
+        GeometryReader { g in
+            Theme.bg.opacity(0.97)
+                .frame(height: g.safeAreaInsets.top)
+                .offset(y: -g.safeAreaInsets.top)
+        }
+        .frame(height: 0)
+        .allowsHitTesting(false)
     }
 }

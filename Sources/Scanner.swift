@@ -376,7 +376,7 @@ struct ScanFlowView: View {
                         }
                     } label: {
                         Text(zoom == 1 ? "1×" : (zoom == 1.5 ? "1,5×" : "2×"))
-                            .font(.system(size: 14, weight: .heavy, design: .rounded))
+                            .font(.system(size: 14, weight: .bold))
                             .frame(width: 44, height: 44)
                             .background(Circle().fill(.ultraThinMaterial))
                             .foregroundStyle(zoom == 1 ? Color.white : Theme.fat)

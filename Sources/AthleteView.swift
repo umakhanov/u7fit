@@ -97,7 +97,7 @@ struct AthleteView: View {
 
     private func stat(_ v: String, _ t: String) -> some View {
         VStack(spacing: 2) {
-            Text(v).font(.system(size: 22, weight: .heavy, design: .rounded)).foregroundStyle(Theme.text)
+            Text(v).font(.system(size: 22, weight: .bold)).foregroundStyle(Theme.text)
             Text(t).font(.caption).foregroundStyle(Theme.text2)
         }
         .frame(maxWidth: .infinity)
@@ -181,7 +181,7 @@ struct AthleteView: View {
         Card {
             VStack(alignment: .leading, spacing: 12) {
                 Label("РЕКОРДЫ", systemImage: "trophy.fill")
-                    .font(.system(size: 13, weight: .heavy)).kerning(1.5).foregroundStyle(Theme.accent)
+                    .font(.system(size: 13, weight: .bold)).kerning(1.5).foregroundStyle(Theme.accent)
                 ForEach(Array(store.records.prefix(5).enumerated()), id: \.offset) { _, r in
                     HStack {
                         Text(r.name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).lineLimit(1)
@@ -258,7 +258,7 @@ struct AthleteView: View {
     private func feedCard(_ item: FeedItem) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(DF.string(item.date, "d MMMM yyyy").uppercased())
-                .font(.system(size: 13, weight: .heavy)).kerning(0.6)
+                .font(.system(size: 13, weight: .bold)).kerning(0.6)
                 .foregroundStyle(Theme.accent)
                 .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 10)
             switch item {
@@ -360,7 +360,7 @@ struct AvatarView: View {
                 )
                 .padding(ring * 2)
             Text(initials)
-                .font(.system(size: size * 0.36, weight: .heavy, design: .rounded))
+                .font(.system(size: size * 0.36, weight: .bold))
                 .foregroundStyle(LinearGradient(colors: [Theme.text, Theme.accent2], startPoint: .top, endPoint: .bottom))
             if let url, let u = URL(string: url) {
                 AsyncImage(url: u) { phase in
@@ -406,9 +406,9 @@ struct YearMonthsCard: View {
         let count = days.filter { cal.component(.year, from: $0) == year }.count
         return Card(padding: 18) {
             VStack(alignment: .leading, spacing: 12) {
-                Text("ТВОЙ ГОД").font(.system(size: 13, weight: .heavy)).kerning(2).foregroundStyle(Theme.text2)
+                Text("ТВОЙ ГОД").font(.system(size: 13, weight: .bold)).kerning(2).foregroundStyle(Theme.text2)
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text("\(count)").font(.system(size: 40, weight: .heavy)).foregroundStyle(Theme.text)
+                    Text("\(count)").font(.system(size: 40, weight: .bold)).foregroundStyle(Theme.text)
                     Text(word(count)).font(.headline).foregroundStyle(Theme.text)
                 }
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 4), spacing: 12) {

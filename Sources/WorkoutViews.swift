@@ -121,7 +121,7 @@ struct WorkoutsView: View {
     private func stat(_ value: String, _ title: String, _ icon: String) -> some View {
         VStack(spacing: 4) {
             Image(systemName: icon).font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.accent)
-            Text(value).font(.system(size: 22, weight: .heavy, design: .rounded)).foregroundStyle(Theme.text)
+            Text(value).font(.system(size: 22, weight: .bold)).foregroundStyle(Theme.text)
             Text(title).font(.caption2).foregroundStyle(Theme.text2)
         }
         .frame(maxWidth: .infinity)
@@ -307,7 +307,7 @@ struct WorkoutDetailView: View {
 
     private func bigStat(_ v: String, _ t: String) -> some View {
         VStack(spacing: 2) {
-            Text(v).font(.system(size: 22, weight: .heavy, design: .rounded))
+            Text(v).font(.system(size: 22, weight: .bold))
             Text(t).font(.caption).foregroundStyle(Theme.text2)
         }
         .frame(maxWidth: .infinity)

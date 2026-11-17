@@ -1,10 +1,9 @@
 import SwiftUI
 
+/// Chat with the coach. Opens full screen from «Сегодня» and «Тренировки».
 struct CoachView: View {
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
-    var embedded = false
-    @Environment(\.tabBarSpace) private var tabSpace
     @State private var slowHint = false
     @State private var requestID = UUID()
 
@@ -15,190 +14,281 @@ struct CoachView: View {
     @State private var editMessageID: UUID? = nil
     @FocusState private var focused: Bool
 
-    private let suggestions = ["Жим лёжа 3×12 по 100 кг", "Составь тренировку на сегодня", "Спланируй мою неделю",
-                               "Как накачать грудь?", "Сколько отдыхать между подходами?"]
+    private let suggestions: [(String, String)] = [
+        ("list.bullet.rectangle", "Составь тренировку на сегодня"),
+        ("square.and.pencil", "Жим лёжа 3×12 по 60 кг"),
+        ("calendar", "Спланируй мою неделю"),
+        ("questionmark.circle", "Сколько отдыхать между подходами?")
+    ]
 
     var body: some View {
-        NavigationStack {
+        VStack(spacing: 0) {
+            topBar
             ScrollViewReader { proxy in
                 ScrollView(showsIndicators: false) {
-                    LazyVStack(spacing: 12) {
-                        header
+                    LazyVStack(alignment: .leading, spacing: S.m) {
+                        if messages.isEmpty { intro }
                         ForEach(messages) { m in
-                            bubble(m).id(m.id)
+                            message(m).id(m.id)
                         }
                         if thinking {
-                            VStack(alignment: .leading, spacing: 6) {
-                                HStack(spacing: 8) {
-                                    FlanteLogo(size: 22)
-                                    Text(slowHint ? "Подожди чуть-чуть, ещё думаю…" : "Тренер печатает")
-                                        .font(.caption).foregroundStyle(Theme.text2)
-                                    TypingDots()
-                                }
-                                .padding(.horizontal, 14).padding(.vertical, 12)
-                                .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Theme.card))
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .id("typing")
+                            typing.id("typing")
                         }
                     }
-                    .padding(16)
+                    .padding(.horizontal, S.page)
+                    .padding(.vertical, S.m)
                 }
                 .scrollDismissesKeyboard(.interactively)
                 .onChange(of: messages.count) { _ in
-                    withAnimation { proxy.scrollTo(messages.last?.id, anchor: .bottom) }
+                    withAnimation { proxy.scrollTo(messages.last?.id, anchor: .top) }
                 }
                 .onChange(of: thinking) { t in
                     if t { withAnimation { proxy.scrollTo("typing", anchor: .bottom) } }
                 }
             }
-            .background(AppBackground())
-            .safeAreaInset(edge: .bottom) { inputBar.padding(.bottom, tabSpace) }
-            .navigationTitle(messages.isEmpty ? "" : "Тренер")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    if !embedded { Button("Закрыть") { dismiss() } }
-                }
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    if !messages.isEmpty {
-                        Button { withAnimation { messages.removeAll() } } label: { Image(systemName: "square.and.pencil") }
+            inputBar
+        }
+        .background(AppBackground())
+        .sheet(item: $editWorkout) { w in
+            EditWorkoutSheet(workout: w).environmentObject(store)
+                .onDisappear {
+                    if store.db.workouts.contains(where: { $0.id == w.id }), let id = editMessageID {
+                        mark(id)
                     }
                 }
+        }
+    }
+
+    // MARK: Top bar (own bar — nothing overlaps the status bar)
+
+    private var topBar: some View {
+        HStack(spacing: 12) {
+            Button { dismiss() } label: {
+                Image(systemName: "xmark").font(.system(size: 15, weight: .semibold))
+                    .frame(width: 38, height: 38)
+                    .background(Circle().fill(Theme.card))
+                    .foregroundStyle(Theme.text)
             }
-            .sheet(item: $editWorkout) { w in
-                EditWorkoutSheet(workout: w).environmentObject(store)
-                    .onDisappear {
-                        if store.db.workouts.contains(where: { $0.id == w.id }), let id = editMessageID,
-                           let i = messages.firstIndex(where: { $0.id == id }) {
-                            messages[i].saved = true
+            .buttonStyle(.plain)
+            Spacer()
+            VStack(spacing: 1) {
+                Text("Тренер").font(F.headline).foregroundStyle(Theme.text)
+                Text(thinking ? "печатает…" : "тренировки и восстановление").font(F.caption).foregroundStyle(Theme.text3)
+            }
+            Spacer()
+            Button {
+                haptic()
+                withAnimation { messages.removeAll() }
+            } label: {
+                Image(systemName: "square.and.pencil").font(.system(size: 15, weight: .semibold))
+                    .frame(width: 38, height: 38)
+                    .background(Circle().fill(Theme.card))
+                    .foregroundStyle(messages.isEmpty ? Theme.text3 : Theme.text)
+            }
+            .buttonStyle(.plain)
+            .disabled(messages.isEmpty)
+        }
+        .padding(.horizontal, S.page)
+        .padding(.vertical, 10)
+        .background(Theme.bg)
+        .overlay(alignment: .bottom) { Rectangle().fill(Theme.stroke).frame(height: 1) }
+    }
+
+    // MARK: Empty state
+
+    private var intro: some View {
+        VStack(alignment: .leading, spacing: S.l) {
+            VStack(alignment: .leading, spacing: S.s) {
+                Text(store.db.profile.name.isEmpty ? "Чем займёмся?" : "\(store.db.profile.name), чем займёмся?")
+                    .font(F.display).foregroundStyle(Theme.text)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("Напиши, что сделал в зале, — запишу подходы и посчитаю калории. Или попроси план, разбор техники, совет по восстановлению.")
+                    .font(F.body).foregroundStyle(Theme.text2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            VStack(spacing: 0) {
+                ForEach(Array(suggestions.enumerated()), id: \.offset) { i, s in
+                    if i > 0 { RowDivider(inset: 52) }
+                    Button { send(s.1) } label: {
+                        ListRow(icon: s.0, tint: Theme.accent, title: s.1) {
+                            Image(systemName: "arrow.up.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.text3)
                         }
-                    }
-            }
-        }
-        .preferredColorScheme(.dark)
-    }
-
-    // MARK: Parts
-
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            FlanteLogo(size: 52)
-                .padding(.top, messages.isEmpty ? 30 : 6)
-            Text(store.db.profile.name.isEmpty ? "Над чем поработаем сегодня?" : "Привет, \(store.db.profile.name), над чем поработаем сегодня?")
-                .font(.system(size: 28, weight: .heavy))
-                .foregroundStyle(Theme.text)
-                .fixedSize(horizontal: false, vertical: true)
-            if messages.isEmpty {
-                Text("Пиши, что сделал на тренировке — запишу подходы и посчитаю калории. Или спроси про технику и программы.")
-                    .font(.subheadline).foregroundStyle(Theme.text2)
-                VStack(spacing: 10) {
-                    ForEach(suggestions, id: \.self) { sug in
-                        Button { send(sug) } label: {
-                            HStack {
-                                Text(sug).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                                Spacer()
-                                Image(systemName: "arrow.right").font(.footnote.weight(.bold)).foregroundStyle(Theme.text3)
-                            }
-                            .padding(.horizontal, 16).padding(.vertical, 15)
-                            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.card))
-                            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Theme.stroke))
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .padding(.top, 6)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.bottom, 8)
-    }
-
-    @ViewBuilder
-    private func bubble(_ m: CoachMessage) -> some View {
-        if m.role == "user" {
-            HStack {
-                Spacer(minLength: 50)
-                Text(m.text)
-                    .padding(.horizontal, 14).padding(.vertical, 10)
-                    .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Theme.accentGradient))
-                    .foregroundStyle(Theme.onAccent)
-            }
-        } else {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(alignment: .top) {
-                    Text(m.text)
-                        .padding(.horizontal, 14).padding(.vertical, 10)
-                        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Theme.card))
-                        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Theme.stroke))
-                        .textSelection(.enabled)
-                    Spacer(minLength: 30)
-                }
-                if let w = m.workout { workoutCard(w, message: m) }
-            }
-        }
-    }
-
-    private func workoutCard(_ w: Workout, message: CoachMessage) -> some View {
-        Card(padding: 14) {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 10) {
-                    IconBadge(system: w.type.icon, color: w.type.color, size: 38)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(w.displayTitle).font(.headline)
-                        Text("\(fmt(w.durationMin)) мин · \(fmt(w.calories)) ккал" + (w.volume > 0 ? " · \(fmt(w.volume)) кг объём" : ""))
-                            .font(.caption).foregroundStyle(Theme.text2)
-                    }
-                }
-                ForEach(w.exercises) { ex in
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(ex.name).font(.subheadline.weight(.semibold))
-                        Spacer()
-                        Text(summary(ex)).font(.caption.monospacedDigit()).foregroundStyle(Theme.text2)
-                    }
-                }
-                if !w.exercises.isEmpty {
-                    Button {
-                        haptic(.medium)
-                        var plan = w
-                        plan.id = UUID()
-                        WorkoutSession.shared.start(plan, store: store)
-                    } label: {
-                        Label("Начать тренировку", systemImage: "play.fill")
-                            .font(.subheadline.weight(.bold))
-                            .frame(maxWidth: .infinity, minHeight: 40)
-                            .background(Capsule().stroke(Theme.accent, lineWidth: 1.5))
-                            .foregroundStyle(Theme.accent)
                     }
                     .buttonStyle(.plain)
                 }
+            }
+            .background(RoundedRectangle(cornerRadius: S.radius, style: .continuous).fill(Theme.card))
+            .overlay(RoundedRectangle(cornerRadius: S.radius, style: .continuous).stroke(Theme.stroke))
+        }
+        .padding(.top, S.l)
+    }
+
+    // MARK: Messages
+
+    @ViewBuilder
+    private func message(_ m: CoachMessage) -> some View {
+        if m.role == "user" {
+            HStack {
+                Spacer(minLength: 56)
+                Text(m.text)
+                    .font(F.body)
+                    .padding(.horizontal, 14).padding(.vertical, 10)
+                    .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Theme.accent))
+                    .foregroundStyle(Theme.onAccent)
+            }
+        } else if m.offTopic {
+            HStack(spacing: 10) {
+                Image(systemName: "nosign").font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.text3)
+                Text(m.text).font(F.sub.weight(.medium)).foregroundStyle(Theme.text2)
+            }
+            .padding(.horizontal, 14).padding(.vertical, 11)
+            .background(Capsule().fill(Theme.card))
+            .overlay(Capsule().stroke(Theme.stroke))
+        } else {
+            VStack(alignment: .leading, spacing: S.m) {
+                if !m.text.isEmpty { RichText(text: m.text) }
+                if let p = m.plan { planCard(p) }
+                if let w = m.workout { workoutCard(w, message: m) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private var typing: some View {
+        HStack(spacing: 10) {
+            TypingDots()
+            Text(slowHint ? "Подожди чуть-чуть, ещё думаю…" : "Тренер печатает")
+                .font(F.sub).foregroundStyle(Theme.text2)
+        }
+        .padding(.horizontal, 14).padding(.vertical, 12)
+        .background(Capsule().fill(Theme.card))
+    }
+
+    // MARK: Plan
+
+    private func planCard(_ p: CoachPlanDTO) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 6) {
+                if let t = p.title, !t.isEmpty { Text(t).font(F.title).foregroundStyle(Theme.text) }
+                if let i = p.intro, !i.isEmpty {
+                    Text(i).font(F.sub).foregroundStyle(Theme.text2).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .padding(S.m)
+
+            ForEach(Array(p.blocks.enumerated()), id: \.offset) { _, b in
+                if let t = b.title, !t.isEmpty {
+                    Text(t).font(F.caption).foregroundStyle(Theme.text3)
+                        .padding(.horizontal, S.m).padding(.top, 10).padding(.bottom, 4)
+                }
+                ForEach(Array(b.items.enumerated()), id: \.offset) { idx, it in
+                    if idx > 0 { RowDivider() }
+                    HStack(alignment: .top, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(it.name).font(F.body.weight(.medium)).foregroundStyle(Theme.text)
+                            let sub = [it.detail, it.rest.map { "отдых \($0)" }].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+                            if !sub.isEmpty {
+                                Text(sub).font(F.caption).foregroundStyle(Theme.text3).fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        Spacer(minLength: 8)
+                        if let sets = it.sets, sets > 0 {
+                            Text("\(sets) × \(it.reps ?? "—")").font(F.number(15)).foregroundStyle(Theme.text)
+                                .padding(.horizontal, 10).padding(.vertical, 5)
+                                .background(Capsule().fill(Theme.card2))
+                        }
+                    }
+                    .padding(.horizontal, S.m).padding(.vertical, 11)
+                }
+            }
+
+            if let tips = p.tips, !tips.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(tips, id: \.self) { t in
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Circle().fill(Theme.accent).frame(width: 5, height: 5).offset(y: -2)
+                            Text(t).font(F.sub).foregroundStyle(Theme.text2).fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+                .padding(S.m)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Theme.card2.opacity(0.5))
+            }
+
+            let w = p.toWorkout()
+            if !w.exercises.isEmpty {
+                Button {
+                    haptic(.medium)
+                    WorkoutSession.shared.start(w, store: store)
+                    dismiss()
+                } label: {
+                    Label("Начать эту тренировку", systemImage: "play.fill")
+                        .font(F.headline)
+                        .frame(maxWidth: .infinity, minHeight: 50)
+                        .background(Capsule().fill(Theme.accent))
+                        .foregroundStyle(Theme.onAccent)
+                }
+                .buttonStyle(PressStyle())
+                .padding(S.m)
+            }
+        }
+        .background(RoundedRectangle(cornerRadius: S.radius, style: .continuous).fill(Theme.card))
+        .clipShape(RoundedRectangle(cornerRadius: S.radius, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: S.radius, style: .continuous).stroke(Theme.stroke))
+    }
+
+    // MARK: Logged workout
+
+    private func workoutCard(_ w: Workout, message: CoachMessage) -> some View {
+        Card {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 12) {
+                    IconBadge(system: w.type.icon, color: w.type.color, size: 38)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(w.displayTitle).font(F.headline)
+                        Text("\(fmt(w.durationMin)) мин · \(fmt(w.calories)) ккал" + (w.volume > 0 ? " · объём \(fmt(w.volume)) кг" : ""))
+                            .font(F.caption).foregroundStyle(Theme.text2)
+                    }
+                }
+                if !w.exercises.isEmpty {
+                    VStack(spacing: 0) {
+                        ForEach(Array(w.exercises.enumerated()), id: \.element.id) { i, ex in
+                            if i > 0 { RowDivider(inset: 0) }
+                            HStack(alignment: .firstTextBaseline) {
+                                Text(ex.name).font(F.sub.weight(.medium))
+                                Spacer()
+                                Text(summary(ex)).font(F.caption.monospacedDigit()).foregroundStyle(Theme.text2)
+                            }
+                            .padding(.vertical, 8)
+                        }
+                    }
+                }
                 if message.saved {
                     Label("Сохранено в тренировки", systemImage: "checkmark.circle.fill")
-                        .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.good)
+                        .font(F.sub.weight(.semibold)).foregroundStyle(Theme.good)
                 } else {
                     HStack(spacing: 8) {
+                        Button {
+                            editMessageID = message.id
+                            editWorkout = w
+                        } label: {
+                            Text("Изменить").font(F.sub.weight(.semibold))
+                                .frame(maxWidth: .infinity, minHeight: 42)
+                                .background(Capsule().fill(Theme.card2))
+                                .foregroundStyle(Theme.text)
+                        }
+                        .buttonStyle(.plain)
                         Button {
                             haptic(.medium)
                             store.upsertWorkout(w)
                             UINotificationFeedbackGenerator().notificationOccurred(.success)
                             mark(message.id)
                         } label: {
-                            Label("Сохранить", systemImage: "checkmark")
-                                .font(.subheadline.weight(.bold))
-                                .frame(maxWidth: .infinity, minHeight: 40)
-                                .background(Capsule().fill(Theme.accentGradient))
+                            Text("Сохранить").font(F.sub.weight(.semibold))
+                                .frame(maxWidth: .infinity, minHeight: 42)
+                                .background(Capsule().fill(Theme.accent))
                                 .foregroundStyle(Theme.onAccent)
-                        }
-                        .buttonStyle(.plain)
-                        Button {
-                            editMessageID = message.id
-                            editWorkout = w
-                        } label: {
-                            Label("Изменить", systemImage: "pencil")
-                                .font(.subheadline.weight(.semibold))
-                                .frame(maxWidth: .infinity, minHeight: 40)
-                                .background(Capsule().fill(Theme.card2))
-                                .foregroundStyle(Theme.text)
                         }
                         .buttonStyle(.plain)
                     }
@@ -216,27 +306,32 @@ struct CoachView: View {
         return ex.sets.map { "\(fmt($0.reps))" + ($0.weight > 0 ? "×\(fmt($0.weight, 1))" : "") }.joined(separator: ", ")
     }
 
+    // MARK: Input
+
+    private var canSend: Bool { !input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !thinking }
+
     private var inputBar: some View {
         HStack(alignment: .bottom, spacing: 10) {
-            TextField("Например: жим лёжа 3×12 по 100 кг", text: $input, axis: .vertical)
+            TextField("Спроси или запиши тренировку", text: $input, axis: .vertical)
+                .font(F.body)
                 .lineLimit(1...5)
                 .focused($focused)
-                .padding(.horizontal, 14).padding(.vertical, 11)
+                .padding(.horizontal, 16).padding(.vertical, 12)
                 .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Theme.card))
-                .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(Theme.stroke))
+                .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(focused ? Theme.accent : Theme.stroke))
             Button { send(input) } label: {
                 Image(systemName: "arrow.up")
                     .font(.system(size: 17, weight: .bold))
-                    .frame(width: 44, height: 44)
-                    .background(Circle().fill(Theme.accentGradient))
-                    .foregroundStyle(Theme.text)
+                    .frame(width: 46, height: 46)
+                    .background(Circle().fill(canSend ? Theme.accent : Theme.card2))
+                    .foregroundStyle(canSend ? Theme.onAccent : Theme.text3)
             }
             .buttonStyle(.plain)
-            .disabled(input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || thinking)
-            .opacity(input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || thinking ? 0.5 : 1)
+            .disabled(!canSend)
         }
-        .padding(.horizontal, 12).padding(.top, 8).padding(.bottom, 8)
-        .background(.ultraThinMaterial)
+        .padding(.horizontal, S.page).padding(.vertical, 10)
+        .background(Theme.bg)
+        .overlay(alignment: .top) { Rectangle().fill(Theme.stroke).frame(height: 1) }
     }
 
     // MARK: Logic
@@ -260,14 +355,15 @@ struct CoachView: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 9) {
             if thinking && requestID == rid { withAnimation { slowHint = true } }
         }
-        let history = messages
+        let history = messages.filter { !$0.offTopic }
         Task {
             do {
                 let r = try await store.askCoach(history)
                 await MainActor.run {
-                    var msg = CoachMessage(role: "assistant", text: r.reply ?? "")
+                    var msg = CoachMessage(role: "assistant", text: (r.reply ?? "").trimmingCharacters(in: .whitespacesAndNewlines))
+                    msg.offTopic = r.offTopic == true
+                    msg.plan = r.plan
                     if let w = r.workout {
-                        // If this extends a not-yet-saved workout from the chat, keep its id so «Сохранить» replaces it.
                         var workout = w.toWorkout(date: Date())
                         if let prev = messages.last(where: { $0.workout != nil && !$0.saved })?.workout {
                             workout.id = prev.id
@@ -277,7 +373,7 @@ struct CoachView: View {
                     }
                     thinking = false
                     store.setFlag("coach")
-                    withAnimation(.spring()) { messages.append(msg) }
+                    withAnimation(.spring(response: 0.4)) { messages.append(msg) }
                 }
             } catch {
                 await MainActor.run {
@@ -291,17 +387,39 @@ struct CoachView: View {
     }
 }
 
-struct TypingDots: View {
-    @State private var phase = 0.0
+/// Coach text: paragraphs and «• » bullet lines rendered as a tidy list.
+struct RichText: View {
+    var text: String
     var body: some View {
-        HStack(spacing: 5) {
-            ForEach(0..<3, id: \.self) { i in
-                Circle().fill(Theme.text2).frame(width: 7, height: 7)
-                    .opacity(0.35 + 0.65 * max(0, sin(phase + Double(i) * 0.9)))
+        let lines = text.components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+                if line.hasPrefix("•") || line.hasPrefix("- ") || line.hasPrefix("— ") {
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        Circle().fill(Theme.accent).frame(width: 5, height: 5).offset(y: -3)
+                        Text(String(line.drop { "•-— ".contains($0) })).font(F.body).foregroundStyle(Theme.text)
+                    }
+                } else {
+                    Text(line).font(F.body).foregroundStyle(Theme.text)
+                }
             }
         }
-        .onAppear {
-            withAnimation(.linear(duration: 1).repeatForever(autoreverses: false)) { phase = .pi * 2 }
+        .fixedSize(horizontal: false, vertical: true)
+        .textSelection(.enabled)
+    }
+}
+
+/// Three pulsing dots; uses a timeline only while visible.
+struct TypingDots: View {
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1 / 20)) { tl in
+            let t = tl.date.timeIntervalSinceReferenceDate * 5
+            HStack(spacing: 4) {
+                ForEach(0..<3, id: \.self) { i in
+                    Circle().fill(Theme.text2).frame(width: 6, height: 6)
+                        .opacity(0.3 + 0.7 * max(0, sin(t + Double(i) * 0.9)))
+                }
+            }
         }
     }
 }
@@ -312,12 +430,12 @@ struct FlowChips: View {
     var onTap: (String) -> Void
 
     var body: some View {
-        VStack(spacing: 8) {
+        VStack(alignment: .leading, spacing: 8) {
             ForEach(rows(), id: \.self) { row in
                 HStack(spacing: 8) {
                     ForEach(row, id: \.self) { item in
                         Button { onTap(item) } label: {
-                            Text(item).font(.caption.weight(.semibold))
+                            Text(item).font(F.caption.weight(.semibold))
                                 .padding(.horizontal, 12).padding(.vertical, 8)
                                 .background(Capsule().fill(Theme.card))
                                 .overlay(Capsule().stroke(Theme.stroke))

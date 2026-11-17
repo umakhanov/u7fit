@@ -36,6 +36,7 @@ struct APIError: LocalizedError {
 final class Store: ObservableObject {
     @Published var db: DB {
         didSet {
+            dayCache = nil
             save()
             if !applyingRemote {
                 dirty = true
@@ -209,13 +210,40 @@ final class Store: ObservableObject {
         }
     }
 
+    // Writing the whole database is expensive — wait until edits settle.
+    private var saveWork: DispatchWorkItem?
     private func save() {
-        let snapshot = db
-        DispatchQueue.global(qos: .utility).async {
-            if let data = try? JSONEncoder().encode(snapshot) {
-                try? data.write(to: Store.fileURL, options: .atomic)
+        saveWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let snapshot = self?.db else { return }
+            DispatchQueue.global(qos: .utility).async {
+                if let data = try? JSONEncoder().encode(snapshot) {
+                    try? data.write(to: Store.fileURL, options: .atomic)
+                }
             }
         }
+        saveWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8, execute: work)
+    }
+
+    /// Flush pending save right away (app going to background).
+    func saveNow() {
+        saveWork?.cancel()
+        let snapshot = db
+        if let data = try? JSONEncoder().encode(snapshot) {
+            try? data.write(to: Store.fileURL, options: .atomic)
+        }
+    }
+
+    // Per-day index of food entries, rebuilt once after each change instead of on every render.
+    private var dayCache: [String: [FoodEntry]]? = nil
+    private var foodsByDay: [String: [FoodEntry]] {
+        if let c = dayCache { return c }
+        var d: [String: [FoodEntry]] = [:]
+        for e in db.foods { d[Store.dayKey.string(from: e.date), default: []].append(e) }
+        for k in d.keys { d[k]!.sort { $0.date < $1.date } }
+        dayCache = d
+        return d
     }
 
     // MARK: - Body metrics
@@ -266,7 +294,7 @@ final class Store: ObservableObject {
     // MARK: - Food
 
     func entries(on day: Date) -> [FoodEntry] {
-        db.foods.filter { $0.date.isSameDay(day) }.sorted { $0.date < $1.date }
+        foodsByDay[Store.dayKey.string(from: day)] ?? []
     }
 
     func entries(on day: Date, meal: MealType) -> [FoodEntry] {
@@ -434,6 +462,7 @@ final class Store: ObservableObject {
     func askCoach(_ history: [CoachMessage]) async throws -> CoachResponseDTO {
         let msgs = history.suffix(14).map { m -> [String: String] in
             var text = m.text
+            if let plan = m.plan { text += "\n[План: " + plan.asText + "]" }
             if let w = m.workout {   // give the model the parsed workout so it can extend it
                 let ex = w.exercises.map { e in "\(e.name): " + e.sets.map { "\(fmtPlain($0.reps))×\(fmtPlain($0.weight))кг" }.joined(separator: ", ") }
                 text += "\n[Разобрано: \(w.type.rawValue), \(fmtPlain(w.durationMin)) мин, \(fmtPlain(w.calories)) ккал; " + ex.joined(separator: "; ") + "]"
@@ -500,6 +529,12 @@ final class Store: ObservableObject {
     }
 
     func deleteFood(_ id: UUID) { db.foods.removeAll { $0.id == id } }
+
+    func restoreFood(_ e: FoodEntry) { db.foods.append(e) }
+
+    func updateFood(_ e: FoodEntry) {
+        if let i = db.foods.firstIndex(where: { $0.id == e.id }) { db.foods[i] = e }
+    }
 
     var recentFoods: [FoodItem] {
         var seen = Set<String>()

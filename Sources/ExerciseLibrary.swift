@@ -389,7 +389,7 @@ struct RecoveryCard: View {
                                     style: StrokeStyle(lineWidth: 10, lineCap: .round))
                             .rotationEffect(.degrees(-90))
                         VStack(spacing: 0) {
-                            Text("\(Int(overall * 100))%").font(.system(size: 22, weight: .heavy, design: .rounded)).foregroundStyle(Theme.text)
+                            Text("\(Int(overall * 100))%").font(.system(size: 22, weight: .bold)).foregroundStyle(Theme.text)
                             Text("тело").font(.caption2).foregroundStyle(Theme.text3)
                         }
                     }

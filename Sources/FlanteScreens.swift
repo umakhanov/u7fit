@@ -52,7 +52,7 @@ struct SplashView: View {
                     .scaleEffect(appear ? 1 : 0.7)
                     .opacity(appear ? 1 : 0)
                 Text("Flante")
-                    .font(.system(size: 34, weight: .heavy, design: .rounded))
+                    .font(.system(size: 34, weight: .bold))
                     .kerning(0.5)
                     .foregroundStyle(Theme.text)
                     .opacity(appear ? 1 : 0)
@@ -75,7 +75,7 @@ struct WelcomeView: View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 10) {
                     FlanteBadge(size: 34)
-                    Text("Flante").font(.system(size: 22, weight: .bold, design: .rounded)).foregroundStyle(Theme.text)
+                    Text("Flante").font(.system(size: 22, weight: .bold)).foregroundStyle(Theme.text)
                     Spacer()
                 }
                 .padding(.top, 8)
@@ -145,7 +145,7 @@ private struct PreviewToday: View {
                     Circle().stroke(Theme.card2, lineWidth: 9)
                     Circle().trim(from: 0, to: 0.66).stroke(Theme.accent, style: StrokeStyle(lineWidth: 9, lineCap: .round))
                         .rotationEffect(.degrees(-90))
-                    Text("640").font(.system(size: 17, weight: .bold, design: .rounded)).foregroundStyle(Theme.text)
+                    Text("640").font(.system(size: 17, weight: .bold)).foregroundStyle(Theme.text)
                 }
                 .frame(width: 68, height: 68)
                 VStack(alignment: .leading, spacing: 6) {
@@ -169,7 +169,7 @@ private struct PreviewWeight: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Вес").font(.caption).foregroundStyle(Theme.text2)
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text("−2,4").font(.system(size: 26, weight: .bold, design: .rounded)).foregroundStyle(Theme.good)
+                    Text("−2,4").font(.system(size: 26, weight: .bold)).foregroundStyle(Theme.good)
                     Text("кг за месяц").font(.caption).foregroundStyle(Theme.text2)
                 }
                 Path { p in
@@ -229,7 +229,7 @@ struct LoginView: View {
                         .frame(width: 44, height: 44)
                 }
                 Spacer().frame(height: 50)
-                Text("С возвращением.").font(.system(size: 38, weight: .heavy)).foregroundStyle(Theme.text)
+                Text("С возвращением.").font(.system(size: 38, weight: .bold)).foregroundStyle(Theme.text)
                 Text("Войди, чтобы вернуть свой коучинг и свой прогресс.")
                     .font(.title3).foregroundStyle(Theme.text2)
                     .padding(.top, 10)
@@ -505,9 +505,9 @@ struct OnboardingFlow: View {
 
     private var daysStep: some View {
         VStack(spacing: 18) {
-            Text("Сколько дней\nв неделю?").font(.system(size: 34, weight: .heavy)).multilineTextAlignment(.center).foregroundStyle(Theme.text)
+            Text("Сколько дней\nв неделю?").font(.system(size: 34, weight: .bold)).multilineTextAlignment(.center).foregroundStyle(Theme.text)
             Text("Тренер подстраивается под твой ритм.").font(.title3).foregroundStyle(Theme.text2).multilineTextAlignment(.center)
-            Text("\(days.count)").font(.system(size: 110, weight: .heavy)).foregroundStyle(Theme.text)
+            Text("\(days.count)").font(.system(size: 110, weight: .bold)).foregroundStyle(Theme.text)
                 .contentTransition(.numericText())
                 .padding(.top, 14)
             Text(daysWord(days.count) + " в неделю").font(.title3).foregroundStyle(Theme.text2)
@@ -543,9 +543,9 @@ struct OnboardingFlow: View {
     private var rhythm: some View {
         VStack(spacing: 22) {
             Spacer()
-            Text("Твой ритм оживает.").font(.system(size: 30, weight: .heavy)).foregroundStyle(Theme.text)
+            Text("Твой ритм оживает.").font(.system(size: 30, weight: .bold)).foregroundStyle(Theme.text)
             Text(String(Calendar.current.component(.year, from: Date())))
-                .font(.system(size: 84, weight: .heavy)).foregroundStyle(Theme.text)
+                .font(.system(size: 84, weight: .bold)).foregroundStyle(Theme.text)
             RhythmGrid(days: days)
                 .frame(height: 120)
             Text("Прогноз твоего ритма на год").font(.subheadline).foregroundStyle(Theme.text2)
@@ -566,7 +566,7 @@ struct OnboardingFlow: View {
             Spacer()
             FlanteLogo(size: 70)
             Text("\(name.isEmpty ? "Атлет" : name), твоя программа готова.")
-                .font(.system(size: 30, weight: .heavy)).multilineTextAlignment(.center).foregroundStyle(Theme.text)
+                .font(.system(size: 30, weight: .bold)).multilineTextAlignment(.center).foregroundStyle(Theme.text)
             Text("\(p.goal.title) · \(days.count) \(daysWord(days.count).replacingOccurrences(of: "дня", with: "трен.").replacingOccurrences(of: "дней", with: "трен.").replacingOccurrences(of: "день", with: "трен.")) в неделю")
                 .font(.headline).foregroundStyle(Theme.accent)
             VStack(spacing: 0) {
@@ -683,7 +683,7 @@ struct StepPage<Content: View>: View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 10) {
                 if let kicker { Text(kicker).font(.subheadline).foregroundStyle(Theme.text2) }
-                Text(title).font(.system(size: 34, weight: .heavy)).foregroundStyle(Theme.text)
+                Text(title).font(.system(size: 34, weight: .bold)).foregroundStyle(Theme.text)
                     .fixedSize(horizontal: false, vertical: true)
                 Text(subtitle).font(.title3).foregroundStyle(Theme.text2)
                     .fixedSize(horizontal: false, vertical: true)
@@ -720,7 +720,7 @@ struct OptionCard: View {
                         Circle().stroke(selected ? Color.clear : Theme.text3.opacity(0.5), lineWidth: 1.5).frame(width: 24, height: 24)
                         if selected {
                             Circle().fill(Theme.accent).frame(width: 24, height: 24)
-                            Image(systemName: "checkmark").font(.system(size: 11, weight: .heavy)).foregroundStyle(Theme.onAccent)
+                            Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.onAccent)
                         }
                     }
                 }
@@ -757,7 +757,7 @@ struct NumberStepperRow: View {
             .buttonStyle(.plain)
             HStack(alignment: .firstTextBaseline, spacing: 3) {
                 DecimalField(value: $value)
-                    .font(.system(size: 26, weight: .heavy, design: .rounded))
+                    .font(.system(size: 26, weight: .bold))
                     .multilineTextAlignment(.center)
                     .frame(width: 76)
                     .foregroundStyle(Theme.text)
@@ -778,7 +778,6 @@ struct NumberStepperRow: View {
 struct RhythmGrid: View {
     var days: Set<Int>
     @State private var filled = 0
-    private let timer = Timer.publish(every: 0.03, on: .main, in: .common).autoconnect()
 
     var body: some View {
         Canvas { ctx, size in
@@ -796,65 +795,53 @@ struct RhythmGrid: View {
                 }
             }
         }
-        .onReceive(timer) { _ in
-            if filled < 53 { filled += 1 }
+        .task {
+            // fills once, then stops (no endless timer)
+            while filled < 53 {
+                try? await Task.sleep(nanoseconds: 25_000_000)
+                filled += 1
+            }
         }
     }
 }
 
-// MARK: - Tab bar (docked to the bottom edge)
+// MARK: - Tab bar (docked, 4 tabs)
 
 struct FlanteTabBar: View {
     @Binding var tab: Int
 
-    private let items: [(Int, String, String)] = [(0, "Сегодня", "square.grid.2x2.fill"),
+    private let items: [(Int, String, String)] = [(0, "Сегодня", "circle.grid.2x2.fill"),
                                                    (1, "Питание", "fork.knife"),
-                                                   (2, "Тренер", "bubble.left.and.text.bubble.right.fill"),
-                                                   (3, "Тренировки", "dumbbell.fill"),
-                                                   (4, "Профиль", "person.crop.circle.fill")]
+                                                   (2, "Тренировки", "figure.strengthtraining.traditional"),
+                                                   (3, "Профиль", "person.fill")]
 
     var body: some View {
         VStack(spacing: 0) {
-            Rectangle().fill(Theme.stroke).frame(height: 0.5)
+            Rectangle().fill(Theme.stroke).frame(height: 1)
             HStack(spacing: 0) {
                 ForEach(items, id: \.0) { i in
+                    let on = tab == i.0
                     Button {
-                        if tab != i.0 { haptic() }
-                        withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { tab = i.0 }
+                        if !on { haptic() }
+                        tab = i.0
                     } label: {
                         VStack(spacing: 4) {
-                            ZStack {
-                                if tab == i.0 {
-                                    Capsule().fill(Theme.accent.opacity(Theme.isDark ? 0.18 : 0.12))
-                                        .frame(width: 54, height: 30)
-                                        .transition(.scale.combined(with: .opacity))
-                                }
-                                Image(systemName: i.2)
-                                    .font(.system(size: 17, weight: .semibold))
-                                    .foregroundStyle(tab == i.0 ? Theme.accent : Theme.text3)
-                            }
-                            .frame(height: 30)
-                            Text(i.1)
-                                .font(.system(size: 10.5, weight: tab == i.0 ? .bold : .medium))
-                                .foregroundStyle(tab == i.0 ? Theme.text : Theme.text3)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.8)
+                            Image(systemName: i.2)
+                                .font(.system(size: 19, weight: .semibold))
+                                .frame(height: 24)
+                            Text(i.1).font(.system(size: 11, weight: on ? .semibold : .medium))
                         }
-                        .frame(maxWidth: .infinity)
+                        .foregroundStyle(on ? Theme.accent : Theme.text3)
+                        .frame(maxWidth: .infinity, minHeight: 50)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 }
             }
-            .padding(.top, 8)
-            .padding(.bottom, 4)
-            .padding(.horizontal, 6)
+            .padding(.horizontal, S.s)
+            .padding(.top, 6)
         }
-        .background(
-            Theme.bg.opacity(0.94)
-                .background(.ultraThinMaterial)
-                .ignoresSafeArea(edges: .bottom)
-        )
+        .background(Theme.bg.ignoresSafeArea(edges: .bottom))
     }
 }
 
