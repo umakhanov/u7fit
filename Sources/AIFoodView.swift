@@ -21,6 +21,7 @@ struct AIFoodView: View {
     @State private var pickerItem: PhotosPickerItem? = nil
     @State private var spin = false
     @State private var didAutoOpen = false
+    @State private var editing: UUID? = nil
     @FocusState private var focused: Bool
 
     private let examples = ["3 куриных бургера и вода", "Овсянка с бананом и кофе", "Шаурма и кола 0,5", "2 яйца, тост и сок"]
@@ -205,29 +206,15 @@ struct AIFoodView: View {
     // MARK: Loading
 
     private var loadingView: some View {
-        VStack(spacing: 22) {
-            ZStack {
-                Circle()
-                    .trim(from: 0, to: 0.75)
-                    .stroke(AngularGradient(colors: [Theme.accent, Theme.accent2, Theme.kcal, Theme.accent], center: .center),
-                            style: StrokeStyle(lineWidth: 6, lineCap: .round))
-                    .frame(width: 110, height: 110)
-                    .rotationEffect(.degrees(spin ? 360 : 0))
-                if let image {
-                    Image(uiImage: image).resizable().scaledToFill()
-                        .frame(width: 86, height: 86).clipShape(Circle())
-                } else {
-                    Image(systemName: "sparkles").font(.system(size: 36, weight: .bold)).foregroundStyle(Theme.accentGradient)
-                }
+        VStack(spacing: 0) {
+            if let image {
+                Image(uiImage: image).resizable().scaledToFill()
+                    .frame(width: 64, height: 64)
+                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .padding(.bottom, 4)
             }
-            .onAppear {
-                withAnimation(.linear(duration: 1.1).repeatForever(autoreverses: false)) { spin = true }
-            }
-            .onDisappear { spin = false }
-            VStack(spacing: 6) {
-                Text("ИИ считает калории…").font(.title3.bold())
-                Text("Определяю блюда и оцениваю порции").font(.subheadline).foregroundStyle(Theme.text2)
-            }
+            FoodLoadingView(title: "Анализирую еду…",
+                            subtitle: image != nil ? "Смотрю, что на фото, и прикидываю порции" : "Разбираю, что ты съел, и считаю КБЖУ")
         }
     }
 
@@ -237,79 +224,109 @@ struct AIFoodView: View {
         let chosen = items.filter { $0.included }
         let food = chosen.filter { !$0.isWater }
         let kcal = food.reduce(0) { $0 + $1.totalKcal }
-        let p = food.reduce(0) { $0 + $1.protein * $1.factor }
-        let f = food.reduce(0) { $0 + $1.fat * $1.factor }
-        let c = food.reduce(0) { $0 + $1.carbs * $1.factor }
+        let goal = max(store.calorieGoal, 1)
         return ScrollView(showsIndicators: false) {
-            VStack(spacing: 14) {
-                Card(padding: 18) {
-                    HStack(spacing: 16) {
-                        if let image {
-                            Image(uiImage: image).resizable().scaledToFill()
-                                .frame(width: 70, height: 70)
-                                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                        }
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("Итого").font(.caption).foregroundStyle(Theme.text2)
-                            Text("\(fmt(kcal)) ккал")
-                                .font(.system(size: 30, weight: .heavy, design: .rounded))
-                                .foregroundStyle(Theme.accentGradient)
-                                .contentTransition(.numericText())
-                            HStack(spacing: 10) {
-                                macroText("Б", p, Theme.protein)
-                                macroText("Ж", f, Theme.fat)
-                                macroText("У", c, Theme.carbs)
-                            }
-                        }
-                        Spacer(minLength: 0)
+            VStack(alignment: .leading, spacing: 18) {
+                HStack(alignment: .top, spacing: 14) {
+                    if let image {
+                        Image(uiImage: image).resizable().scaledToFill()
+                            .frame(width: 64, height: 64)
+                            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    } else {
+                        Image(systemName: "text.bubble.fill")
+                            .font(.system(size: 26, weight: .semibold))
+                            .foregroundStyle(Theme.accent)
+                            .frame(width: 64, height: 64)
+                            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.accent.opacity(0.14)))
                     }
+                    Spacer(minLength: 0)
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(items.isEmpty ? "Не нашёл еды" : "Вот что я нашёл")
+                        .font(.system(size: 28, weight: .bold)).foregroundStyle(Theme.text)
+                    Text(items.isEmpty
+                         ? (note.isEmpty ? "Попробуй другое фото или опиши словами." : note)
+                         : "Сними галочку с лишнего. Нажми на блюдо, чтобы поправить вес или состав.")
+                        .font(.subheadline).foregroundStyle(Theme.text2)
                 }
 
-                if items.isEmpty {
-                    Card {
-                        VStack(spacing: 8) {
-                            Image(systemName: "questionmark.circle").font(.largeTitle).foregroundStyle(Theme.text2)
-                            Text(note.isEmpty ? "Не нашёл еды. Попробуй другое фото или опиши словами." : note)
-                                .font(.subheadline).multilineTextAlignment(.center)
+                VStack(spacing: 0) {
+                    ForEach(Array(items.enumerated()), id: \.element.id) { idx, item in
+                        AIResultRow(item: $items[idx], goal: goal) { editing = item.id }
+                        if idx < items.count - 1 {
+                            Rectangle().fill(Theme.stroke).frame(height: 0.5).padding(.leading, 56)
                         }
-                        .frame(maxWidth: .infinity)
                     }
                 }
-
-                ForEach($items) { $item in
-                    AIItemCard(item: $item)
-                }
+                .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Theme.card))
+                .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(Theme.ink.opacity(Theme.isDark ? 0.07 : 0.05)))
 
                 if !note.isEmpty && !items.isEmpty {
-                    HStack(alignment: .top, spacing: 8) {
-                        Image(systemName: "info.circle.fill").foregroundStyle(Theme.accent)
-                        Text(note).font(.caption).foregroundStyle(Theme.text2)
+                    Text(note).font(.footnote).foregroundStyle(Theme.text3)
+                }
+
+                if !food.isEmpty {
+                    HStack {
+                        Text("Итого").font(.subheadline).foregroundStyle(Theme.text2)
+                        Spacer()
+                        Text("\(fmt(kcal)) ккал · \(Int((kcal / goal * 100).rounded()))% нормы")
+                            .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 4)
                 }
-
-                Card(padding: 14) {
-                    Picker("Приём пищи", selection: $meal) {
-                        ForEach(MealType.allCases) { Text($0.title).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                }
-
-                Text("Это оценка ИИ. Поправь порцию кнопками ×0,5 … ×3, если на глаз она другая.")
-                    .font(.caption).foregroundStyle(Theme.text3).multilineTextAlignment(.center)
             }
-            .padding(16)
-            .padding(.bottom, 90)
+            .padding(.horizontal, 20)
+            .padding(.top, 8)
+            .padding(.bottom, 24)
         }
         .safeAreaInset(edge: .bottom) {
-            GradientButton(title: chosen.isEmpty ? "Ничего не выбрано" : "Записать · \(fmt(kcal)) ккал", icon: "checkmark") { save() }
-                .disabled(chosen.isEmpty)
-                .opacity(chosen.isEmpty ? 0.5 : 1)
-                .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 6)
-                .background(LinearGradient(colors: [Theme.bg.opacity(0), Theme.bg], startPoint: .top, endPoint: .center).ignoresSafeArea())
+            VStack(spacing: 6) {
+                HStack(spacing: 8) {
+                    Menu {
+                        ForEach(MealType.allCases) { m in
+                            Button { meal = m } label: { Label(m.title, systemImage: meal == m ? "checkmark" : "") }
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text(meal.title).font(.subheadline.weight(.semibold))
+                            Image(systemName: "chevron.up.chevron.down").font(.caption2.weight(.bold))
+                        }
+                        .foregroundStyle(Theme.text)
+                        .padding(.horizontal, 16)
+                        .frame(height: 56)
+                        .background(Capsule().fill(Theme.card))
+                        .overlay(Capsule().stroke(Theme.ink.opacity(0.08)))
+                    }
+                    Button { save() } label: {
+                        Text(chosen.isEmpty ? "Ничего не выбрано" : "Добавить · \(chosen.count)")
+                            .font(.headline)
+                            .frame(maxWidth: .infinity, minHeight: 56)
+                            .background(Capsule().fill(Theme.accent))
+                            .foregroundStyle(Theme.onAccent)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(chosen.isEmpty)
+                    .opacity(chosen.isEmpty ? 0.5 : 1)
+                }
+                Button { analyze() } label: {
+                    Text("Повторить попытку").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.accent)
+                        .frame(maxWidth: .infinity, minHeight: 36)
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 4)
+            .background(Theme.bg.opacity(0.96).ignoresSafeArea())
+        }
+        .sheet(item: Binding(get: { editing.flatMap { id in items.firstIndex { $0.id == id } }.map { EditIndex(id: $0) } },
+                             set: { if $0 == nil { editing = nil } })) { e in
+            AIItemDetailSheet(item: items[e.id]) { updated in
+                if let updated { items[e.id] = updated } else { items.remove(at: e.id) }
+                editing = nil
+            }
         }
     }
+
+    private struct EditIndex: Identifiable { let id: Int }
 
     private func macroText(_ l: String, _ v: Double, _ c: Color) -> some View {
         HStack(spacing: 3) {
@@ -530,5 +547,207 @@ struct CameraPicker: UIViewControllerRepresentable {
             parent.onPick(nil)
             parent.dismiss()
         }
+    }
+}
+
+
+// MARK: - Result row (FatSecret-style checklist)
+
+struct AIResultRow: View {
+    @Binding var item: AIItem
+    var goal: Double
+    var onOpen: () -> Void
+
+    private var isWater: Bool { item.isWater && item.kcal < 1 }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 14) {
+            Button {
+                haptic()
+                withAnimation(.spring(response: 0.25)) { item.included.toggle() }
+            } label: {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill(item.included ? Theme.accent : Color.clear)
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .stroke(item.included ? Theme.accent : Theme.text3, lineWidth: 2)
+                    if item.included {
+                        Image(systemName: "checkmark").font(.system(size: 13, weight: .heavy)).foregroundStyle(Theme.onAccent)
+                    }
+                }
+                .frame(width: 26, height: 26)
+                .padding(.top, 2)
+            }
+            .buttonStyle(.plain)
+
+            Button(action: onOpen) {
+                HStack(alignment: .center, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(item.name).font(.headline).foregroundStyle(Theme.text)
+                            .multilineTextAlignment(.leading)
+                        Text(item.totalGrams > 0 ? "\(fmt(item.totalGrams)) \(item.isWater ? "мл" : "г")" : item.portion)
+                            .font(.subheadline).foregroundStyle(Theme.text2)
+                        Text(isWater ? "вода · пойдёт в счётчик воды"
+                                     : "\(fmt(item.totalKcal)) ккал · \(Int((item.totalKcal / goal * 100).rounded()))% нормы")
+                            .font(.subheadline).foregroundStyle(Theme.text2)
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Theme.text3)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 16).padding(.vertical, 14)
+        .opacity(item.included ? 1 : 0.5)
+    }
+}
+
+// MARK: - Detail / edit one recognized dish
+
+struct AIItemDetailSheet: View {
+    var onFinish: (AIItem?) -> Void   // nil = delete
+    @Environment(\.dismiss) private var dismiss
+    @State private var item: AIItem
+    @State private var grams: Double
+    @State private var kcal: Double
+    @State private var protein: Double
+    @State private var fat: Double
+    @State private var carbs: Double
+    @State private var sugar: Double
+    @State private var fiber: Double
+    @State private var salt: Double
+    private let baseGrams: Double
+
+    init(item: AIItem, onFinish: @escaping (AIItem?) -> Void) {
+        self.onFinish = onFinish
+        _item = State(initialValue: item)
+        let f = item.factor
+        _grams = State(initialValue: (item.grams * f).rounded())
+        _kcal = State(initialValue: (item.kcal * f).rounded())
+        _protein = State(initialValue: (item.protein * f * 10).rounded() / 10)
+        _fat = State(initialValue: (item.fat * f * 10).rounded() / 10)
+        _carbs = State(initialValue: (item.carbs * f * 10).rounded() / 10)
+        _sugar = State(initialValue: (item.sugar * f * 10).rounded() / 10)
+        _fiber = State(initialValue: (item.fiber * f * 10).rounded() / 10)
+        _salt = State(initialValue: (item.salt * f * 100).rounded() / 100)
+        baseGrams = max(item.grams * f, 1)
+    }
+
+    private var per100: Double { grams > 0 ? 100 / grams : 0 }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 18) {
+                    TextField("Название", text: $item.name)
+                        .font(.system(size: 26, weight: .bold))
+                        .foregroundStyle(Theme.text)
+
+                    Card {
+                        VStack(spacing: 14) {
+                            HStack {
+                                Text(item.isWater ? "Объём, мл" : "Вес порции, г").foregroundStyle(Theme.text2)
+                                Spacer()
+                                DecimalField(value: Binding(get: { grams }, set: { scaleTo($0) }), integer: true)
+                                    .multilineTextAlignment(.trailing)
+                                    .font(.title3.weight(.bold))
+                                    .frame(width: 110)
+                            }
+                            HStack(spacing: 8) {
+                                ForEach([0.5, 0.75, 1.25, 1.5, 2], id: \.self) { k in
+                                    Button { haptic(); scaleTo((grams * k).rounded()) } label: {
+                                        Text("×" + fmt(k, 2))
+                                            .font(.caption.weight(.bold))
+                                            .frame(maxWidth: .infinity, minHeight: 32)
+                                            .background(Capsule().fill(Theme.card2))
+                                            .foregroundStyle(Theme.text)
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        }
+                    }
+
+                    Text("Состав порции").font(.headline).foregroundStyle(Theme.text)
+                    Card(padding: 0) {
+                        VStack(spacing: 0) {
+                            row("Калории", "ккал", $kcal, Theme.accent, integer: true)
+                            row("Белки", "г", $protein, Theme.protein)
+                            row("Жиры", "г", $fat, Theme.fat)
+                            row("Углеводы", "г", $carbs, Theme.carbs)
+                            row("Сахар", "г", $sugar, Theme.text3)
+                            row("Клетчатка", "г", $fiber, Theme.text3)
+                            row("Соль", "г", $salt, Theme.text3, last: true)
+                        }
+                    }
+
+                    if grams > 0 && !item.isWater {
+                        Text("На 100 г: \(fmt(kcal * per100)) ккал · Б \(fmt(protein * per100, 1)) · Ж \(fmt(fat * per100, 1)) · У \(fmt(carbs * per100, 1))")
+                            .font(.footnote).foregroundStyle(Theme.text3)
+                    }
+
+                    Button(role: .destructive) {
+                        onFinish(nil); dismiss()
+                    } label: {
+                        Text("Убрать из списка").font(.subheadline.weight(.semibold))
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                    .foregroundStyle(Theme.bad)
+                }
+                .padding(20)
+            }
+            .background(Theme.bg.ignoresSafeArea())
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Отмена") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Готово") { onFinish(result()); dismiss() }.fontWeight(.bold)
+                }
+            }
+            .keyboardDoneButton()
+        }
+        .presentationDetents([.large])
+    }
+
+    private func row(_ title: String, _ unit: String, _ v: Binding<Double>, _ c: Color, integer: Bool = false, last: Bool = false) -> some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 10) {
+                Circle().fill(c).frame(width: 8, height: 8)
+                Text(title).foregroundStyle(Theme.text)
+                Spacer()
+                DecimalField(value: v, integer: integer)
+                    .multilineTextAlignment(.trailing)
+                    .font(.body.weight(.semibold))
+                    .frame(width: 90)
+                Text(unit).font(.subheadline).foregroundStyle(Theme.text2).frame(width: 32, alignment: .leading)
+            }
+            .padding(.horizontal, 18).padding(.vertical, 13)
+            if !last { Rectangle().fill(Theme.stroke).frame(height: 0.5).padding(.leading, 36) }
+        }
+    }
+
+    /// Changing the weight scales the whole composition proportionally.
+    private func scaleTo(_ g: Double) {
+        guard g > 0, grams > 0 else { grams = g; return }
+        let k = g / grams
+        grams = g
+        kcal = (kcal * k).rounded()
+        protein = (protein * k * 10).rounded() / 10
+        fat = (fat * k * 10).rounded() / 10
+        carbs = (carbs * k * 10).rounded() / 10
+        sugar = (sugar * k * 10).rounded() / 10
+        fiber = (fiber * k * 10).rounded() / 10
+        salt = (salt * k * 100).rounded() / 100
+    }
+
+    private func result() -> AIItem {
+        var r = item
+        r.factor = 1
+        r.grams = grams
+        r.kcal = kcal; r.protein = protein; r.fat = fat; r.carbs = carbs
+        r.sugar = sugar; r.fiber = fiber; r.salt = salt
+        r.included = true
+        return r
     }
 }

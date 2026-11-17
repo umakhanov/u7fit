@@ -26,8 +26,8 @@ targets:
         INFOPLIST_KEY_NSCameraUsageDescription: "Камера нужна, чтобы сканировать штрих-коды и фотографировать еду"
         INFOPLIST_KEY_NSMotionUsageDescription: "Нужно, чтобы считать твои шаги за день"
         INFOPLIST_KEY_NSSupportsLiveActivities: YES
-        MARKETING_VERSION: "2.5"
-        CURRENT_PROJECT_VERSION: "12"
+        MARKETING_VERSION: "2.6"
+        CURRENT_PROJECT_VERSION: "13"
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         SWIFT_VERSION: "5.0"
@@ -54,8 +54,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.u7.fit.widgets
         PRODUCT_NAME: FlanteWidgets
-        MARKETING_VERSION: "2.5"
-        CURRENT_PROJECT_VERSION: "12"
+        MARKETING_VERSION: "2.6"
+        CURRENT_PROJECT_VERSION: "13"
         TARGETED_DEVICE_FAMILY: "1"
         SWIFT_VERSION: "5.0"
         SKIP_INSTALL: YES

@@ -446,7 +446,7 @@ struct ScanFlowView: View {
             EmptyView()
         case .loading(let code):
             statusCard {
-                ProgressView().tint(.white).scaleEffect(1.3)
+                PanTossView(size: 150)
                 Text("Ищу товар в базах…").font(.headline)
                 Text(code).font(.caption.monospaced()).foregroundStyle(Theme.text2)
             }
