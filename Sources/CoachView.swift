@@ -16,7 +16,6 @@ struct CoachView: View {
 
     private let suggestions: [(String, String)] = [
         ("list.bullet.rectangle", "Составь тренировку на сегодня"),
-        ("square.and.pencil", "Жим лёжа 3×12 по 60 кг"),
         ("calendar", "Спланируй мою неделю"),
         ("questionmark.circle", "Сколько отдыхать между подходами?")
     ]
@@ -49,6 +48,10 @@ struct CoachView: View {
             inputBar
         }
         .background(AppBackground())
+        .onAppear {
+            if let d = AppNav.shared.coachDraft { AppNav.shared.coachDraft = nil; send(d) }
+            if let p = AppNav.shared.coachPrefill { AppNav.shared.coachPrefill = nil; input = p; focused = true }
+        }
         .sheet(item: $editWorkout) { w in
             EditWorkoutSheet(workout: w).environmentObject(store)
                 .onDisappear {
@@ -102,10 +105,26 @@ struct CoachView: View {
                 Text(store.db.profile.name.isEmpty ? "Чем займёмся?" : "\(store.db.profile.name), чем займёмся?")
                     .font(F.display).foregroundStyle(Theme.text)
                     .fixedSize(horizontal: false, vertical: true)
-                Text("Напиши, что сделал в зале, — запишу подходы и посчитаю калории. Или попроси план, разбор техники, совет по восстановлению.")
+                Text("Я помогаю с тренировками: составлю план, подскажу технику и сам запишу то, что ты сделал.")
                     .font(F.body).foregroundStyle(Theme.text2)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Как записать тренировку").font(F.headline).foregroundStyle(Theme.text)
+                Text("Пиши как другу: упражнение, подходы × повторения и вес. Можно всё сразу.")
+                    .font(F.sub).foregroundStyle(Theme.text2)
+                VStack(alignment: .leading, spacing: 6) {
+                    example("Жим лёжа 3 по 10 на 60 кг")
+                    example("Подтягивания 4×8, отжимания 3×20")
+                    example("Бегал 30 минут, 5 км")
+                }
+                Text("Тренер сам сохранит тренировку в историю — потом можно поправить.")
+                    .font(F.caption).foregroundStyle(Theme.text3)
+            }
+            .padding(S.m)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: S.radius, style: .continuous).fill(Theme.card))
+            .overlay(RoundedRectangle(cornerRadius: S.radius, style: .continuous).stroke(Theme.stroke))
             VStack(spacing: 0) {
                 ForEach(Array(suggestions.enumerated()), id: \.offset) { i, s in
                     if i > 0 { RowDivider(inset: 52) }
@@ -121,6 +140,19 @@ struct CoachView: View {
             .overlay(RoundedRectangle(cornerRadius: S.radius, style: .continuous).stroke(Theme.stroke))
         }
         .padding(.top, S.l)
+    }
+
+    private func example(_ t: String) -> some View {
+        Button { input = t; focused = true } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "text.cursor").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.accent)
+                Text(t).font(F.sub.weight(.medium)).foregroundStyle(Theme.text)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 12).padding(.vertical, 9)
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.card2))
+        }
+        .buttonStyle(.plain)
     }
 
     // MARK: Messages
@@ -264,9 +296,24 @@ struct CoachView: View {
                         }
                     }
                 }
-                if message.saved {
-                    Label("Сохранено в тренировки", systemImage: "checkmark.circle.fill")
-                        .font(F.sub.weight(.semibold)).foregroundStyle(Theme.good)
+                if message.removed {
+                    Label("Отменено — не записано", systemImage: "arrow.uturn.backward")
+                        .font(F.sub.weight(.semibold)).foregroundStyle(Theme.text3)
+                } else if message.saved {
+                    HStack {
+                        Label("Записано в тренировки", systemImage: "checkmark.circle.fill")
+                            .font(F.sub.weight(.semibold)).foregroundStyle(Theme.good)
+                        Spacer()
+                        Button("Изменить") { editMessageID = message.id; editWorkout = store.db.workouts.first { $0.id == w.id } ?? w }
+                            .font(F.sub.weight(.semibold)).foregroundStyle(Theme.accent)
+                        Button("Отменить") {
+                            haptic()
+                            store.deleteWorkout(w.id)
+                            if let i = messages.firstIndex(where: { $0.id == message.id }) { withAnimation { messages[i].removed = true } }
+                        }
+                        .font(F.sub.weight(.semibold)).foregroundStyle(Theme.text2)
+                        .padding(.leading, 10)
+                    }
                 } else {
                     HStack(spacing: 8) {
                         Button {
@@ -312,7 +359,7 @@ struct CoachView: View {
 
     private var inputBar: some View {
         HStack(alignment: .bottom, spacing: 10) {
-            TextField("Спроси или запиши тренировку", text: $input, axis: .vertical)
+            TextField("Например: присед 4 по 8 на 80 кг", text: $input, axis: .vertical)
                 .font(F.body)
                 .lineLimit(1...5)
                 .focused($focused)
@@ -365,11 +412,17 @@ struct CoachView: View {
                     msg.plan = r.plan
                     if let w = r.workout {
                         var workout = w.toWorkout(date: Date())
-                        if let prev = messages.last(where: { $0.workout != nil && !$0.saved })?.workout {
+                        // extending the last workout from this chat keeps its id → replaces it
+                        if let prev = messages.last(where: { $0.workout != nil && !$0.removed })?.workout {
                             workout.id = prev.id
                             workout.date = prev.date
                         }
                         msg.workout = workout
+                        if r.needInfo != true {
+                            store.upsertWorkout(workout)
+                            msg.saved = true
+                            UINotificationFeedbackGenerator().notificationOccurred(.success)
+                        }
                     }
                     thinking = false
                     store.setFlag("coach")

@@ -123,6 +123,7 @@ struct ExerciseLibraryPicker: View {
     @State private var group: MuscleGroup? = nil
     @State private var selected: [String] = []
     @State private var showCustom = false
+    @State private var info: LibExercise? = nil
 
     private var custom: [LibExercise] { store.db.customExercises ?? [] }
 
@@ -160,6 +161,9 @@ struct ExerciseLibraryPicker: View {
                 .padding(4)
                 .background(Capsule().fill(Theme.card))
 
+                Text("Отметь упражнения, которые сделал, — потом впишешь подходы. Нажми ⓘ, чтобы посмотреть, как выполняется.")
+                    .font(F.caption).foregroundStyle(Theme.text3)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 HStack(spacing: 8) {
                     Image(systemName: "magnifyingglass").foregroundStyle(Theme.text3)
                     TextField("Найти упражнение", text: $query).foregroundStyle(Theme.text)
@@ -211,6 +215,11 @@ struct ExerciseLibraryPicker: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Закрыть") { dismiss() } }
                 ToolbarItem(placement: .navigationBarTrailing) { Button("Новое") { showCustom = true }.fontWeight(.semibold) }
             }
+            .sheet(item: $info) { e in
+                ExerciseInfoSheet(name: e.name, group: e.group) {
+                    if !selected.contains(e.name) { withAnimation { selected.append(e.name) } }
+                }
+            }
             .sheet(isPresented: $showCustom) {
                 CustomExerciseSheet(initialName: query, place: place) { e in
                     var list = store.db.customExercises ?? []
@@ -234,16 +243,17 @@ struct ExerciseLibraryPicker: View {
             }
         } label: {
             HStack(spacing: 12) {
-                Image(systemName: e.group.icon)
-                    .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(Theme.text2)
-                    .frame(width: 42, height: 42)
-                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.card2))
+                ExerciseVisual(name: e.name, group: e.group, size: 56, corner: 12)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(e.name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                    Text(e.group.title).font(.caption).foregroundStyle(Theme.text3)
+                    Text(e.name).font(F.body.weight(.medium)).foregroundStyle(Theme.text)
+                    Text(e.group.title).font(F.caption).foregroundStyle(Theme.text3)
                 }
                 Spacer()
+                Button { info = e } label: {
+                    Image(systemName: "info.circle").font(.system(size: 19)).foregroundStyle(Theme.text3)
+                        .frame(width: 34, height: 34)
+                }
+                .buttonStyle(.borderless)
                 ZStack {
                     Circle().stroke(on ? Color.clear : Theme.text3.opacity(0.6), lineWidth: 1.5).frame(width: 24, height: 24)
                     if on {

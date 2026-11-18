@@ -24,7 +24,7 @@ struct AIFoodView: View {
     @State private var editing: UUID? = nil
     @FocusState private var focused: Bool
 
-    private let examples = ["3 куриных бургера и вода", "Овсянка с бананом и кофе", "Шаурма и кола 0,5", "2 яйца, тост и сок"]
+    private let examples = ["2 яйца, тост и кофе с молоком", "Тарелка борща и 2 куска хлеба", "150 г гречки и куриная грудка", "Шаурма и кола 0,5 л"]
 
     var body: some View {
         NavigationStack {
@@ -84,22 +84,25 @@ struct AIFoodView: View {
             VStack(alignment: .leading, spacing: S.l) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Что ты съел?").font(F.display).foregroundStyle(Theme.text)
-                    Text("Сфотографируй тарелку или опиши словами — посчитаю КБЖУ каждого блюда.")
+                    Text("Два способа — выбери любой. Можно и фото, и текст вместе.")
                         .font(F.body).foregroundStyle(Theme.text2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.top, S.s)
 
+                step(1, "Сфотографируй тарелку", "Сверху, чтобы была видна вся еда. Можно взять фото из галереи.")
                 photoBlock
 
+                step(2, "Или напиши, что съел", "Что + сколько: штуки, граммы, тарелки, ложки, стаканы. Можно всё через запятую.")
                 VStack(alignment: .leading, spacing: S.s) {
-                    TextField("Например: гречка с курицей и салат", text: $text, axis: .vertical)
+                    TextField("Например: 2 яйца, 150 г гречки, кофе с молоком", text: $text, axis: .vertical)
                         .lineLimit(2...6)
                         .focused($focused)
                         .font(F.body)
                         .padding(14)
                         .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.card))
                         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(focused ? Theme.accent : Theme.stroke))
+                    Text("Нажми на пример, чтобы подставить:").font(F.caption).foregroundStyle(Theme.text3)
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
                             ForEach(examples, id: \.self) { ex in
@@ -125,12 +128,25 @@ struct AIFoodView: View {
 
                 PrimaryButton(title: "Распознать", enabled: canAnalyze) { analyze() }
 
-                Text("Можно фото и текст вместе — например, фото тарелки и «порция побольше».")
+                Text("Не знаешь вес? Пиши как есть: «тарелка», «горсть», «половина пиццы» — я прикину порцию, а потом её можно поправить.")
                     .font(F.caption).foregroundStyle(Theme.text3)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, S.page).padding(.bottom, S.l)
         }
         .scrollDismissesKeyboard(.interactively)
+    }
+
+    private func step(_ n: Int, _ title: String, _ sub: String) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Text("\(n)").font(F.number(14)).foregroundStyle(Theme.onAccent)
+                .frame(width: 26, height: 26)
+                .background(Circle().fill(Theme.accent))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(F.headline).foregroundStyle(Theme.text)
+                Text(sub).font(F.sub).foregroundStyle(Theme.text2).fixedSize(horizontal: false, vertical: true)
+            }
+        }
     }
 
     private var canAnalyze: Bool { image != nil || !text.trimmingCharacters(in: .whitespaces).isEmpty }

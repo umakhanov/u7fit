@@ -92,6 +92,10 @@ extension View { func tabBarRoom() -> some View { modifier(TabBarRoom()) } }
 final class AppNav: ObservableObject {
     static let shared = AppNav()
     @Published var showCoach = false
+    /// Text to pre-fill (and send) when the coach opens.
+    var coachDraft: String? = nil
+    /// Text to put in the input box (not sent) when the coach opens.
+    var coachPrefill: String? = nil
 }
 
 struct MainTabs: View {

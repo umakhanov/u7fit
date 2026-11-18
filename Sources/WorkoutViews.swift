@@ -20,6 +20,7 @@ struct WorkoutsView: View {
                         HeaderButton(icon: "plus", filled: true) { showAdd = true }
                     }
                     coachCard
+                    logHowTo
                     stats
                     RecoveryCard()
                     history
@@ -67,6 +68,35 @@ struct WorkoutsView: View {
             .background(RoundedRectangle(cornerRadius: S.radius, style: .continuous).fill(Theme.accent))
         }
         .buttonStyle(PressStyle())
+    }
+
+    private var logHowTo: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Сделал тренировку? Запиши одним из способов")
+                .font(F.sub.weight(.semibold)).foregroundStyle(Theme.text2)
+                .padding(.horizontal, S.m).padding(.top, 14).padding(.bottom, 6)
+            Button {
+                haptic()
+                AppNav.shared.coachPrefill = "Сделал: "
+                AppNav.shared.showCoach = true
+            } label: {
+                ListRow(icon: "text.bubble", tint: Theme.accent, title: "Написать словами",
+                        subtitle: "«Жим лёжа 3 по 10 на 60 кг, подтягивания 4 по 8» — тренер сам разберёт и сохранит") {
+                    Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.text3)
+                }
+            }
+            .buttonStyle(.plain)
+            RowDivider(inset: 66)
+            Button { haptic(); showAdd = true } label: {
+                ListRow(icon: "photo.on.rectangle", tint: Theme.accent, title: "Выбрать упражнения",
+                        subtitle: "Каталог с фото: отмечаешь, что делал, и вписываешь подходы") {
+                    Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.text3)
+                }
+            }
+            .buttonStyle(.plain)
+        }
+        .background(RoundedRectangle(cornerRadius: S.radius, style: .continuous).fill(Theme.card))
+        .overlay(RoundedRectangle(cornerRadius: S.radius, style: .continuous).stroke(Theme.stroke))
     }
 
     private struct DayMin: Identifiable {
@@ -215,7 +245,8 @@ struct WorkoutDetailView: View {
                     ForEach(w.exercises) { ex in
                         Card {
                             VStack(alignment: .leading, spacing: 10) {
-                                HStack {
+                                HStack(spacing: 12) {
+                                    ExerciseVisual(name: ex.name, size: 46, corner: 11)
                                     Text(ex.name).font(.headline)
                                     Spacer()
                                     if ex.volume > 0 {
@@ -308,6 +339,7 @@ struct EditWorkoutSheet: View {
     @State private var note = ""
     @State private var showPicker = false
     @State private var loaded = false
+    @State private var infoName: String? = nil
 
     private var estimated: Double { store.estimateCalories(type: type, minutes: duration) }
 
@@ -359,7 +391,19 @@ struct EditWorkoutSheet: View {
 
                 ForEach($exercises) { $ex in
                     Section {
-                        TextField("Упражнение", text: $ex.name).font(.headline)
+                        HStack(spacing: 12) {
+                            ExerciseVisual(name: ex.name, size: 46, corner: 11)
+                                .onTapGesture { if !ex.name.isEmpty { infoName = ex.name } }
+                            TextField("Упражнение", text: $ex.name).font(.headline)
+                        }
+                        HStack(spacing: 10) {
+                            Text("№").frame(width: 24)
+                            Text("раз").frame(width: 60)
+                            Text("").frame(width: 10)
+                            Text("вес").frame(width: 70)
+                            Spacer()
+                        }
+                        .font(F.caption).foregroundStyle(Theme.text3)
                         ForEach($ex.sets) { $s in
                             HStack(spacing: 10) {
                                 Text("\((ex.sets.firstIndex(where: { $0.id == s.id }) ?? 0) + 1)")
@@ -405,9 +449,25 @@ struct EditWorkoutSheet: View {
                     .listRowBackground(Theme.card)
                 }
 
+                if exercises.isEmpty && (type == .strength || type == .other) {
+                    Section {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Как записать силовую").font(F.headline)
+                            Text("1. Нажми «Добавить упражнения» и отметь, что делал — у каждого есть фото.\n2. Впиши подходы: сколько раз и какой вес.\n3. Сохрани.")
+                                .font(F.sub).foregroundStyle(Theme.text2)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Text("Лень заполнять? Напиши тренеру обычными словами: «жим лёжа 3 по 10 на 60, подтягивания 4 по 8» — он запишет сам.")
+                                .font(F.caption).foregroundStyle(Theme.text3)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .padding(.vertical, 4)
+                    }
+                    .listRowBackground(Theme.card)
+                }
+
                 Section {
                     Button { showPicker = true } label: {
-                        Label("Добавить упражнения из каталога", systemImage: "plus.circle.fill")
+                        Label("Добавить упражнения", systemImage: "plus.circle.fill")
                             .font(.subheadline.weight(.semibold))
                     }
                 }
@@ -442,6 +502,9 @@ struct EditWorkoutSheet: View {
                     }
                 }
                 .environmentObject(store)
+            }
+            .sheet(item: Binding(get: { infoName.map { NameBox(id: $0) } }, set: { infoName = $0?.id })) { b in
+                ExerciseInfoSheet(name: b.id, group: nil)
             }
             .onAppear(perform: load)
         }
@@ -515,3 +578,5 @@ struct ExercisePicker: View {
         .presentationDetents([.medium, .large])
     }
 }
+
+private struct NameBox: Identifiable { let id: String }

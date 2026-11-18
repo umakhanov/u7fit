@@ -489,6 +489,7 @@ struct CoachMessage: Identifiable, Hashable {
     var plan: CoachPlanDTO? = nil
     var offTopic = false
     var saved = false
+    var removed = false
 }
 
 struct CoachPlanItemDTO: Codable, Hashable {
