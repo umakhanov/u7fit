@@ -49,6 +49,13 @@ struct CoachView: View {
         }
         .background(AppBackground())
         .onAppear {
+            if let id = AppNav.shared.coachWorkoutID, let w = store.db.workouts.first(where: { $0.id == id }) {
+                AppNav.shared.coachWorkoutID = nil
+                var m = CoachMessage(role: "assistant", text: "Дописываем «\(w.displayTitle)». Напиши, что ещё сделал, — добавлю сюда и пересчитаю время и калории.")
+                m.workout = w
+                m.saved = true
+                messages = [m]
+            }
             if let d = AppNav.shared.coachDraft { AppNav.shared.coachDraft = nil; send(d) }
             if let p = AppNav.shared.coachPrefill { AppNav.shared.coachPrefill = nil; input = p; focused = true }
         }
@@ -296,7 +303,9 @@ struct CoachView: View {
                         }
                     }
                 }
-                if message.removed {
+                if message.superseded {
+                    Text("Обновлено ниже ↓").font(F.caption).foregroundStyle(Theme.text3)
+                } else if message.removed {
                     Label("Отменено — не записано", systemImage: "arrow.uturn.backward")
                         .font(F.sub.weight(.semibold)).foregroundStyle(Theme.text3)
                 } else if message.saved {
@@ -413,9 +422,10 @@ struct CoachView: View {
                     if let w = r.workout {
                         var workout = w.toWorkout(date: Date())
                         // extending the last workout from this chat keeps its id → replaces it
-                        if let prev = messages.last(where: { $0.workout != nil && !$0.removed })?.workout {
+                        if let pi = messages.lastIndex(where: { $0.workout != nil && !$0.removed }), let prev = messages[pi].workout {
                             workout.id = prev.id
                             workout.date = prev.date
+                            messages[pi].superseded = true
                         }
                         msg.workout = workout
                         if r.needInfo != true {

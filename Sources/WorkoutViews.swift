@@ -238,8 +238,32 @@ struct WorkoutDetailView: View {
                                 if w.setsCount > 0 { bigStat("\(w.setsCount)", "подходов") }
                             }
                             .padding(.top, 4)
+                            Text(calcNote(w)).font(F.caption).foregroundStyle(Theme.text3).multilineTextAlignment(.center)
                         }
                         .frame(maxWidth: .infinity)
+                    }
+
+                    if store.looksOverestimated(w) {
+                        Button {
+                            haptic(.medium)
+                            var x = w
+                            x.durationMin = store.estimateMinutes(w.exercises)
+                            x.calories = store.estimateCalories(type: w.type, minutes: x.durationMin)
+                            withAnimation { store.upsertWorkout(x) }
+                        } label: {
+                            HStack(alignment: .top, spacing: 12) {
+                                Image(systemName: "wand.and.stars").foregroundStyle(Theme.accent)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Пересчитать по подходам").font(F.headline).foregroundStyle(Theme.text)
+                                    Text("\(w.setsCount) подходов — это примерно \(fmt(store.estimateMinutes(w.exercises))) мин и \(fmt(store.estimateCalories(type: w.type, minutes: store.estimateMinutes(w.exercises)))) ккал, а не \(fmt(w.durationMin)) мин")
+                                        .font(F.sub).foregroundStyle(Theme.text2).multilineTextAlignment(.leading)
+                                }
+                                Spacer(minLength: 0)
+                            }
+                            .padding(S.m)
+                            .background(RoundedRectangle(cornerRadius: S.radius, style: .continuous).fill(Theme.accentSoft))
+                        }
+                        .buttonStyle(PressStyle())
                     }
 
                     ForEach(w.exercises) { ex in
@@ -279,6 +303,28 @@ struct WorkoutDetailView: View {
                         }
                     }
 
+                    Button {
+                        haptic()
+                        AppNav.shared.coachWorkoutID = w.id
+                        AppNav.shared.coachPrefill = "Ещё сделал: "
+                        AppNav.shared.showCoach = true
+                    } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: "text.bubble").font(.system(size: 17, weight: .semibold)).foregroundStyle(Theme.accent)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Дописать через тренера").font(F.headline).foregroundStyle(Theme.text)
+                                Text("Напиши «ещё жим 3 по 10 на 50» — добавится сюда, время и калории пересчитаются")
+                                    .font(F.sub).foregroundStyle(Theme.text2).multilineTextAlignment(.leading)
+                            }
+                            Spacer(minLength: 0)
+                            Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.text3)
+                        }
+                        .padding(S.m)
+                        .background(RoundedRectangle(cornerRadius: S.radius, style: .continuous).fill(Theme.card))
+                        .overlay(RoundedRectangle(cornerRadius: S.radius, style: .continuous).stroke(Theme.stroke))
+                    }
+                    .buttonStyle(PressStyle())
+
                     if !w.exercises.isEmpty {
                         GradientButton(title: "Начать эту тренировку", icon: "play.fill") {
                             WorkoutSession.shared.start(w, store: store)
@@ -295,10 +341,11 @@ struct WorkoutDetailView: View {
                 .padding(16)
             }
             .background(Theme.bg.ignoresSafeArea())
+            .navigationTitle("Тренировка")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("Изменить") { editing = true }
+                    Button("Изменить") { editing = true }.fontWeight(.semibold)
                 }
             }
             .sheet(isPresented: $editing) { EditWorkoutSheet(workout: w).environmentObject(store) }
@@ -311,6 +358,14 @@ struct WorkoutDetailView: View {
         } else {
             Text("Тренировка удалена").foregroundStyle(Theme.text2)
         }
+    }
+
+    private func calcNote(_ w: Workout) -> String {
+        let est = store.estimateMinutes(w.exercises)
+        if est > 0 && abs(w.durationMin - est) < 1 {
+            return "Время ≈ \(w.setsCount) подх. × 2 мин + разминка · калории по весу \(fmt(store.currentWeight, 1)) кг"
+        }
+        return "Калории ≈ интенсивность × твой вес \(fmt(store.currentWeight, 1)) кг × время"
     }
 
     private func bigStat(_ v: String, _ t: String) -> some View {
@@ -332,16 +387,19 @@ struct EditWorkoutSheet: View {
     @State private var type: WorkoutType = .strength
     @State private var title = ""
     @State private var date = Date()
-    @State private var duration: Double = 60
+    @State private var duration: Double = 30
     @State private var calories: Double = 0
     @State private var autoCalories = true
+    @State private var autoDuration = true
     @State private var exercises: [ExerciseEntry] = []
     @State private var note = ""
     @State private var showPicker = false
     @State private var loaded = false
     @State private var infoName: String? = nil
 
-    private var estimated: Double { store.estimateCalories(type: type, minutes: duration) }
+    private var setsCount: Int { exercises.reduce(0) { $0 + $1.sets.count } }
+    private var minutes: Double { autoDuration && setsCount > 0 ? store.estimateMinutes(exercises) : duration }
+    private var estimated: Double { store.estimateCalories(type: type, minutes: minutes) }
 
     var body: some View {
         NavigationStack {
@@ -375,13 +433,30 @@ struct EditWorkoutSheet: View {
                 Section("Основное") {
                     TextField("Название (например, Грудь + трицепс)", text: $title)
                     DatePicker("Когда", selection: $date, in: ...Date().addingTimeInterval(86400))
-                    FieldRow(title: "Длительность", value: $duration, unit: "мин", integer: true)
-                    Toggle("Считать калории сам", isOn: $autoCalories)
-                    if autoCalories {
+                    if setsCount > 0 {
+                        Toggle("Время посчитать по подходам", isOn: $autoDuration).tint(Theme.accent)
+                    }
+                    if autoDuration && setsCount > 0 {
                         HStack {
-                            Text("Сожжено ≈")
+                            Text("Длительность ≈")
                             Spacer()
-                            Text("\(fmt(estimated)) ккал").font(.body.weight(.semibold)).foregroundStyle(Theme.kcal)
+                            Text("\(fmt(minutes)) мин").font(.body.weight(.semibold))
+                        }
+                    } else {
+                        FieldRow(title: "Длительность", value: $duration, unit: "мин", integer: true)
+                    }
+                    Toggle("Калории посчитать само", isOn: $autoCalories).tint(Theme.accent)
+                    if autoCalories {
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack {
+                                Text("Сожжено ≈")
+                                Spacer()
+                                Text("\(fmt(estimated)) ккал").font(.body.weight(.semibold)).foregroundStyle(Theme.kcal)
+                            }
+                            Text(setsCount > 0 && autoDuration
+                                 ? "\(setsCount) подх. × ~2 мин + 5 мин разминки, при весе \(fmt(store.currentWeight, 1)) кг"
+                                 : "По времени и типу тренировки, при весе \(fmt(store.currentWeight, 1)) кг")
+                                .font(F.caption).foregroundStyle(Theme.text3)
                         }
                     } else {
                         FieldRow(title: "Сожжено", value: $calories, unit: "ккал", integer: true)
@@ -516,7 +591,9 @@ struct EditWorkoutSheet: View {
         guard let w = workout else { return }
         type = w.type; title = w.title; date = w.date; duration = w.durationMin
         calories = w.calories; exercises = w.exercises; note = w.note
-        autoCalories = abs(w.calories - store.estimateCalories(type: w.type, minutes: w.durationMin)) < 1
+        let est = store.estimateMinutes(w.exercises)
+        autoDuration = est > 0 && (abs(w.durationMin - est) < 1 || store.looksOverestimated(w))
+        autoCalories = abs(w.calories - store.estimateCalories(type: w.type, minutes: w.durationMin)) < 2
     }
 
     private func save() {
@@ -529,7 +606,7 @@ struct EditWorkoutSheet: View {
             }
         let w = Workout(id: workout?.id ?? UUID(), date: date, type: type,
                         title: title.trimmingCharacters(in: .whitespaces),
-                        durationMin: duration, calories: autoCalories ? estimated : calories,
+                        durationMin: minutes, calories: autoCalories ? estimated : calories,
                         exercises: cleaned, note: note)
         store.upsertWorkout(w)
         UINotificationFeedbackGenerator().notificationOccurred(.success)

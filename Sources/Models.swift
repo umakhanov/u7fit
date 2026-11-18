@@ -490,6 +490,7 @@ struct CoachMessage: Identifiable, Hashable {
     var offTopic = false
     var saved = false
     var removed = false
+    var superseded = false
 }
 
 struct CoachPlanItemDTO: Codable, Hashable {

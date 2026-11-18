@@ -96,6 +96,8 @@ final class AppNav: ObservableObject {
     var coachDraft: String? = nil
     /// Text to put in the input box (not sent) when the coach opens.
     var coachPrefill: String? = nil
+    /// Workout the coach should extend (opened from a workout's page).
+    var coachWorkoutID: UUID? = nil
 }
 
 struct MainTabs: View {

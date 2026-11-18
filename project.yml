@@ -1,6 +1,7 @@
 name: U7Fit
 options:
   bundleIdPrefix: com.u7
+  developmentLanguage: ru
   deploymentTarget:
     iOS: "16.0"
 targets:
@@ -20,14 +21,15 @@ targets:
         PRODUCT_NAME: U7Fit
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: "Flante"
+        DEVELOPMENT_LANGUAGE: ru
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_NSCameraUsageDescription: "Камера нужна, чтобы сканировать штрих-коды и фотографировать еду"
         INFOPLIST_KEY_NSMotionUsageDescription: "Нужно, чтобы считать твои шаги за день"
         INFOPLIST_KEY_NSSupportsLiveActivities: YES
-        MARKETING_VERSION: "3.1"
-        CURRENT_PROJECT_VERSION: "17"
+        MARKETING_VERSION: "3.2"
+        CURRENT_PROJECT_VERSION: "18"
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         SWIFT_VERSION: "5.0"
@@ -54,8 +56,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.u7.fit.widgets
         PRODUCT_NAME: FlanteWidgets
-        MARKETING_VERSION: "3.1"
-        CURRENT_PROJECT_VERSION: "17"
+        MARKETING_VERSION: "3.2"
+        CURRENT_PROJECT_VERSION: "18"
         TARGETED_DEVICE_FAMILY: "1"
         SWIFT_VERSION: "5.0"
         SKIP_INSTALL: YES

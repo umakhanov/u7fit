@@ -600,6 +600,19 @@ final class Store: ObservableObject {
         (type.met * currentWeight * minutes / 60).rounded()
     }
 
+    /// Real time of a set-based workout: ~2 min per set (work + rest) plus 5 min warm-up.
+    func estimateMinutes(_ exercises: [ExerciseEntry]) -> Double {
+        let sets = exercises.reduce(0) { $0 + $1.sets.count }
+        guard sets > 0 else { return 0 }
+        return Double(sets) * 2 + 5
+    }
+
+    /// Looks like the old default (60 min regardless of sets) — worth recalculating.
+    func looksOverestimated(_ w: Workout) -> Bool {
+        let est = estimateMinutes(w.exercises)
+        return est > 0 && w.durationMin >= est * 1.8 && abs(w.calories - estimateCalories(type: w.type, minutes: w.durationMin)) < 2
+    }
+
     var weekWorkouts: [Workout] {
         let from = Date().adding(days: -6).startOfDay
         return db.workouts.filter { $0.date >= from }
