@@ -295,7 +295,7 @@ struct AthleteView: View {
                     IconBadge(system: w.type.icon, color: w.type.color, size: 40)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(w.displayTitle).font(.subheadline.weight(.bold)).foregroundStyle(Theme.text)
-                        Text("\(fmt(w.durationMin)) мин · \(fmt(w.calories)) ккал" + (w.exercises.isEmpty ? "" : " · \(w.exercises.count) упр."))
+                        Text(w.summary)
                             .font(.caption).foregroundStyle(Theme.text2)
                     }
                     Spacer()

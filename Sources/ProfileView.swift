@@ -143,7 +143,7 @@ struct ProfileView: View {
                 .listRowBackground(Theme.card)
 
                 Section {
-                    Text("Flante · версия 3.2").font(.caption).foregroundStyle(Theme.text3)
+                    Text("Flante · версия 3.3").font(.caption).foregroundStyle(Theme.text3)
                         .frame(maxWidth: .infinity)
                         .listRowBackground(Color.clear)
                 }

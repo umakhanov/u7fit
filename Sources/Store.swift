@@ -609,6 +609,7 @@ final class Store: ObservableObject {
 
     /// Looks like the old default (60 min regardless of sets) — worth recalculating.
     func looksOverestimated(_ w: Workout) -> Bool {
+        if w.timed == true || w.manual == true { return false }
         let est = estimateMinutes(w.exercises)
         return est > 0 && w.durationMin >= est * 1.8 && abs(w.calories - estimateCalories(type: w.type, minutes: w.durationMin)) < 2
     }

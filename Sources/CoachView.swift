@@ -286,7 +286,7 @@ struct CoachView: View {
                     IconBadge(system: w.type.icon, color: w.type.color, size: 38)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(w.displayTitle).font(F.headline)
-                        Text("\(fmt(w.durationMin)) мин · \(fmt(w.calories)) ккал" + (w.volume > 0 ? " · объём \(fmt(w.volume)) кг" : ""))
+                        Text(w.summary)
                             .font(F.caption).foregroundStyle(Theme.text2)
                     }
                 }

@@ -340,8 +340,32 @@ struct Workout: Codable, Identifiable, Hashable {
     var calories: Double
     var exercises: [ExerciseEntry]
     var note: String = ""
+    /// true = duration was measured by the in-app timer (real time, not an estimate)
+    var timed: Bool? = nil
+    /// true = user typed time/kcal by hand — don't recalculate
+    var manual: Bool? = nil
 
     var displayTitle: String { title.isEmpty ? type.title : title }
+    var isSetBased: Bool { setsCount > 0 }
+    /// Short summary for lists: sets & volume for strength, minutes for cardio.
+    var summary: String {
+        var parts: [String] = []
+        if isSetBased {
+            parts.append("\(setsCount) \(Workout.word(setsCount, "подход", "подхода", "подходов"))")
+            if volume > 0 { parts.append("\(fmt(volume)) кг") }
+            if timed == true { parts.append("\(fmt(durationMin)) мин") }
+        } else {
+            parts.append("\(fmt(durationMin)) мин")
+        }
+        parts.append("\(fmt(calories)) ккал")
+        return parts.joined(separator: " · ")
+    }
+    static func word(_ n: Int, _ one: String, _ few: String, _ many: String) -> String {
+        let m10 = n % 10, m100 = n % 100
+        if m10 == 1 && m100 != 11 { return one }
+        if (2...4).contains(m10) && !(12...14).contains(m100) { return few }
+        return many
+    }
     var volume: Double { exercises.reduce(0) { $0 + $1.volume } }
     var setsCount: Int { exercises.reduce(0) { $0 + $1.sets.count } }
 }

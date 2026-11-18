@@ -62,7 +62,7 @@ final class WorkoutSession: ObservableObject {
             }.filter { !$0.sets.isEmpty }
             let w = Workout(date: startedAt, type: type, title: title, durationMin: minutes,
                             calories: store.estimateCalories(type: type, minutes: minutes),
-                            exercises: performed.isEmpty ? exercises : performed, note: "")
+                            exercises: performed.isEmpty ? exercises : performed, note: "", timed: true)
             store.upsertWorkout(w)
         }
         endActivity()
