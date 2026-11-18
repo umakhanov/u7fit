@@ -301,7 +301,7 @@ struct CoachView: View {
                         .font(F.sub.weight(.semibold)).foregroundStyle(Theme.text3)
                 } else if message.saved {
                     HStack {
-                        Label("Записано в тренировки", systemImage: "checkmark.circle.fill")
+                        Label("Записано", systemImage: "checkmark.circle.fill")
                             .font(F.sub.weight(.semibold)).foregroundStyle(Theme.good)
                         Spacer()
                         Button("Изменить") { editMessageID = message.id; editWorkout = store.db.workouts.first { $0.id == w.id } ?? w }
@@ -359,7 +359,7 @@ struct CoachView: View {
 
     private var inputBar: some View {
         HStack(alignment: .bottom, spacing: 10) {
-            TextField("Например: присед 4 по 8 на 80 кг", text: $input, axis: .vertical)
+            TextField("Например: присед 4×8 по 80", text: $input, axis: .vertical)
                 .font(F.body)
                 .lineLimit(1...5)
                 .focused($focused)
