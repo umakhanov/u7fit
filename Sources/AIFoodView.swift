@@ -23,6 +23,10 @@ struct AIFoodView: View {
     @State private var didAutoOpen = false
     @State private var editing: UUID? = nil
     @FocusState private var focused: Bool
+    @State private var refine = ""
+    @FocusState private var refineFocused: Bool
+
+    private let photoHints = ["Съел половину", "Порция примерно 300 г", "Без масла и соуса", "Домашнее блюдо", "Большая тарелка"]
 
     private let examples = ["2 яйца, тост и кофе с молоком", "Тарелка борща и 2 куска хлеба", "150 г гречки и куриная грудка", "Шаурма и кола 0,5 л"]
 
@@ -93,22 +97,31 @@ struct AIFoodView: View {
                 step(1, "Сфотографируй тарелку", "Сверху, чтобы была видна вся еда. Можно взять фото из галереи.")
                 photoBlock
 
-                step(2, "Или напиши, что съел", "Что + сколько: штуки, граммы, тарелки, ложки, стаканы. Можно всё через запятую.")
+                if image != nil {
+                    step(2, "Добавь уточнение (по желанию)", "Что это за блюдо, из чего, сколько съел — ИИ учтёт это вместе с фото. Можно ничего не писать.")
+                } else {
+                    step(2, "Или напиши, что съел", "Что + сколько: штуки, граммы, тарелки, ложки, стаканы. Можно всё через запятую.")
+                }
                 VStack(alignment: .leading, spacing: S.s) {
-                    TextField("Например: 2 яйца, 150 г гречки, кофе с молоком", text: $text, axis: .vertical)
+                    TextField(image != nil ? "Например: это плов с бараниной, съел половину" : "Например: 2 яйца, 150 г гречки, кофе с молоком", text: $text, axis: .vertical)
                         .lineLimit(2...6)
                         .focused($focused)
                         .font(F.body)
                         .padding(14)
                         .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.card))
                         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(focused ? Theme.accent : Theme.stroke))
-                    Text("Нажми на пример, чтобы подставить:").font(F.caption).foregroundStyle(Theme.text3)
+                    Text(image != nil ? "Быстрые уточнения — нажми, чтобы добавить:" : "Нажми на пример, чтобы подставить:").font(F.caption).foregroundStyle(Theme.text3)
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
-                            ForEach(examples, id: \.self) { ex in
+                            ForEach(image != nil ? photoHints : examples, id: \.self) { ex in
                                 Button {
                                     haptic()
-                                    text = ex
+                                    if image != nil {
+                                        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                                        text = t.isEmpty ? ex : (t.lowercased().contains(ex.lowercased()) ? t : t + ", " + ex.lowercased())
+                                    } else {
+                                        text = ex
+                                    }
                                 } label: {
                                     Text(ex).font(F.caption)
                                         .padding(.horizontal, 12).padding(.vertical, 7)
@@ -126,7 +139,7 @@ struct AIFoodView: View {
                     MealChips(meal: $meal)
                 }
 
-                PrimaryButton(title: "Распознать", enabled: canAnalyze) { analyze() }
+                PrimaryButton(title: image != nil ? (text.trimmingCharacters(in: .whitespaces).isEmpty ? "Распознать по фото" : "Распознать фото с уточнением") : "Распознать", enabled: canAnalyze) { analyze() }
 
                 Text("Не знаешь вес? Пиши как есть: «тарелка», «горсть», «половина пиццы» — я прикину порцию, а потом её можно поправить.")
                     .font(F.caption).foregroundStyle(Theme.text3)
@@ -216,7 +229,7 @@ struct AIFoodView: View {
                     .padding(.bottom, 4)
             }
             FoodLoadingView(title: "Анализирую еду…",
-                            subtitle: image != nil ? "Смотрю, что на фото, и прикидываю порции" : "Разбираю, что ты съел, и считаю КБЖУ")
+                            subtitle: image != nil ? (text.trimmingCharacters(in: .whitespaces).isEmpty ? "Смотрю, что на фото, и прикидываю порции" : "Смотрю на фото и учитываю твоё уточнение") : "Разбираю, что ты съел, и считаю КБЖУ")
         }
     }
 
@@ -266,6 +279,8 @@ struct AIFoodView: View {
                 if !note.isEmpty && !items.isEmpty {
                     Text(note).font(.footnote).foregroundStyle(Theme.text3)
                 }
+
+                refineCard
 
                 if !food.isEmpty {
                     HStack {
@@ -330,6 +345,52 @@ struct AIFoodView: View {
 
     private struct EditIndex: Identifiable { let id: Int }
 
+    private var refineCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Image(systemName: "text.bubble").foregroundStyle(Theme.accent)
+                Text(items.isEmpty ? "Подскажи, что это" : "Что-то не так? Уточни").font(.headline).foregroundStyle(Theme.text)
+            }
+            Text(items.isEmpty ? "Напиши, что за еда — пересчитаю вместе с фото." : "Например: «это не рис, а булгур», «курицы было 200 г», «соуса не было». Пересчитаю всё заново.")
+                .font(.caption).foregroundStyle(Theme.text2).fixedSize(horizontal: false, vertical: true)
+            HStack(alignment: .bottom, spacing: 8) {
+                TextField("Уточнение…", text: $refine, axis: .vertical)
+                    .lineLimit(1...4)
+                    .focused($refineFocused)
+                    .padding(.horizontal, 14).padding(.vertical, 11)
+                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.card2))
+                Button {
+                    haptic(.medium)
+                    applyRefine()
+                } label: {
+                    Image(systemName: "arrow.up").font(.system(size: 16, weight: .bold))
+                        .frame(width: 42, height: 42)
+                        .background(Circle().fill(Theme.accent))
+                        .foregroundStyle(Theme.onAccent)
+                }
+                .buttonStyle(.plain)
+                .disabled(refine.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .opacity(refine.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.4 : 1)
+            }
+        }
+        .padding(16)
+        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Theme.card))
+    }
+
+    private func applyRefine() {
+        let r = refine.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !r.isEmpty else { return }
+        let base = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let prev = items.map { "\($0.name) (\($0.portion))" }.joined(separator: ", ")
+        var q = base.isEmpty ? "" : base + "\n"
+        if !prev.isEmpty { q += "Прошлый вариант распознавания: \(prev).\n" }
+        q += "Исправление от пользователя (главное): \(r)"
+        text = base.isEmpty ? r : base + ". " + r
+        refine = ""
+        refineFocused = false
+        analyze(query: q)
+    }
+
     private func macroText(_ l: String, _ v: Double, _ c: Color) -> some View {
         HStack(spacing: 3) {
             Circle().fill(c).frame(width: 6, height: 6)
@@ -354,15 +415,22 @@ struct AIFoodView: View {
 
     // MARK: Actions
 
-    private func analyze() {
+    private func analyze(query custom: String? = nil) {
         guard canAnalyze else { return }
         focused = false
         let jpeg = image.flatMap { Self.compress($0) }
-        let query = text
+        let query = custom ?? text
         withAnimation { phase = .loading }
         Task {
             do {
-                let result = try await store.recognizeFood(text: query, imageJPEG: jpeg)
+                let result: AIResult
+                do {
+                    result = try await store.recognizeFood(text: query, imageJPEG: jpeg)
+                } catch {
+                    // one quiet retry: the AI is often busy for a few seconds
+                    try? await Task.sleep(nanoseconds: 1_500_000_000)
+                    result = try await store.recognizeFood(text: query, imageJPEG: jpeg)
+                }
                 await MainActor.run {
                     items = result.items
                     note = result.note
