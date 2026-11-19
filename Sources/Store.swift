@@ -342,6 +342,10 @@ final class Store: ObservableObject {
 
     @MainActor
     func lookupBarcode(_ code: String) async throws -> BarcodeLookup {
+        // old AI guesses for packaged goods are not trusted any more
+        if let list = db.scans, list.contains(where: { ($0.source ?? "").contains("оценке ИИ") }) {
+            db.scans = list.filter { !($0.source ?? "").contains("оценке ИИ") }
+        }
         if let local = db.scans?.first(where: { $0.code == code }), local.complete == true {
             rememberScan(local)
             return .found(local)
