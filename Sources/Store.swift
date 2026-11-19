@@ -316,6 +316,30 @@ final class Store: ObservableObject {
                                   satFat100: item.satFat, brand: item.brand, barcode: item.barcode))
     }
 
+    /// Adds copies of entries to any day/meal (originals stay where they are).
+    func copyEntries(_ items: [FoodEntry], to day: Date, meal: MealType, factor: Double = 1) {
+        let date = combine(day: day)
+        db.foods.append(contentsOf: items.map { e in
+            var c = e
+            c.id = UUID()
+            c.date = date
+            c.meal = meal
+            c.grams = (e.grams * factor * 10).rounded() / 10
+            return c
+        })
+    }
+
+    /// Saves an eaten entry as «my dish» so it can be added again in one tap.
+    func saveEntryAsDish(_ e: FoodEntry) {
+        saveToLibrary(FoodItem(name: e.name, kcal: e.kcal100, protein: e.p100, fat: e.f100, carbs: e.c100,
+                               defaultGrams: e.grams, sugar: e.sugar100, fiber: e.fiber100, salt: e.salt100,
+                               satFat: e.satFat100, brand: e.brand, barcode: e.barcode))
+    }
+
+    func removeFromLibrary(_ item: FoodItem) {
+        db.library.removeAll { $0.id == item.id }
+    }
+
     /// Copies yesterday's entries of a meal into the given day.
     func copyMeal(_ meal: MealType, from source: Date, to day: Date) {
         let items = entries(on: source, meal: meal)

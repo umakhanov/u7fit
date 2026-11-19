@@ -36,6 +36,12 @@ struct FoodView: View {
                                      onOpen: { editing = $0 },
                                      onDelete: delete)
                         }
+                        if !store.entries(on: date).isEmpty {
+                            Label("Удерживай блюдо — добавить в другой день, ещё порцию или в «Мои блюда»", systemImage: "hand.tap")
+                                .font(F.caption).foregroundStyle(Theme.text3)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, 4)
+                        }
                     }
                     WaterCard(date: date)
                     details
@@ -65,6 +71,12 @@ struct FoodView: View {
             .fullScreenCover(isPresented: $showScanner) {
                 ScanFlowView(date: date, meal: MealType.byTime()) { showScanner = false }
                     .environmentObject(store)
+            }
+            .sheet(isPresented: $showRecipe) {
+                RecipeBuilderView(date: date, meal: meal) {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { dismiss() }
+                }
+                .environmentObject(store)
             }
             .fullScreenCover(isPresented: $showAI) {
                 AIFoodView(date: date, meal: MealType.byTime()) { showAI = false }
@@ -205,6 +217,8 @@ struct MealCard: View {
     var onAdd: () -> Void
     var onOpen: (FoodEntry) -> Void = { _ in }
     var onDelete: (FoodEntry) -> Void = { _ in }
+    @State private var copy: CopyRequest? = nil
+    @State private var savedName: String? = nil
 
     var body: some View {
         let items = store.entries(on: date, meal: meal)
@@ -222,6 +236,24 @@ struct MealCard: View {
                     Text(items.isEmpty ? "Пусто" : "\(fmt(kcal)) ккал").font(F.sub).foregroundStyle(Theme.text2)
                 }
                 Spacer()
+                if !items.isEmpty {
+                    Menu {
+                        Button {
+                            copy = CopyRequest(entries: items, meal: meal, title: "\(meal.title) целиком")
+                        } label: { Label("Добавить весь приём в другой день", systemImage: "doc.on.doc") }
+                        if !Calendar.current.isDateInToday(date) {
+                            Button {
+                                haptic(.medium)
+                                withAnimation { store.copyEntries(items, to: Date(), meal: meal) }
+                            } label: { Label("Повторить сегодня", systemImage: "arrow.uturn.forward") }
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis").font(.system(size: 15, weight: .bold))
+                            .frame(width: 36, height: 36)
+                            .background(Circle().fill(Theme.card2))
+                            .foregroundStyle(Theme.text)
+                    }
+                }
                 Button {
                     haptic()
                     onAdd()
@@ -244,6 +276,25 @@ struct MealCard: View {
                             .onTapGesture { onOpen(e) }
                     }
                     .contextMenu {
+                        if !Calendar.current.isDateInToday(date) {
+                            Button {
+                                withAnimation { store.copyEntries([e], to: Date(), meal: e.meal) }
+                                UINotificationFeedbackGenerator().notificationOccurred(.success)
+                            } label: { Label("Добавить и сегодня", systemImage: "arrow.uturn.forward") }
+                        } else {
+                            Button {
+                                withAnimation { store.copyEntries([e], to: date, meal: e.meal) }
+                                UINotificationFeedbackGenerator().notificationOccurred(.success)
+                            } label: { Label("Добавить ещё порцию", systemImage: "plus.square.on.square") }
+                        }
+                        Button { copy = CopyRequest(entries: [e], meal: e.meal, title: e.name) } label: {
+                            Label("Добавить в другой день…", systemImage: "calendar.badge.plus")
+                        }
+                        Button {
+                            store.saveEntryAsDish(e)
+                            UINotificationFeedbackGenerator().notificationOccurred(.success)
+                        } label: { Label("Сохранить в «Мои блюда»", systemImage: "star") }
+                        Divider()
                         Button { onOpen(e) } label: { Label("Изменить", systemImage: "pencil") }
                         Button(role: .destructive) { onDelete(e) } label: { Label("Удалить", systemImage: "trash") }
                     }
@@ -270,6 +321,7 @@ struct MealCard: View {
         .background(RoundedRectangle(cornerRadius: S.radius, style: .continuous).fill(Theme.card))
         .clipShape(RoundedRectangle(cornerRadius: S.radius, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: S.radius, style: .continuous).stroke(Theme.stroke))
+        .sheet(item: $copy) { r in CopyFoodSheet(request: r).environmentObject(store) }
     }
 }
 
@@ -506,6 +558,8 @@ struct AddFoodSheet: View {
     @State private var path = NavigationPath()
     @State private var showScanner = false
     @State private var showAI = false
+    @State private var showRecipe = false
+    @State private var added: Set<UUID> = []
     @FocusState private var searching: Bool
 
     private var library: [FoodItem] { filter(store.db.library) }
@@ -539,6 +593,25 @@ struct AddFoodSheet: View {
                             method("Фото", "camera", "или текстом") { showAI = true }
                             method("Вручную", "square.and.pencil", "своё КБЖУ") { path.append("custom") }
                         }
+                        Button {
+                            haptic(); showRecipe = true
+                        } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: "frying.pan.fill").font(.system(size: 18, weight: .semibold)).foregroundStyle(Theme.onAccent)
+                                    .frame(width: 40, height: 40)
+                                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.accent))
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Создать своё блюдо").font(F.headline).foregroundStyle(Theme.text)
+                                    Text("Из продуктов — КБЖУ посчитается само, потом в одно касание").font(F.caption).foregroundStyle(Theme.text3)
+                                }
+                                Spacer()
+                                Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.text3)
+                            }
+                            .padding(12)
+                            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Theme.card))
+                            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Theme.stroke))
+                        }
+                        .buttonStyle(PressStyle())
                     }
 
                     // Step 3 — pick a product
@@ -563,8 +636,8 @@ struct AddFoodSheet: View {
                             }
                         }
                     }
+                    if !library.isEmpty { items("Мои блюда", library, mine: true) }
                     if !recent.isEmpty { items("Недавние", recent) }
-                    if !library.isEmpty { items("Мои продукты", library) }
                     if !presets.isEmpty { items("База продуктов", presets) }
                     if !query.isEmpty && library.isEmpty && presets.isEmpty && scanned.isEmpty {
                         VStack(alignment: .leading, spacing: S.m) {
@@ -661,25 +734,45 @@ struct AddFoodSheet: View {
         }
     }
 
-    private func items(_ title: String, _ list: [FoodItem]) -> some View {
+    private func items(_ title: String, _ list: [FoodItem], mine: Bool = false) -> some View {
         section(title) {
             ForEach(Array(list.prefix(40).enumerated()), id: \.element.id) { i, item in
                 if i > 0 { RowDivider() }
-                Button { path.append(item) } label: {
-                    HStack(spacing: 12) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(item.name).font(F.body.weight(.medium)).foregroundStyle(Theme.text).lineLimit(1)
-                            Text("Б \(fmt(item.protein, 1)) · Ж \(fmt(item.fat, 1)) · У \(fmt(item.carbs, 1)) на 100 г")
-                                .font(F.caption).foregroundStyle(Theme.text3).lineLimit(1)
+                HStack(spacing: 12) {
+                    Button { path.append(item) } label: {
+                        HStack(spacing: 12) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(item.name).font(F.body.weight(.medium)).foregroundStyle(Theme.text).lineLimit(1)
+                                Text("\(fmt(item.defaultGrams)) г · \(fmt(item.kcal * item.defaultGrams / 100)) ккал · Б \(fmt(item.protein * item.defaultGrams / 100, 1)) Ж \(fmt(item.fat * item.defaultGrams / 100, 1)) У \(fmt(item.carbs * item.defaultGrams / 100, 1))")
+                                    .font(F.caption).foregroundStyle(Theme.text3).lineLimit(1)
+                            }
+                            Spacer()
                         }
-                        Spacer()
-                        Text(fmt(item.kcal)).font(F.number(15)).foregroundStyle(Theme.text2)
-                        Image(systemName: "plus.circle.fill").font(.system(size: 22)).foregroundStyle(Theme.accent)
+                        .contentShape(Rectangle())
                     }
-                    .padding(.horizontal, S.m).padding(.vertical, 11)
-                    .contentShape(Rectangle())
+                    .buttonStyle(.plain)
+                    Button {
+                        guard !added.contains(item.id) else { return }
+                        store.addFood(item, grams: item.defaultGrams, meal: meal, day: date)
+                        UINotificationFeedbackGenerator().notificationOccurred(.success)
+                        withAnimation(.spring()) { _ = added.insert(item.id) }
+                    } label: {
+                        Image(systemName: added.contains(item.id) ? "checkmark.circle.fill" : "plus.circle.fill")
+                            .font(.system(size: 26)).foregroundStyle(added.contains(item.id) ? Theme.good : Theme.accent)
+                    }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
+                .padding(.horizontal, S.m).padding(.vertical, 11)
+                .contextMenu {
+                    Button { path.append(item) } label: { Label("Выбрать вес", systemImage: "scalemass") }
+                    if mine {
+                        Button(role: .destructive) { withAnimation { store.removeFromLibrary(item) } } label: {
+                            Label("Убрать из «Мои блюда»", systemImage: "trash")
+                        }
+                    } else {
+                        Button { store.saveToLibrary(item) } label: { Label("Сохранить в «Мои блюда»", systemImage: "star") }
+                    }
+                }
             }
         }
     }
@@ -822,7 +915,7 @@ struct CustomFoodView: View {
                     Text("Приём пищи").font(F.sub).foregroundStyle(Theme.text2)
                     MealChips(meal: $meal)
                 }
-                Toggle("Сохранить в «Мои продукты»", isOn: $saveToLibrary).font(F.body).tint(Theme.accent)
+                Toggle("Сохранить в «Мои блюда»", isOn: $saveToLibrary).font(F.body).tint(Theme.accent)
             }
             .padding(S.page)
         }
