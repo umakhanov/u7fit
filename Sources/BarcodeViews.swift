@@ -483,6 +483,10 @@ struct ManualBarcodeView: View {
     @State private var grams: Double = 100
     @State private var loaded = false
     @State private var saving = false
+    @State private var showCamera = false
+    @State private var reading = false
+    @State private var readError: String? = nil
+    @State private var readOK = false
 
     private var isEdit: Bool { partial?.complete == true }
     private var canSave: Bool { !name.trimmingCharacters(in: .whitespaces).isEmpty && grams > 0 }
@@ -504,6 +508,37 @@ struct ManualBarcodeView: View {
                 }
                 .listRowBackground(Color.clear)
             }
+
+            Section {
+                Button {
+                    haptic(.medium)
+                    readError = nil
+                    showCamera = true
+                } label: {
+                    HStack(spacing: 14) {
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.accent).frame(width: 46, height: 46)
+                            if reading { ProgressView().tint(Theme.onAccent) }
+                            else { Image(systemName: "text.viewfinder").font(.system(size: 20, weight: .bold)).foregroundStyle(Theme.onAccent) }
+                        }
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(reading ? "Читаю этикетку…" : (readOK ? "Сфоткать заново" : "Сфоткать этикетку"))
+                                .font(.headline).foregroundStyle(Theme.text)
+                            Text(readOK ? "Данные заполнены — проверь цифры ниже" : "ИИ сам перепишет название и КБЖУ с упаковки")
+                                .font(.caption).foregroundStyle(readOK ? Theme.good : Theme.text2)
+                        }
+                        Spacer()
+                    }
+                }
+                .buttonStyle(.plain)
+                .disabled(reading)
+                if let readError {
+                    Text(readError).font(.caption).foregroundStyle(Theme.bad)
+                }
+            } footer: {
+                Text("Сфоткай таблицу «Пищевая ценность» поближе, чтобы цифры были чёткими.")
+            }
+            .listRowBackground(Theme.card)
 
             Section("Товар") {
                 TextField("Название", text: $name).font(.body.weight(.semibold))
@@ -572,6 +607,43 @@ struct ManualBarcodeView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
         .onAppear(perform: load)
+        .fullScreenCover(isPresented: $showCamera) {
+            CameraPicker { img in
+                if let img { readLabel(img) }
+            }
+            .ignoresSafeArea()
+        }
+    }
+
+    private func readLabel(_ img: UIImage) {
+        guard let jpeg = AIFoodView.compress(img) else { return }
+        reading = true
+        Task {
+            do {
+                let r = try await store.readLabel(imageJPEG: jpeg)
+                await MainActor.run {
+                    if !r.name.isEmpty && (name.isEmpty || name.hasPrefix("Товар ")) { name = r.name }
+                    if !r.brand.isEmpty && brand.isEmpty { brand = r.brand }
+                    if r.kcal > 0 { kcal = r.kcal }
+                    if r.protein > 0 || r.kcal > 0 { protein = r.protein; fat = r.fat; carbs = r.carbs }
+                    if r.satFat > 0 { satFat = r.satFat }
+                    if r.sugar > 0 { sugar = r.sugar }
+                    if r.fiber > 0 { fiber = r.fiber }
+                    if r.salt > 0 { salt = r.salt }
+                    if r.pack > 0 { pack = r.pack; grams = r.pack }
+                    if r.serving > 0 { serving = r.serving; if r.pack == 0 { grams = r.serving } }
+                    readOK = true
+                    reading = false
+                    UINotificationFeedbackGenerator().notificationOccurred(.success)
+                }
+            } catch {
+                await MainActor.run {
+                    readError = error.localizedDescription
+                    reading = false
+                    UINotificationFeedbackGenerator().notificationOccurred(.error)
+                }
+            }
+        }
     }
 
     private func load() {

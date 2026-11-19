@@ -508,6 +508,26 @@ final class Store: ObservableObject {
         return AIResult(items: dto.items.map { AIItem(dto: $0) }, note: dto.note ?? "")
     }
 
+    struct LabelData { var name = "", brand = ""; var kcal = 0.0, protein = 0.0, fat = 0.0, satFat = 0.0, carbs = 0.0, sugar = 0.0, fiber = 0.0, salt = 0.0, pack = 0.0, serving = 0.0 }
+
+    /// Reads a nutrition label / package photo with the AI.
+    @MainActor
+    func readLabel(imageJPEG: Data) async throws -> LabelData {
+        let body = try JSONSerialization.data(withJSONObject: ["image": imageJPEG.base64EncodedString()])
+        let json: [String: Any]
+        do {
+            json = try await request("ai/label", method: "POST", body: body, timeout: 60)
+        } catch let e as APIError {
+            throw e
+        } catch {
+            throw APIError(message: "Нет связи с сервером — попробуй ещё раз")
+        }
+        func d(_ k: String) -> Double { (json[k] as? NSNumber)?.doubleValue ?? 0 }
+        return LabelData(name: json["name"] as? String ?? "", brand: json["brand"] as? String ?? "",
+                         kcal: d("kcal"), protein: d("protein"), fat: d("fat"), satFat: d("satFat"), carbs: d("carbs"),
+                         sugar: d("sugar"), fiber: d("fiber"), salt: d("salt"), pack: d("pack"), serving: d("serving"))
+    }
+
     /// Saves a product the user filled in by hand to the shared barcode base (and locally).
     @MainActor
     func saveBarcodeProduct(_ p: ScannedProduct) async {
