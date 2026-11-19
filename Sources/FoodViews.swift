@@ -72,12 +72,6 @@ struct FoodView: View {
                 ScanFlowView(date: date, meal: MealType.byTime()) { showScanner = false }
                     .environmentObject(store)
             }
-            .sheet(isPresented: $showRecipe) {
-                RecipeBuilderView(date: date, meal: meal) {
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { dismiss() }
-                }
-                .environmentObject(store)
-            }
             .fullScreenCover(isPresented: $showAI) {
                 AIFoodView(date: date, meal: MealType.byTime()) { showAI = false }
                     .environmentObject(store)
@@ -672,6 +666,12 @@ struct AddFoodSheet: View {
                 ScanFlowView(date: date, meal: meal) {
                     showScanner = false
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { dismiss() }
+                }
+                .environmentObject(store)
+            }
+            .sheet(isPresented: $showRecipe) {
+                RecipeBuilderView(date: date, meal: meal) {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { dismiss() }
                 }
                 .environmentObject(store)
             }
