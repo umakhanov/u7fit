@@ -4,6 +4,7 @@ struct ProfileView: View {
     @EnvironmentObject var store: Store
     @State private var confirmReset = false
     @State private var confirmLogout = false
+    @State private var showPulse = false
 
     var body: some View {
         NavigationStack {
@@ -23,6 +24,16 @@ struct ProfileView: View {
                     }
                     .listRowBackground(Color.clear)
                 }
+
+                Section {
+                    PulseSettingsRow { showPulse = true }
+                } header: {
+                    Text("Часы и браслет")
+                } footer: {
+                    Text("После подключения внизу появится вкладка «Тело»: сон, нагрузка, восстановление.")
+                }
+                .listRowBackground(Theme.card)
+                .sheet(isPresented: $showPulse) { PulseSheet().environmentObject(store) }
 
                 Section {
                     AppearancePicker()

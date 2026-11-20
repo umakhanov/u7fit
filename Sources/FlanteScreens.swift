@@ -808,11 +808,16 @@ struct RhythmGrid: View {
 
 struct FlanteTabBar: View {
     @Binding var tab: Int
+    var showBody = false
 
-    private let items: [(Int, String, String)] = [(0, "Сегодня", "circle.grid.2x2.fill"),
-                                                   (1, "Питание", "fork.knife"),
-                                                   (2, "Тренировки", "figure.strengthtraining.traditional"),
-                                                   (3, "Профиль", "person.fill")]
+    private var items: [(Int, String, String)] {
+        var list = [(0, "Сегодня", "circle.grid.2x2.fill"),
+                    (1, "Питание", "fork.knife"),
+                    (2, "Тренировки", "figure.strengthtraining.traditional")]
+        if showBody { list.append((4, "Тело", "heart.fill")) }
+        list.append((3, "Профиль", "person.fill"))
+        return list
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -828,7 +833,7 @@ struct FlanteTabBar: View {
                             Image(systemName: i.2)
                                 .font(.system(size: 19, weight: .semibold))
                                 .frame(height: 24)
-                            Text(i.1).font(.system(size: 11, weight: on ? .semibold : .medium))
+                            Text(i.1).font(.system(size: 11, weight: on ? .semibold : .medium)).lineLimit(1).minimumScaleFactor(0.8)
                         }
                         .foregroundStyle(on ? Theme.accent : Theme.text3)
                         .frame(maxWidth: .infinity, minHeight: 50)

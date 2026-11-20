@@ -106,6 +106,7 @@ struct MainTabs: View {
     @EnvironmentObject var store: Store
     @ObservedObject private var session = WorkoutSession.shared
     @ObservedObject private var nav = AppNav.shared
+    @ObservedObject private var pulse = PulseManager.shared
     @State private var tab = min(ThemeSettings.shared.lastTab, 3)
     @State private var keyboard = false
 
@@ -116,6 +117,7 @@ struct MainTabs: View {
             FoodView().toolbar(.hidden, for: .tabBar).environment(\.tabBarSpace, space).tag(1)
             WorkoutsView().toolbar(.hidden, for: .tabBar).environment(\.tabBarSpace, space).tag(2)
             AthleteView().toolbar(.hidden, for: .tabBar).environment(\.tabBarSpace, space).tag(3)
+            BodyView().toolbar(.hidden, for: .tabBar).environment(\.tabBarSpace, space).tag(4)
         }
         .overlay(alignment: .bottom) {
             if !keyboard {
@@ -123,7 +125,7 @@ struct MainTabs: View {
                     if session.active && !session.showScreen {
                         SessionBanner().transition(.move(edge: .bottom).combined(with: .opacity))
                     }
-                    FlanteTabBar(tab: $tab)
+                    FlanteTabBar(tab: $tab, showBody: pulse.savedID != nil || store.hasPulseData)
                 }
                 .background(GeometryReader { g in
                     Color.clear
@@ -140,7 +142,8 @@ struct MainTabs: View {
         .fullScreenCover(isPresented: $session.showScreen) { WorkoutSessionView() }
         .fullScreenCover(isPresented: $nav.showCoach) { CoachView().environmentObject(store) }
         .onAppear { Reminders.schedule(profile: store.db.profile) }
-        .onChange(of: tab) { t in ThemeSettings.shared.lastTab = t }
+        .onChange(of: tab) { t in ThemeSettings.shared.lastTab = min(t, 3) }
+        .onChange(of: pulse.savedID != nil || store.hasPulseData) { on in if !on && tab == 4 { tab = 3 } }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
             withAnimation(.easeOut(duration: 0.2)) { keyboard = true }
         }
