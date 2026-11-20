@@ -98,8 +98,8 @@ struct FoodView: View {
         let t = store.totals(on: date)
         let burned = store.burned(on: date)
         let goal = store.calorieGoal
-        let left = goal + burned - t.kcal
-        let progress = t.kcal / max(goal + burned, 1)
+        let left = store.allowance(on: date) - t.kcal
+        let progress = t.kcal / max(left + t.kcal, 1)
         return Card(padding: S.m + 4) {
             VStack(alignment: .leading, spacing: S.l) {
                 HStack(alignment: .center) {
@@ -128,6 +128,12 @@ struct FoodView: View {
                     }
                 }
                 .frame(height: 8)
+                if burned > 0 {
+                    Text(store.eatBackShare < 1
+                         ? "Активность: \(fmt(burned)) ккал, в норму добавлено \(fmt(store.bonus(on: date))) (\(Int(store.eatBackShare * 100))%) — чтобы дефицит не съедался."
+                         : "Активность: +\(fmt(burned)) ккал к норме.")
+                        .font(F.caption).foregroundStyle(Theme.text3).fixedSize(horizontal: false, vertical: true)
+                }
                 HStack(spacing: S.m) {
                     MacroBar(title: "Белки", value: t.protein, goal: store.proteinGoal, color: Theme.protein)
                     MacroBar(title: "Жиры", value: t.fat, goal: store.fatGoal, color: Theme.fat)

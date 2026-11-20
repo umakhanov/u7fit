@@ -100,8 +100,8 @@ struct DashboardView: View {
         let t = store.totals(on: today)
         let burned = store.burned(on: today)
         let goal = store.calorieGoal
-        let left = goal + burned - t.kcal
-        let progress = t.kcal / max(goal + burned, 1)
+        let left = store.allowance(on: today) - t.kcal
+        let progress = t.kcal / max(left + t.kcal, 1)
         return Card(padding: S.m + 4) {
             VStack(alignment: .leading, spacing: S.l) {
                 HStack(alignment: .center, spacing: S.l) {

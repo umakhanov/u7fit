@@ -272,8 +272,14 @@ final class Store: ObservableObject {
 
     var isTeen: Bool { age < 18 }
 
-    var proteinGoal: Double { (currentWeight * (db.profile.goal == .lose ? 1.8 : 1.6)).rounded() }
-    var fatGoal: Double { max((currentWeight * 0.8).rounded(), (calorieGoal * 0.25 / 9).rounded()) }
+    /// For people with extra weight, protein/fat are counted from a healthy reference weight (BMI 25), not total weight.
+    var referenceWeight: Double {
+        let h = db.profile.heightCm / 100
+        guard h > 1 else { return currentWeight }
+        return min(currentWeight, 25 * h * h)
+    }
+    var proteinGoal: Double { (referenceWeight * (db.profile.goal == .lose ? 1.8 : 1.6)).rounded() }
+    var fatGoal: Double { max((referenceWeight * 0.8).rounded(), (calorieGoal * 0.25 / 9).rounded()) }
     var carbsGoal: Double { max(0, ((calorieGoal - proteinGoal * 4 - fatGoal * 9) / 4).rounded()) }
 
     var bmi: Double {
@@ -603,10 +609,30 @@ final class Store: ObservableObject {
         db.workouts.filter { $0.date.isSameDay(day) }.sorted { $0.date < $1.date }
     }
 
+    /// Extra calories burned on top of normal life: workouts (net, without resting burn) + steps above the usual.
     func burned(on day: Date) -> Double {
-        let w = workouts(on: day).reduce(0) { $0 + $1.calories }
-        return w + (db.profile.countSteps != false ? stepsKcal(on: day) : 0)
+        let w = workouts(on: day).reduce(0.0) { sum, x in
+            // workouts saved before 3.8 stored gross MET kcal — take the resting part out
+            let net = (x.manual == true || x.netKcal == true) ? x.calories : x.calories * max(0, x.type.met - 1) / x.type.met
+            return sum + net
+        }
+        return (w + (db.profile.countSteps != false ? stepsKcal(on: day) : 0)).rounded()
     }
+
+    /// Share of burned calories added to today's allowance. When losing weight only half —
+    /// trackers overestimate burn, and eating it all back removes the deficit.
+    var eatBackShare: Double {
+        switch db.profile.goal {
+        case .lose: return 0.5
+        case .maintain: return 0.8
+        case .gain: return 1.0
+        }
+    }
+
+    func bonus(on day: Date) -> Double { (burned(on: day) * eatBackShare).rounded() }
+
+    /// What you may eat today: goal + part of extra activity.
+    func allowance(on day: Date) -> Double { calorieGoal + bonus(on: day) }
 
     // MARK: - Steps
 
@@ -621,8 +647,10 @@ final class Store: ObservableObject {
 
     func steps(on day: Date) -> Double { db.steps?[Store.dayKey.string(from: day)] ?? 0 }
 
-    /// ≈ steps × body weight × 0.0005 kcal
-    func stepsKcal(on day: Date) -> Double { (steps(on: day) * currentWeight * 0.0005).rounded() }
+    /// Steps above the usual for your lifestyle × body weight × 0.0004 kcal (net walking cost).
+    func stepsKcal(on day: Date) -> Double {
+        (max(0, steps(on: day) - db.profile.activity.baseSteps) * currentWeight * 0.0004).rounded()
+    }
 
     func setSteps(_ value: Double, for day: Date) {
         let key = Store.dayKey.string(from: day)
@@ -634,7 +662,9 @@ final class Store: ObservableObject {
         db.steps = dict
     }
 
-    func upsertWorkout(_ w: Workout) {
+    func upsertWorkout(_ input: Workout) {
+        var w = input
+        if w.manual != true && abs(w.calories - estimateCalories(type: w.type, minutes: w.durationMin)) < 2 { w.netKcal = true }
         if let i = db.workouts.firstIndex(where: { $0.id == w.id }) {
             db.workouts[i] = w
         } else {
@@ -645,7 +675,7 @@ final class Store: ObservableObject {
     func deleteWorkout(_ id: UUID) { db.workouts.removeAll { $0.id == id } }
 
     func estimateCalories(type: WorkoutType, minutes: Double) -> Double {
-        (type.met * currentWeight * minutes / 60).rounded()
+        (max(0, type.met - 1) * currentWeight * minutes / 60).rounded()
     }
 
     /// Real time of a set-based workout: ~2 min per set (work + rest) plus 5 min warm-up.

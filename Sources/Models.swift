@@ -42,6 +42,16 @@ enum Activity: String, Codable, CaseIterable, Identifiable {
         case .extreme: return 1.7
         }
     }
+    /// Steps already included in this lifestyle factor — only steps above it are extra burn.
+    var baseSteps: Double {
+        switch self {
+        case .minimal: return 3000
+        case .light: return 5000
+        case .moderate: return 7000
+        case .high: return 10000
+        case .extreme: return 12000
+        }
+    }
 }
 
 enum Nutrition {
@@ -54,7 +64,7 @@ enum Nutrition {
         let teen = age < 18
         var target = tdee
         switch goal {
-        case .lose: target = tdee - min(tdee * (teen ? 0.10 : 0.20), teen ? 300 : 500)
+        case .lose: target = tdee - (teen ? min(tdee * 0.10, 300) : min(max(tdee * 0.20, 400), 600))
         case .gain: target = tdee + min(tdee * 0.10, 300)
         case .maintain: break
         }
@@ -305,7 +315,7 @@ enum WorkoutType: String, Codable, CaseIterable, Identifiable {
     }
     var met: Double {
         switch self {
-        case .strength: return 5.0
+        case .strength: return 3.5
         case .cardio: return 7.0
         case .run: return 9.8
         case .walk: return 3.8
@@ -313,7 +323,7 @@ enum WorkoutType: String, Codable, CaseIterable, Identifiable {
         case .swim: return 7.0
         case .martial: return 9.0
         case .yoga: return 2.8
-        case .other: return 5.0
+        case .other: return 4.0
         }
     }
 }
@@ -344,6 +354,8 @@ struct Workout: Codable, Identifiable, Hashable {
     var timed: Bool? = nil
     /// true = user typed time/kcal by hand — don't recalculate
     var manual: Bool? = nil
+    /// true = calories already counted without resting burn (3.8+)
+    var netKcal: Bool? = nil
 
     var displayTitle: String { title.isEmpty ? type.title : title }
     var isSetBased: Bool { setsCount > 0 }
