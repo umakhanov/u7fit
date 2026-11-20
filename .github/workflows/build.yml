@@ -24,6 +24,8 @@ jobs:
         run: |
           mkdir -p Payload
           cp -R build/Build/Products/Release-iphoneos/U7Fit.app Payload/
+          # embed the HealthKit entitlement so re-signing tools keep it (ad-hoc signature, replaced on install)
+          brew install ldid >/dev/null 2>&1 && ldid -SSupport/App.entitlements Payload/U7Fit.app/U7Fit && echo "entitlements embedded" || echo "ldid step skipped"
           zip -qry U7Fit.ipa Payload
           ls -la U7Fit.ipa
       - uses: actions/upload-artifact@v4

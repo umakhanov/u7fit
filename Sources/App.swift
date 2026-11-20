@@ -62,7 +62,7 @@ struct RootView: View {
             if phase == .active {
                 Task {
                     await store.pull()
-                    if store.token != nil { steps.refresh(store: store) }
+                    if store.token != nil { steps.refresh(store: store); HealthManager.shared.syncIfEnabled(store: store) }
                 }
             }
             if phase == .background { steps.stop(); store.saveNow(); Task { await store.syncNow() } }
@@ -107,6 +107,7 @@ struct MainTabs: View {
     @ObservedObject private var session = WorkoutSession.shared
     @ObservedObject private var nav = AppNav.shared
     @ObservedObject private var pulse = PulseManager.shared
+    @ObservedObject private var health = HealthManager.shared
     @State private var tab = min(ThemeSettings.shared.lastTab, 3)
     @State private var keyboard = false
 
@@ -125,7 +126,7 @@ struct MainTabs: View {
                     if session.active && !session.showScreen {
                         SessionBanner().transition(.move(edge: .bottom).combined(with: .opacity))
                     }
-                    FlanteTabBar(tab: $tab, showBody: pulse.savedID != nil || store.hasPulseData)
+                    FlanteTabBar(tab: $tab, showBody: pulse.savedID != nil || health.enabled || store.hasPulseData)
                 }
                 .background(GeometryReader { g in
                     Color.clear
@@ -143,7 +144,7 @@ struct MainTabs: View {
         .fullScreenCover(isPresented: $nav.showCoach) { CoachView().environmentObject(store) }
         .onAppear { Reminders.schedule(profile: store.db.profile) }
         .onChange(of: tab) { t in ThemeSettings.shared.lastTab = min(t, 3) }
-        .onChange(of: pulse.savedID != nil || store.hasPulseData) { on in if !on && tab == 4 { tab = 3 } }
+        .onChange(of: pulse.savedID != nil || health.enabled || store.hasPulseData) { on in if !on && tab == 4 { tab = 3 } }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
             withAnimation(.easeOut(duration: 0.2)) { keyboard = true }
         }
