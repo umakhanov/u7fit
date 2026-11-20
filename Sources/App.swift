@@ -53,6 +53,7 @@ struct RootView: View {
             }
         }
         .onAppear {
+            PulseManager.shared.start(store: store)
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.3) {
                 withAnimation(.easeOut(duration: 0.4)) { splash = false }
             }

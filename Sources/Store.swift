@@ -15,6 +15,7 @@ struct DB: Codable {
     var customExercises: [LibExercise]? = nil
     var pledges: [String: Bool]? = nil
     var flags: [String]? = nil
+    var hr: [String: HRDay]? = nil
 }
 
 enum BarcodeLookup {
@@ -616,6 +617,8 @@ final class Store: ObservableObject {
             let net = (x.manual == true || x.netKcal == true) ? x.calories : x.calories * max(0, x.type.met - 1) / x.type.met
             return sum + net
         }
+        // a pulse band worn most of the day measures activity better than steps and estimates
+        if let h = hrActiveKcal(on: day) { return max(h, w).rounded() }
         return (w + (db.profile.countSteps != false ? stepsKcal(on: day) : 0)).rounded()
     }
 

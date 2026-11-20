@@ -11,6 +11,7 @@ struct DashboardView: View {
     @State private var showScanner = false
     @State private var showAICamera = false
     @State private var showSteps = false
+    @State private var showPulse = false
 
     private var today: Date { Date() }
 
@@ -32,6 +33,7 @@ struct DashboardView: View {
                     weightCard
                     WaterCard(date: today)
                     StepsCard { showSteps = true }
+                    PulseCard { showPulse = true }
                     weekCard
                 }
                 .padding(.horizontal, S.page)
@@ -43,6 +45,7 @@ struct DashboardView: View {
             .onAppear { steps.refresh(store: store) }
             .sheet(isPresented: $showFood) { AddFoodSheet(date: Date(), meal: MealType.byTime()).environmentObject(store) }
             .sheet(isPresented: $showWeight) { AddWeightSheet().environmentObject(store) }
+            .sheet(isPresented: $showPulse) { PulseSheet().environmentObject(store) }
             .sheet(isPresented: $showSteps) { StepsView().environmentObject(store).environmentObject(steps) }
             .fullScreenCover(isPresented: $showAICamera) {
                 AIFoodView(date: Date(), meal: MealType.byTime(), startWithCamera: true) { showAICamera = false }
