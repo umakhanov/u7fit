@@ -181,7 +181,7 @@ struct WorkoutsView: View {
         } else {
             ForEach(grouped.prefix(limit), id: \.0) { day, list in
                 VStack(alignment: .leading, spacing: S.s) {
-                    Text(DF.dayTitle(day) + (Calendar.current.isDateInToday(day) || Calendar.current.isDateInYesterday(day) ? "" : DF.string(day, ", EEEE")))
+                    Text(DF.dayTitle(day) + (Calendar.current.isDateInToday(day) || Calendar.current.isDateInYesterday(day) ? "" : ", " + DF.string(day, "EEEE")))
                         .font(F.sub).foregroundStyle(Theme.text2)
                     VStack(spacing: 0) {
                         ForEach(Array(list.enumerated()), id: \.element.id) { i, w in
@@ -269,9 +269,8 @@ struct WorkoutDetailView: View {
                             HStack(spacing: 0) {
                                 if w.isSetBased {
                                     bigStat("\(w.setsCount)", Workout.word(w.setsCount, "подход", "подхода", "подходов"))
-                                    if w.volume > 0 { bigStat(fmt(w.volume), "кг поднято") }
+                                    bigStat(fmt(w.durationMin), "мин")
                                     bigStat(fmt(w.calories), "ккал")
-                                    if w.timed == true { bigStat(fmt(w.durationMin), "мин") }
                                 } else {
                                     bigStat(fmt(w.durationMin), "минут")
                                     bigStat(fmt(w.calories), "ккал")

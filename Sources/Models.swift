@@ -362,14 +362,42 @@ struct Workout: Codable, Identifiable, Hashable {
     /// true = calories already counted without resting burn (3.8+)
     var netKcal: Bool? = nil
 
-    var displayTitle: String { title.isEmpty ? type.title : title }
+    /// Own title if the user gave one; otherwise named by what was done:
+    /// one exercise → its name («Молотки»), several → the muscles («Спина и бицепс»).
+    var displayTitle: String {
+        if !title.isEmpty { return title }
+        guard type == .strength || type == .other, !exercises.isEmpty else { return type.title }
+        let named = exercises.filter { !$0.name.trimmingCharacters(in: .whitespaces).isEmpty }
+        if named.count == 1 { return named[0].name }
+        var order: [MuscleGroup] = []
+        var count: [MuscleGroup: Int] = [:]
+        for e in named {
+            guard let g = ExerciseLibrary.group(for: e.name, custom: []) else { continue }
+            if count[g] == nil { order.append(g) }
+            count[g, default: 0] += e.sets.count
+        }
+        let top = order.sorted { (count[$0] ?? 0) > (count[$1] ?? 0) }.prefix(3).map { $0.shortTitle }
+        guard let first = top.first else { return type.title }
+        let rest = top.dropFirst().map { $0.lowercased() }
+        switch rest.count {
+        case 0: return first
+        case 1: return "\(first) и \(rest[0])"
+        default: return "\(first), \(rest[0]) и \(rest[1])"
+        }
+    }
     var isSetBased: Bool { setsCount > 0 }
     /// Short summary for lists: sets & volume for strength, minutes for cardio.
     var summary: String {
         var parts: [String] = []
         if isSetBased {
-            parts.append("\(setsCount) \(Workout.word(setsCount, "подход", "подхода", "подходов"))")
-            if volume > 0 { parts.append("\(fmt(volume)) кг") }
+            let named = exercises.filter { !$0.sets.isEmpty }
+            if named.count == 1, title.isEmpty {
+                // the title already says which exercise — show how it went: «5×15 · 12,5 кг»
+                parts.append(SetFormat.summary(named[0].sets, SetMode.of(named[0].name)))
+            } else {
+                parts.append("\(named.count) \(Workout.word(named.count, "упражнение", "упражнения", "упражнений"))")
+                parts.append("\(setsCount) \(Workout.word(setsCount, "подход", "подхода", "подходов"))")
+            }
             if timed == true { parts.append("\(fmt(durationMin)) мин") }
         } else {
             parts.append("\(fmt(durationMin)) мин")

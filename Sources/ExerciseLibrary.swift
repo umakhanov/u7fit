@@ -63,6 +63,15 @@ enum MuscleGroup: String, Codable, CaseIterable, Identifiable {
         case .cardio: return "Кардио / взрывные"
         }
     }
+    /// For workout names: «Спина и бицепс».
+    var shortTitle: String {
+        switch self {
+        case .abs: return "Пресс"
+        case .hamstrings: return "Бицепс бедра"
+        case .cardio: return "Кардио"
+        default: return title
+        }
+    }
     var icon: String {
         switch self {
         case .chest, .shoulders, .triceps: return "figure.strengthtraining.traditional"

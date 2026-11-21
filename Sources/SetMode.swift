@@ -88,8 +88,8 @@ enum SetFormat {
     static func total(_ sets: [WorkoutSet], _ mode: SetMode) -> String? {
         switch mode {
         case .weighted:
-            let v = sets.reduce(0) { $0 + $1.reps * $1.weight }
-            return v > 0 ? "\(fmt(v)) кг" : nil
+            let top = sets.map(\.weight).max() ?? 0
+            return top > 0 ? "до \(fmt(top, 1)) кг" : nil
         case .bodyweight:
             let r = sets.reduce(0) { $0 + $1.reps }
             return r > 0 ? "\(fmt(r)) раз" : nil
