@@ -35,7 +35,7 @@ enum AccentChoice: String, CaseIterable, Identifiable {
     }
     var color: Color {
         switch self {
-        case .green: return Color(hex: 0xB4F03C)
+        case .green: return Color(hex: 0xB8F23E)
         case .blue: return Color(hex: 0x4D84FF)
         case .red: return Color(hex: 0xFF4F55)
         }
@@ -68,13 +68,19 @@ enum Theme {
     static var choice: AccentChoice { ThemeSettings.shared.accent }
 
     // Surfaces — neutral, no tint
-    static var bg: Color { isDark ? Color(hex: 0x0A0B0D) : Color(hex: 0xF3F4F6) }
-    static var card: Color { isDark ? Color(hex: 0x15171A) : Color(hex: 0xFFFFFF) }
-    static var card2: Color { isDark ? Color(hex: 0x1F2226) : Color(hex: 0xECEEF1) }
-    static var ink: Color { isDark ? Color(hex: 0xF3F4F6) : Color(hex: 0x111317) }
+    static var bg: Color { isDark ? Color(hex: 0x090A0C) : Color(hex: 0xF4F4F1) }
+    static var card: Color { isDark ? Color(hex: 0x131518) : Color(hex: 0xFFFFFF) }
+    static var card2: Color { isDark ? Color(hex: 0x1C1F24) : Color(hex: 0xEBEBE6) }
+    static var ink: Color { isDark ? Color(hex: 0xF7F7F5) : Color(hex: 0x0F1012) }
     static var text: Color { ink }
-    static var text2: Color { isDark ? Color(hex: 0x9EA3AB) : Color(hex: 0x5D636C) }
-    static var text3: Color { isDark ? Color(hex: 0x62676F) : Color(hex: 0x9A9FA7) }
+    static var text2: Color { isDark ? Color(hex: 0x92969F) : Color(hex: 0x5D616A) }
+    static var text3: Color { isDark ? Color(hex: 0x5E636B) : Color(hex: 0x9A9DA4) }
+    /// Card surface with a soft top-down light, like matte metal.
+    static var cardFill: LinearGradient {
+        isDark
+        ? LinearGradient(colors: [Color(hex: 0x181A1E), Color(hex: 0x121417)], startPoint: .top, endPoint: .bottom)
+        : LinearGradient(colors: [Color.white, Color.white], startPoint: .top, endPoint: .bottom)
+    }
     static var stroke: Color { isDark ? Color.white.opacity(0.07) : Color.black.opacity(0.07) }
     /// Card edge: a faint light top edge in dark mode gives depth without glow or shadow.
     static var cardEdge: LinearGradient {
@@ -86,7 +92,7 @@ enum Theme {
     // Accent
     static var accent: Color {
         // lime is too pale on white — use a deeper shade in light mode
-        if choice == .green && !isDark { return Color(hex: 0x5FA312) }
+        if choice == .green && !isDark { return Color(hex: 0x4E8F0C) }
         return choice.color
     }
     static var onAccent: Color { choice == .green && isDark ? Color(hex: 0x0A0B0D) : .white }
@@ -117,7 +123,7 @@ enum S {
     static let l: CGFloat = 24
     static let xl: CGFloat = 32
     static let page: CGFloat = 20      // horizontal page margin
-    static let radius: CGFloat = 20    // card corner
+    static let radius: CGFloat = 24    // card corner
     static let radiusS: CGFloat = 12   // thumbnails, inputs
     static let radiusM: CGFloat = 16   // inner tiles
 }
@@ -153,13 +159,14 @@ extension View {
 // MARK: Type scale
 
 enum F {
-    static let display = Font.system(size: 34, weight: .bold, design: .rounded)   // big numbers, page titles
-    static let title = Font.system(size: 22, weight: .bold)              // section titles
+    static let display = Font.system(size: 40, weight: .heavy).width(.condensed)   // page titles, uppercase
+    static let title = Font.system(size: 24, weight: .heavy).width(.condensed)     // card titles
     static let headline = Font.system(size: 17, weight: .semibold)       // card titles, rows
     static let body = Font.system(size: 16, weight: .regular)
     static let sub = Font.system(size: 14, weight: .regular)             // secondary lines
     static let caption = Font.system(size: 12, weight: .medium)
-    static func number(_ size: CGFloat) -> Font { .system(size: size, weight: .bold, design: .rounded).monospacedDigit() }
+    static func number(_ size: CGFloat) -> Font { .system(size: size, weight: .heavy).width(.condensed).monospacedDigit() }
+    static let eyebrow = Font.system(size: 11.5, weight: .heavy)
 }
 
 // MARK: Card
@@ -171,8 +178,18 @@ struct Card<Content: View>: View {
         content
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: S.radius, style: .continuous).fill(Theme.card))
+            .background(RoundedRectangle(cornerRadius: S.radius, style: .continuous).fill(Theme.cardFill))
             .overlay(RoundedRectangle(cornerRadius: S.radius, style: .continuous).strokeBorder(Theme.cardEdge, lineWidth: 1))
+    }
+}
+
+/// Small uppercase label with letter spacing — the voice of the new design.
+struct Eyebrow: View {
+    var text: String
+    var color: Color = Theme.text2
+    init(_ text: String, color: Color = Theme.text2) { self.text = text; self.color = color }
+    var body: some View {
+        Text(text.uppercased()).font(F.eyebrow).tracking(1.4).foregroundStyle(color).lineLimit(1)
     }
 }
 
@@ -189,13 +206,13 @@ struct PrimaryButton: View {
             action()
         } label: {
             HStack(spacing: 8) {
-                if let icon { Image(systemName: icon).font(.system(size: 15, weight: .bold)) }
-                Text(title)
+                if let icon { Image(systemName: icon).font(.system(size: 14, weight: .heavy)) }
+                Text(title.uppercased()).tracking(0.8)
             }
-            .font(F.headline)
+            .font(.system(size: 15, weight: .heavy))
             .foregroundStyle(Theme.onAccent)
-            .frame(maxWidth: .infinity, minHeight: 54)
-            .background(Capsule().fill(Theme.accent))
+            .frame(maxWidth: .infinity, minHeight: 56)
+            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Theme.accent))
             .opacity(enabled ? 1 : 0.4)
         }
         .buttonStyle(PressStyle())
@@ -213,13 +230,13 @@ struct SecondaryButton: View {
             action()
         } label: {
             HStack(spacing: 8) {
-                if let icon { Image(systemName: icon).font(.system(size: 15, weight: .semibold)) }
-                Text(title)
+                if let icon { Image(systemName: icon).font(.system(size: 14, weight: .bold)) }
+                Text(title.uppercased()).tracking(0.8)
             }
-            .font(F.headline)
+            .font(.system(size: 14, weight: .heavy))
             .foregroundStyle(Theme.text)
-            .frame(maxWidth: .infinity, minHeight: 54)
-            .background(Capsule().fill(Theme.card2))
+            .frame(maxWidth: .infinity, minHeight: 56)
+            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Theme.card2))
         }
         .buttonStyle(PressStyle())
     }
@@ -254,9 +271,9 @@ struct HeaderButton: View {
         } label: {
             Image(systemName: icon)
                 .font(.system(size: 16, weight: .semibold))
-                .frame(width: 42, height: 42)
-                .background(Circle().fill(filled ? Theme.accent : Theme.card))
-                .overlay(Circle().stroke(filled ? Color.clear : Theme.stroke))
+                .frame(width: 44, height: 44)
+                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(filled ? Theme.accent : Theme.card))
+                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(filled ? Color.clear : Theme.stroke))
                 .foregroundStyle(filled ? Theme.onAccent : Theme.text)
         }
         .buttonStyle(PressStyle())
@@ -313,7 +330,7 @@ struct RingView: View {
     var lineWidth: CGFloat = 12
     var body: some View {
         ZStack {
-            Circle().stroke(Theme.card2, lineWidth: lineWidth)
+            Circle().stroke((colors.first ?? Theme.accent).opacity(0.16), lineWidth: lineWidth)
             Circle()
                 .trim(from: 0, to: CGFloat(min(max(progress, 0.001), 1)))
                 .stroke(colors.first ?? Theme.accent, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
@@ -329,20 +346,21 @@ struct MacroBar: View {
     var goal: Double
     var color: Color
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(F.caption).foregroundStyle(Theme.text2)
+        VStack(alignment: .leading, spacing: 7) {
+            Eyebrow(title)
             HStack(alignment: .firstTextBaseline, spacing: 2) {
-                Text(fmt(value)).font(F.number(17)).foregroundStyle(Theme.text)
-                Text("/\(fmt(goal)) г").font(F.caption).foregroundStyle(Theme.text3)
+                Text(fmt(value)).font(F.number(22)).foregroundStyle(Theme.text).contentTransition(.numericText())
+                Text("/\(fmt(goal))").font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.text3)
             }
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
-                    Capsule().fill(Theme.card2)
+                    Capsule().fill(color.opacity(0.16))
                     Capsule().fill(color)
-                        .frame(width: max(4, geo.size.width * CGFloat(min(goal > 0 ? value / goal : 0, 1))))
+                        .frame(width: max(6, geo.size.width * CGFloat(min(goal > 0 ? value / goal : 0, 1))))
+                        .animation(Motion.smooth, value: value)
                 }
             }
-            .frame(height: 5)
+            .frame(height: 6)
         }
     }
 }
@@ -663,9 +681,9 @@ struct PageHeader<Trailing: View>: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                if let subtitle { Text(subtitle).font(F.sub).foregroundStyle(Theme.text2) }
-                Text(title).font(F.display).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.7)
+            VStack(alignment: .leading, spacing: 4) {
+                if let subtitle { Eyebrow(subtitle, color: Theme.accent) }
+                Text(title.uppercased()).font(F.display).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.6)
             }
             Spacer(minLength: 0)
             trailing
@@ -679,11 +697,12 @@ struct SectionLabel: View {
     var title: String
     var trailing: String? = nil
     var body: some View {
-        HStack(spacing: 8) {
-            Text(title).font(F.title).foregroundStyle(Theme.text)
-            Spacer()
-            if let trailing { Text(trailing).font(F.sub).foregroundStyle(Theme.text3) }
+        HStack(spacing: 10) {
+            Text(title.uppercased()).font(.system(size: 13, weight: .heavy)).tracking(1.8).foregroundStyle(Theme.text)
+            Rectangle().fill(Theme.stroke).frame(height: 1)
+            if let trailing { Eyebrow(trailing, color: Theme.text3) }
         }
+        .padding(.top, 8)
     }
 }
 

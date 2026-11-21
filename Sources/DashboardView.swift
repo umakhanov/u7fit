@@ -19,7 +19,7 @@ struct DashboardView: View {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: S.l) {
                     header.appearIn(0)
-                    dayCard.appearIn(1)
+                    hero.appearIn(1)
                     if store.hasPulseData { BodySummaryCard { tab = 4 }.appearIn(2) }
                     quickActions.appearIn(2)
                     coachEntry.appearIn(3)
@@ -70,10 +70,9 @@ struct DashboardView: View {
 
     private var header: some View {
         HStack(alignment: .center, spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(DF.string(Date(), "EEEE, d MMMM").capitalized)
-                    .font(F.sub).foregroundStyle(Theme.text2)
-                Text(store.db.profile.name.isEmpty ? greeting : store.db.profile.name)
+            VStack(alignment: .leading, spacing: 4) {
+                Eyebrow(DF.string(Date(), "EEEE, d MMMM"), color: Theme.accent)
+                Text((store.db.profile.name.isEmpty ? greeting : store.db.profile.name).uppercased())
                     .font(F.display).foregroundStyle(Theme.text)
                     .lineLimit(1).minimumScaleFactor(0.6)
             }
@@ -83,9 +82,9 @@ struct DashboardView: View {
                     Image(systemName: "flame.fill").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.kcal)
                     Text("\(store.workoutStreakDays)").font(F.number(15)).foregroundStyle(Theme.text)
                 }
-                .padding(.horizontal, 12).frame(height: 34)
-                .background(Capsule().fill(Theme.card))
-                .overlay(Capsule().stroke(Theme.stroke))
+                .padding(.horizontal, 12).frame(height: 36)
+                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.card))
+                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Theme.stroke))
             }
             Button { tab = 3 } label: {
                 AvatarView(url: store.db.profile.avatarURL, name: store.db.profile.name.isEmpty ? store.login : store.db.profile.name, size: 44)
@@ -93,6 +92,88 @@ struct DashboardView: View {
             .buttonStyle(.plain)
         }
         .padding(.top, S.s)
+    }
+
+    // MARK: Hero — the day in three rings and one big number
+
+    private var hero: some View {
+        let t = store.totals(on: today)
+        let allow = store.allowance(on: today)
+        let left = allow - t.kcal
+        let st = store.steps(on: today)
+        let foodColor = left >= 0 ? Theme.accent : Theme.bad
+        return VStack(alignment: .leading, spacing: 22) {
+            HStack(alignment: .center, spacing: 20) {
+                TripleRings(values: [t.kcal / max(allow, 1), t.protein / max(store.proteinGoal, 1), st / max(store.stepsGoal, 1)],
+                            colors: [foodColor, Theme.protein, Theme.kcal])
+                    .frame(width: 128, height: 128)
+                VStack(alignment: .leading, spacing: 14) {
+                    legend("Еда", "\(fmt(t.kcal))", "/ \(fmt(allow)) ккал", foodColor)
+                    legend("Белок", "\(fmt(t.protein))", "/ \(fmt(store.proteinGoal)) г", Theme.protein)
+                    legend("Шаги", fmt(st), "/ \(fmt(store.stepsGoal))", Theme.kcal)
+                }
+                Spacer(minLength: 0)
+            }
+            Rectangle().fill(Theme.stroke).frame(height: 1)
+            HStack(alignment: .bottom, spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Eyebrow(left >= 0 ? "Осталось на сегодня" : "Сверх нормы", color: left >= 0 ? Theme.text2 : Theme.bad)
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text(fmt(abs(left)))
+                            .font(F.number(60))
+                            .foregroundStyle(left >= 0 ? Theme.text : Theme.bad)
+                            .contentTransition(.numericText())
+                            .lineLimit(1).minimumScaleFactor(0.6)
+                        Text("ККАЛ").font(.system(size: 13, weight: .heavy)).tracking(1.2).foregroundStyle(Theme.text3)
+                    }
+                }
+                Spacer(minLength: 0)
+                VStack(alignment: .trailing, spacing: 8) {
+                    miniStat("Норма", store.calorieGoal)
+                    miniStat("Сожжено", store.burned(on: today))
+                }
+            }
+            HStack(spacing: S.m) {
+                MacroBar(title: "Белки", value: t.protein, goal: store.proteinGoal, color: Theme.protein)
+                MacroBar(title: "Жиры", value: t.fat, goal: store.fatGoal, color: Theme.fat)
+                MacroBar(title: "Углеводы", value: t.carbs, goal: store.carbsGoal, color: Theme.carbs)
+            }
+        }
+        .padding(22)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Theme.cardFill))
+        .overlay(alignment: .topTrailing) {
+            // faint mountain watermark — the brand, not decoration for its own sake
+            Image("Mark").resizable().scaledToFit().frame(width: 150)
+                .opacity(Theme.isDark ? 0.05 : 0.07)
+                .offset(x: 26, y: -6)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(Theme.cardEdge, lineWidth: 1))
+        .contentShape(Rectangle())
+        .onTapGesture { tab = 1 }
+    }
+
+    private func legend(_ title: String, _ value: String, _ of: String, _ color: Color) -> some View {
+        HStack(alignment: .center, spacing: 10) {
+            RoundedRectangle(cornerRadius: 2).fill(color).frame(width: 4, height: 30)
+            VStack(alignment: .leading, spacing: 1) {
+                Eyebrow(title)
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text(value).font(F.number(22)).foregroundStyle(Theme.text).contentTransition(.numericText())
+                    Text(of).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.text3).lineLimit(1)
+                }
+            }
+        }
+    }
+
+    private func miniStat(_ title: String, _ v: Double) -> some View {
+        VStack(alignment: .trailing, spacing: 0) {
+            Eyebrow(title, color: Theme.text3)
+            Text(fmt(v)).font(F.number(20)).foregroundStyle(Theme.text)
+        }
     }
 
     // MARK: Day card
@@ -351,5 +432,40 @@ struct DashboardView: View {
                 .frame(height: 150)
             }
         }
+    }
+}
+
+
+/// Three concentric progress rings: food, protein, steps.
+struct TripleRings: View {
+    var values: [Double]
+    var colors: [Color]
+    @State private var shown = false
+
+    var body: some View {
+        GeometryReader { g in
+            let side = min(g.size.width, g.size.height)
+            let w = side * 0.105
+            ZStack {
+                ForEach(0..<min(values.count, colors.count), id: \.self) { i in
+                    let inset = CGFloat(i) * (w + side * 0.025)
+                    ZStack {
+                        Circle().stroke(colors[i].opacity(0.16), lineWidth: w)
+                        Circle()
+                            .trim(from: 0, to: shown ? CGFloat(min(max(values[i], 0.002), 1)) : 0.002)
+                            .stroke(colors[i], style: StrokeStyle(lineWidth: w, lineCap: .round))
+                            .rotationEffect(.degrees(-90))
+                    }
+                    .padding(inset + w / 2)
+                }
+            }
+            .frame(width: side, height: side)
+            .animation(Motion.smooth.delay(Motion.reduce ? 0 : 0.15), value: shown)
+            .animation(Motion.smooth, value: values)
+        }
+        .aspectRatio(1, contentMode: .fit)
+        .onAppear { shown = true }
+        .accessibilityElement()
+        .accessibilityLabel("Еда \(Int(min(values.first ?? 0, 9.99) * 100)) процентов нормы")
     }
 }

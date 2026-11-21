@@ -220,7 +220,12 @@ struct WorkoutRow: View {
     var workout: Workout
     var body: some View {
         HStack(spacing: 14) {
-            IconBadge(system: workout.type.icon, color: workout.type.color, size: 40)
+            VStack(spacing: 0) {
+                Text(DF.string(workout.date, "d")).font(F.number(26)).foregroundStyle(Theme.text)
+                Eyebrow(DF.string(workout.date, "MMM").replacingOccurrences(of: ".", with: ""), color: Theme.text3)
+            }
+            .frame(width: 46)
+            RoundedRectangle(cornerRadius: 2).fill(workout.type.color).frame(width: 4, height: 40)
             VStack(alignment: .leading, spacing: 3) {
                 Text(workout.displayTitle).font(F.headline).foregroundStyle(Theme.text).lineLimit(1)
                 Text(workout.summary)
@@ -228,6 +233,11 @@ struct WorkoutRow: View {
                     .lineLimit(1)
             }
             Spacer(minLength: 0)
+            Image(systemName: workout.type.icon)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(workout.type.color)
+                .frame(width: 34, height: 34)
+                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(workout.type.color.opacity(0.14)))
         }
     }
 }

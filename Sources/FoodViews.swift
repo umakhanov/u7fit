@@ -95,6 +95,16 @@ struct FoodView: View {
 
     // MARK: Summary
 
+    private func foodStat(_ title: String, _ v: Double, _ color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Eyebrow(title, color: Theme.text3)
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(fmt(v)).font(F.number(24)).foregroundStyle(color).contentTransition(.numericText())
+                Text("ккал").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.text3)
+            }
+        }
+    }
+
     private var summary: some View {
         let t = store.totals(on: date)
         let burned = store.burned(on: date)
@@ -103,32 +113,27 @@ struct FoodView: View {
         let progress = t.kcal / max(left + t.kcal, 1)
         return Card(padding: S.m + 4) {
             VStack(alignment: .leading, spacing: S.l) {
-                HStack(alignment: .center) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(left >= 0 ? "Можно съесть ещё" : "Сверх нормы").font(F.sub).foregroundStyle(Theme.text2)
-                        HStack(alignment: .firstTextBaseline, spacing: 6) {
-                            Text(fmt(abs(left))).font(F.number(40))
+                HStack(alignment: .center, spacing: 22) {
+                    ZStack {
+                        RingView(progress: progress, colors: [left >= 0 ? Theme.accent : Theme.bad], lineWidth: 13)
+                        VStack(spacing: 0) {
+                            Eyebrow(left >= 0 ? "Ещё" : "Сверх", color: left >= 0 ? Theme.text3 : Theme.bad)
+                            Text(fmt(abs(left))).font(F.number(32))
                                 .foregroundStyle(left >= 0 ? Theme.text : Theme.bad)
                                 .contentTransition(.numericText())
-                            Text("ккал").font(F.sub).foregroundStyle(Theme.text2)
+                                .lineLimit(1).minimumScaleFactor(0.6)
+                            Eyebrow("ккал", color: Theme.text3)
                         }
+                        .padding(.horizontal, 18)
                     }
-                    Spacer()
-                    VStack(alignment: .trailing, spacing: 6) {
-                        line("Съедено", t.kcal)
-                        line("Сожжено", burned)
-                        line("Норма", goal)
+                    .frame(width: 136, height: 136)
+                    VStack(alignment: .leading, spacing: 12) {
+                        foodStat("Съедено", t.kcal, Theme.text)
+                        foodStat("Сожжено", burned, Theme.kcal)
+                        foodStat("Норма", goal, Theme.text2)
                     }
+                    Spacer(minLength: 0)
                 }
-                GeometryReader { g in
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(Theme.card2)
-                        Capsule().fill(left >= 0 ? Theme.accent : Theme.bad)
-                            .frame(width: max(6, g.size.width * CGFloat(min(progress, 1))))
-                            .animation(.spring(response: 0.6), value: progress)
-                    }
-                }
-                .frame(height: 8)
                 if burned > 0 {
                     Text("Сожжено шагами и тренировками: \(fmt(burned)) ккал, к норме добавлено \(fmt(store.bonus(on: date))) — трекеры завышают расход, поэтому не всё.")
                         .font(F.caption).foregroundStyle(Theme.text3).fixedSize(horizontal: false, vertical: true)
