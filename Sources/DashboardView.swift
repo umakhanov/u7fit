@@ -20,6 +20,7 @@ struct DashboardView: View {
                 VStack(alignment: .leading, spacing: S.l) {
                     header
                     dayCard
+                    if store.hasPulseData { BodySummaryCard { tab = 4 } }
                     quickActions
                     coachEntry
                     TasksCard(tab: $tab, onWeight: { showWeight = true }, onFood: { showFood = true })

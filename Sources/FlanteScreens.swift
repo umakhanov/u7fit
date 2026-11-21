@@ -42,23 +42,69 @@ struct FlanteBadge: View {
 }
 
 struct SplashView: View {
-    @State private var appear = false
+    @State private var ring: CGFloat = 0
+    @State private var badge = false
+    @State private var word = false
+    @State private var chips = false
+    @State private var bar: CGFloat = 0
+    private let letters = Array("Flante")
+    private let items = [("fork.knife", "Питание"), ("figure.strengthtraining.traditional", "Тренировки"), ("heart.fill", "Тело")]
+
     var body: some View {
         ZStack {
             Theme.bg.ignoresSafeArea()
-            VStack(spacing: 22) {
-                FlanteBadge(size: 112)
-                    .scaleEffect(appear ? 1 : 0.7)
-                    .opacity(appear ? 1 : 0)
-                Text("Flante")
-                    .font(.system(size: 34, weight: .bold))
-                    .kerning(0.5)
-                    .foregroundStyle(Theme.text)
-                    .opacity(appear ? 1 : 0)
-                    .offset(y: appear ? 0 : 12)
+            VStack(spacing: 26) {
+                ZStack {
+                    Circle().stroke(Theme.card2, lineWidth: 3).frame(width: 156, height: 156)
+                    Circle().trim(from: 0, to: ring)
+                        .stroke(Theme.accent, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                        .frame(width: 156, height: 156)
+                        .rotationEffect(.degrees(-90))
+                    FlanteBadge(size: 104)
+                        .scaleEffect(badge ? 1 : 0.6)
+                        .opacity(badge ? 1 : 0)
+                }
+                HStack(spacing: 1) {
+                    ForEach(Array(letters.enumerated()), id: \.offset) { i, ch in
+                        Text(String(ch))
+                            .font(.system(size: 38, weight: .bold))
+                            .foregroundStyle(Theme.text)
+                            .opacity(word ? 1 : 0)
+                            .offset(y: word ? 0 : 16)
+                            .animation(.spring(response: 0.5, dampingFraction: 0.75).delay(0.25 + Double(i) * 0.05), value: word)
+                    }
+                }
+                HStack(spacing: 8) {
+                    ForEach(Array(items.enumerated()), id: \.offset) { i, it in
+                        HStack(spacing: 6) {
+                            Image(systemName: it.0).font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.accent)
+                            Text(it.1).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.text2)
+                        }
+                        .padding(.horizontal, 12).frame(height: 30)
+                        .background(Capsule().fill(Theme.card))
+                        .overlay(Capsule().stroke(Theme.stroke))
+                        .opacity(chips ? 1 : 0)
+                        .offset(y: chips ? 0 : 10)
+                        .animation(.easeOut(duration: 0.35).delay(0.55 + Double(i) * 0.08), value: chips)
+                    }
+                }
+            }
+            VStack {
+                Spacer()
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Theme.card2).frame(width: 120, height: 3)
+                    Capsule().fill(Theme.accent).frame(width: 120 * bar, height: 3)
+                }
+                .padding(.bottom, 54)
             }
         }
-        .onAppear { withAnimation(.spring(response: 0.7, dampingFraction: 0.7)) { appear = true } }
+        .onAppear {
+            withAnimation(.spring(response: 0.6, dampingFraction: 0.7)) { badge = true }
+            withAnimation(.easeInOut(duration: 0.95)) { ring = 1 }
+            withAnimation(.easeInOut(duration: 1.15)) { bar = 1 }
+            word = true
+            chips = true
+        }
     }
 }
 

@@ -629,6 +629,46 @@ struct PulseSheet: View {
     }
 }
 
+/// Compact summary for the Today screen; opens the «Тело» tab.
+struct BodySummaryCard: View {
+    @EnvironmentObject var store: Store
+    var onOpen: () -> Void
+    var body: some View {
+        let today = Date()
+        let d = store.hrDay(today)
+        let r = store.recovery(today)
+        return Button(action: { haptic(); onOpen() }) {
+            Card {
+                HStack(spacing: S.m) {
+                    ZStack {
+                        RingView(progress: (r ?? 0) / 100, colors: [r.map { PulseUI.recoveryColor($0) } ?? Theme.card2], lineWidth: 7)
+                        Text(r.map { fmt($0) } ?? "—").font(F.number(17)).foregroundStyle(Theme.text)
+                    }
+                    .frame(width: 58, height: 58)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Тело сегодня").font(F.headline).foregroundStyle(Theme.text)
+                        HStack(spacing: 14) {
+                            mini("moon.fill", d?.sleepMin.map { PulseUI.hours($0) } ?? "—")
+                            mini("bolt.fill", store.strain(today).map { fmt($0) } ?? "—")
+                            mini("heart.fill", d.flatMap { $0.rest > 0 ? fmt($0.nightRest ?? $0.rest) : nil } ?? "—")
+                        }
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.text3)
+                }
+            }
+        }
+        .buttonStyle(PressStyle())
+    }
+
+    private func mini(_ icon: String, _ v: String) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: icon).font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.accent)
+            Text(v).font(F.sub.weight(.semibold)).foregroundStyle(Theme.text2)
+        }
+    }
+}
+
 // MARK: - «Тело» tab
 
 struct BodyView: View {
