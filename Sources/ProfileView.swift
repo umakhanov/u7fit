@@ -143,8 +143,8 @@ struct ProfileView: View {
                         Text("Впиши свои цифры — они заменят расчёт. 0 или пусто — считает приложение (сейчас это \(fmt(store.autoKcal)) ккал). Если вписать только калории, БЖУ подстроятся сами. Если вписать белки, жиры и углеводы — калории посчитаются из них.")
                         if store.ownKcalTooLow {
                             Text(store.isTeen
-                                 ? "Меньше \(fmt(store.minKcal)) ккал поставить нельзя: это твой базовый обмен, а до 18 лет организм ещё растёт. Считаю по \(fmt(store.minKcal))."
-                                 : "Меньше \(fmt(store.minKcal)) ккал поставить нельзя — считаю по \(fmt(store.minKcal)).")
+                                 ? "До 18 лет минимум — \(fmt(store.minKcal)) ккал."
+                                 : "Это меньше \(fmt(store.warnKcal)) ккал — очень низкая норма.")
                                 .foregroundStyle(Theme.bad)
                         }
                     }

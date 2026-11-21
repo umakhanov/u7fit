@@ -272,8 +272,9 @@ final class Store: ObservableObject {
         return Nutrition.calories(weight: currentWeight, height: p.heightCm, age: age, sex: p.sex, activity: p.activity, goal: p.goal)
     }
 
-    /// Lowest target the app accepts from manual input: under 18 not below resting metabolism.
-    var minKcal: Double { isTeen ? (bmr / 10).rounded() * 10 : 1200 }
+    /// Manual input: adults may set any number (they only get a warning); under 18 not below resting metabolism.
+    var minKcal: Double { isTeen ? (bmr / 10).rounded() * 10 : 0 }
+    var warnKcal: Double { isTeen ? minKcal : (db.profile.sex == .male ? 1500 : 1200) }
 
     private var ownProtein: Double? { let v = db.profile.customProtein ?? 0; return v > 0 ? v : nil }
     private var ownFat: Double? { let v = db.profile.customFat ?? 0; return v > 0 ? v : nil }
@@ -286,7 +287,7 @@ final class Store: ObservableObject {
         if let p = ownProtein, let f = ownFat, let c = ownCarbs { return ((p * 4 + f * 9 + c * 4) / 10).rounded() * 10 }
         return nil
     }
-    var ownKcalTooLow: Bool { (requestedKcal ?? minKcal) < minKcal }
+    var ownKcalTooLow: Bool { (requestedKcal ?? warnKcal) < warnKcal }
 
     var calorieGoal: Double {
         if let r = requestedKcal { return max(minKcal, r) }
