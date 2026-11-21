@@ -185,8 +185,7 @@ struct AthleteView: View {
                     HStack {
                         Text(r.name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).lineLimit(1)
                         Spacer()
-                        Text("\(fmt(r.weight, 1)) кг").font(.headline).foregroundStyle(Theme.text)
-                        Text("× \(fmt(r.reps))").font(.caption).foregroundStyle(Theme.text3)
+                        Text(r.text).font(.headline).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.8)
                     }
                 }
             }

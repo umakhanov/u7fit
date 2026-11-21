@@ -120,11 +120,11 @@ final class WorkoutSession: ObservableObject {
 
     var nextText: String {
         guard let ex = current, let set = currentSet else { return "Все подходы выполнены" }
-        let w = set.weight > 0 ? " · \(fmt(set.weight, 1)) кг" : ""
+        let what = SetFormat.line(set, SetMode.of(ex.name))
         if restEnd != nil {
-            return "Дальше: \(ex.name), подход \(setIndex + 1), повторений: \(fmt(set.reps))\(w)"
+            return "Дальше: \(ex.name), подход \(setIndex + 1) — \(what)"
         }
-        return "Сейчас подход \(setIndex + 1), повторений: \(fmt(set.reps))\(w)"
+        return "Сейчас подход \(setIndex + 1) — \(what)"
     }
 
     private func scheduleRestEndAlert() {
@@ -253,8 +253,10 @@ struct WorkoutSessionView: View {
                     restView(end)
                 } else {
                     HStack(spacing: 12) {
-                        valueStepper("Повторения", value: set.reps, step: 1, unit: "") { session.updateCurrentSet(reps: $0) }
-                        valueStepper("Вес", value: set.weight, step: 2.5, unit: "кг") { session.updateCurrentSet(weight: $0) }
+                        let mode = SetMode.of(ex.name)
+                        valueStepper(mode == .hold ? "Секунды" : "Повторения", value: set.reps, step: mode == .hold ? 5 : 1, unit: mode == .hold ? "с" : "") { session.updateCurrentSet(reps: $0) }
+                        valueStepper(mode == .weighted ? "Вес" : "Доп. вес", value: set.weight, step: mode == .weighted ? 2.5 : 5, unit: "кг",
+                                     zeroText: mode == .weighted ? nil : "свой вес") { session.updateCurrentSet(weight: $0) }
                     }
                 }
                 Button {
@@ -296,15 +298,18 @@ struct WorkoutSessionView: View {
         }
     }
 
-    private func valueStepper(_ title: String, value: Double, step: Double, unit: String, set: @escaping (Double) -> Void) -> some View {
+    private func valueStepper(_ title: String, value: Double, step: Double, unit: String, zeroText: String? = nil, set: @escaping (Double) -> Void) -> some View {
         VStack(spacing: 8) {
             Text(title).font(.caption).foregroundStyle(Theme.text2)
             HStack(spacing: 8) {
                 Button { haptic(); set(max(0, value - step)) } label: {
                     Image(systemName: "minus").frame(width: 34, height: 34).background(Circle().fill(Theme.card2))
                 }
-                Text(fmt(value, 1) + (unit.isEmpty ? "" : " \(unit)"))
-                    .font(.title3.weight(.heavy)).foregroundStyle(Theme.text).frame(minWidth: 70)
+                Text(value == 0 && zeroText != nil ? zeroText! : (zeroText != nil ? "+" : "") + fmt(value, 1) + (unit.isEmpty ? "" : " \(unit)"))
+                    .font(value == 0 && zeroText != nil ? .subheadline.weight(.bold) : .title3.weight(.heavy))
+                    .foregroundStyle(value == 0 && zeroText != nil ? Theme.text2 : Theme.text)
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                    .frame(minWidth: 70)
                 Button { haptic(); set(value + step) } label: {
                     Image(systemName: "plus").frame(width: 34, height: 34).background(Circle().fill(Theme.card2))
                 }

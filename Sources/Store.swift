@@ -503,23 +503,46 @@ final class Store: ObservableObject {
     /// Days (start of day) on which at least one workout was logged.
     var workoutDays: Set<Date> { Set(db.workouts.map { $0.date.startOfDay }) }
 
-    /// Best weight per exercise (personal records).
-    var records: [(name: String, weight: Double, reps: Double, date: Date)] {
-        var best: [String: (Double, Double, Date)] = [:]
+    /// Personal records: heaviest set for lifts; for pull-ups/push-ups the heaviest extra weight,
+    /// or the most reps if done with body weight only; for holds the longest hold.
+    struct Record { var name: String; var weight: Double; var reps: Double; var date: Date; var mode: SetMode
+        var text: String {
+            switch mode {
+            case .weighted: return "\(fmt(weight, 1)) кг × \(fmt(reps))"
+            case .bodyweight: return weight > 0 ? "+\(fmt(weight, 1)) кг × \(fmt(reps))" : "\(fmt(reps)) раз"
+            case .hold: return weight > 0 ? "\(fmt(reps)) сек · +\(fmt(weight, 1)) кг" : "\(fmt(reps)) сек"
+            }
+        }
+    }
+
+    var records: [Record] {
+        var best: [String: Record] = [:]
+        let custom = db.customExercises ?? []
+        func better(_ a: Record, than b: Record) -> Bool {
+            switch a.mode {
+            case .weighted: return a.weight > b.weight || (a.weight == b.weight && a.reps > b.reps)
+            case .bodyweight, .hold:
+                if a.weight != b.weight { return a.weight > b.weight }
+                return a.reps > b.reps
+            }
+        }
         for w in db.workouts {
             for ex in w.exercises {
-                for s in ex.sets where s.weight > 0 {
-                    let key = ex.name.trimmingCharacters(in: .whitespaces)
-                    if let cur = best[key.lowercased()], cur.0 >= s.weight { continue }
-                    best[key.lowercased()] = (s.weight, s.reps, w.date)
-                    _ = key
+                let key = ex.name.lowercased().trimmingCharacters(in: .whitespaces)
+                guard !key.isEmpty else { continue }
+                let mode = SetMode.of(ex.name, custom: custom)
+                for s in ex.sets where (mode == .weighted ? s.weight > 0 : s.reps > 0) {
+                    let r = Record(name: ex.name, weight: s.weight, reps: s.reps, date: w.date, mode: mode)
+                    if let cur = best[key], !better(r, than: cur) { continue }
+                    best[key] = r
                 }
             }
         }
-        var names: [String: String] = [:]
-        for w in db.workouts { for ex in w.exercises { names[ex.name.lowercased().trimmingCharacters(in: .whitespaces)] = ex.name } }
-        return best.map { (names[$0.key] ?? $0.key, $0.value.0, $0.value.1, $0.value.2) }
-            .sorted { $0.weight > $1.weight }
+        // lifts first (heaviest on top), then bodyweight records
+        return best.values.sorted {
+            if ($0.mode == .weighted) != ($1.mode == .weighted) { return $0.mode == .weighted }
+            return $0.mode == .weighted ? $0.weight > $1.weight : ($0.weight, $0.reps) > ($1.weight, $1.reps)
+        }
     }
 
     /// Average weekly weight change over the last 30 days (kg/week).

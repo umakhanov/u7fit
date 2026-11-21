@@ -470,6 +470,7 @@ struct ExerciseLogSheet: View {
     @State private var loaded = false
 
     private var group: MuscleGroup? { ExerciseLibrary.group(for: name, custom: store.db.customExercises ?? []) }
+    private var mode: SetMode { SetMode.of(name, custom: store.db.customExercises ?? []) }
 
     private var planLine: String? {
         guard let n = plannedSets, n > 0 else { return nil }
@@ -503,32 +504,20 @@ struct ExerciseLogSheet: View {
                             HStack {
                                 Eyebrow("Записать подходы")
                                 Spacer()
-                                if let last = store.lastSets(for: name), let first = last.first {
-                                    Text("в прошлый раз \(fmt(first.reps))×\(fmt(first.weight, 1)) кг")
-                                        .font(F.caption).foregroundStyle(Theme.text3)
+                                if let last = store.lastSets(for: name), !last.isEmpty {
+                                    Text("в прошлый раз \(SetFormat.summary(last, mode))")
+                                        .font(F.caption).foregroundStyle(Theme.text3).lineLimit(1)
                                 }
                             }
-                            HStack(spacing: 10) {
-                                Text("№").frame(width: 24)
-                                Text("раз").frame(width: 70)
-                                Text("вес, кг").frame(width: 80)
-                                Spacer()
-                            }
-                            .font(F.caption).foregroundStyle(Theme.text3)
+                            SetColumns(mode: mode, repsWidth: 66, weightWidth: 78)
                             ForEach($sets) { $s in
                                 HStack(spacing: 10) {
                                     Text("\((sets.firstIndex(where: { $0.id == s.id }) ?? 0) + 1)").font(.caption.weight(.bold))
                                         .frame(width: 24, height: 24)
                                         .background(Circle().fill(Theme.card2))
-                                    DecimalField(placeholder: "повт.", value: $s.reps, integer: true)
-                                        .multilineTextAlignment(.center)
-                                        .frame(width: 70).padding(.vertical, 8)
-                                        .background(RoundedRectangle(cornerRadius: 10).fill(Theme.card2))
-                                    DecimalField(placeholder: "0", value: $s.weight)
-                                        .multilineTextAlignment(.center)
-                                        .frame(width: 80).padding(.vertical, 8)
-                                        .background(RoundedRectangle(cornerRadius: 10).fill(Theme.card2))
-                                    Spacer()
+                                    SetFields(mode: mode, set: $s, bodyWeight: store.currentWeight,
+                                              wholeBody: SetMode.liftsWholeBody(name), repsWidth: 66, weightWidth: 78, vPad: 8)
+                                    Spacer(minLength: 0)
                                     Button {
                                         let id = s.id
                                         withAnimation(Motion.snappy) { sets.removeAll { $0.id == id } }
@@ -547,6 +536,7 @@ struct ExerciseLogSheet: View {
                                 Label("Подход", systemImage: "plus").font(F.sub.weight(.semibold)).foregroundStyle(Theme.accent)
                             }
                             .buttonStyle(.plain)
+                            SetModeHint(mode: mode, bodyWeight: store.currentWeight, hasWeighIn: !store.sortedWeights.isEmpty)
                         }
                     }
                 }

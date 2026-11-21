@@ -371,12 +371,7 @@ struct CoachView: View {
     }
 
     private func summary(_ ex: ExerciseEntry) -> String {
-        guard let first = ex.sets.first else { return "" }
-        let same = ex.sets.allSatisfy { $0.reps == first.reps && $0.weight == first.weight }
-        if same {
-            return "\(ex.sets.count)×\(fmt(first.reps))" + (first.weight > 0 ? " · \(fmt(first.weight, 1)) кг" : "")
-        }
-        return ex.sets.map { "\(fmt($0.reps))" + ($0.weight > 0 ? "×\(fmt($0.weight, 1))" : "") }.joined(separator: ", ")
+        SetFormat.summary(ex.sets, SetMode.of(ex.name, custom: store.db.customExercises ?? []))
     }
 
     // MARK: Input

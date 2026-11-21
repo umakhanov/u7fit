@@ -313,20 +313,29 @@ struct WorkoutDetailView: View {
                                     ExerciseVisual(name: ex.name, size: 46, corner: 11)
                                     Text(ex.name).font(.headline)
                                     Spacer()
-                                    if ex.volume > 0 {
-                                        Text("\(fmt(ex.volume)) кг").font(.caption.weight(.semibold)).foregroundStyle(Theme.accent)
+                                    let mode = SetMode.of(ex.name, custom: store.db.customExercises ?? [])
+                                    if let t = SetFormat.total(ex.sets, mode) {
+                                        Text(t).font(.caption.weight(.semibold)).foregroundStyle(Theme.accent)
                                     }
                                 }
+                                let mode = SetMode.of(ex.name, custom: store.db.customExercises ?? [])
                                 ForEach(Array(ex.sets.enumerated()), id: \.element.id) { i, s in
                                     HStack {
                                         Text("\(i + 1)")
                                             .font(.caption.weight(.bold))
                                             .frame(width: 24, height: 24)
                                             .background(Circle().fill(Theme.card2))
-                                        Text("\(fmt(s.reps)) повт.").font(.subheadline)
+                                        Text(mode == .hold ? "\(fmt(s.reps)) сек" : mode == .bodyweight ? "\(fmt(s.reps)) раз" : "\(fmt(s.reps)) повт.")
+                                            .font(.subheadline)
                                         Spacer()
                                         if s.weight > 0 {
-                                            Text("\(fmt(s.weight, 1)) кг").font(.subheadline.weight(.semibold))
+                                            Text(mode == .weighted ? "\(fmt(s.weight, 1)) кг" : "+\(fmt(s.weight, 1)) кг")
+                                                .font(.subheadline.weight(.semibold))
+                                            if mode == .bodyweight && SetMode.liftsWholeBody(ex.name) {
+                                                Text("= \(fmt(store.currentWeight + s.weight, 1))").font(.caption).foregroundStyle(Theme.text3)
+                                            }
+                                        } else if mode == .bodyweight {
+                                            Text("свой вес").font(.subheadline).foregroundStyle(Theme.text3)
                                         }
                                     }
                                 }
@@ -483,36 +492,23 @@ struct EditWorkoutSheet: View {
                                 .onTapGesture { if !ex.name.isEmpty { infoName = ex.name } }
                             TextField("Упражнение", text: $ex.name).font(.headline)
                         }
-                        HStack(spacing: 10) {
-                            Text("№").frame(width: 24)
-                            Text("раз").frame(width: 60)
-                            Text("").frame(width: 10)
-                            Text("вес").frame(width: 70)
-                            Spacer()
-                        }
-                        .font(F.caption).foregroundStyle(Theme.text3)
+                        let mode = SetMode.of(ex.name, custom: store.db.customExercises ?? [])
+                        SetColumns(mode: mode)
                         ForEach($ex.sets) { $s in
                             HStack(spacing: 10) {
                                 Text("\((ex.sets.firstIndex(where: { $0.id == s.id }) ?? 0) + 1)")
                                     .font(.caption.weight(.bold))
                                     .frame(width: 24, height: 24)
                                     .background(Circle().fill(Theme.card2))
-                                DecimalField(placeholder: "повт.", value: $s.reps, integer: true)
-                                    .multilineTextAlignment(.center)
-                                    .frame(width: 60)
-                                    .padding(.vertical, 6)
-                                    .background(RoundedRectangle(cornerRadius: 10).fill(Theme.card2))
-                                Text("×").foregroundStyle(Theme.text2)
-                                DecimalField(placeholder: "кг", value: $s.weight)
-                                    .multilineTextAlignment(.center)
-                                    .frame(width: 70)
-                                    .padding(.vertical, 6)
-                                    .background(RoundedRectangle(cornerRadius: 10).fill(Theme.card2))
-                                Text("кг").foregroundStyle(Theme.text2)
-                                Spacer()
+                                SetFields(mode: mode, set: $s, bodyWeight: store.currentWeight,
+                                          wholeBody: SetMode.liftsWholeBody(ex.name), vPad: 6)
+                                Spacer(minLength: 0)
                             }
                         }
                         .onDelete { ex.sets.remove(atOffsets: $0) }
+                        if mode != .weighted {
+                            SetModeHint(mode: mode, bodyWeight: store.currentWeight, hasWeighIn: !store.sortedWeights.isEmpty)
+                        }
                         HStack {
                             Button {
                                 haptic()

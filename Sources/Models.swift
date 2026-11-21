@@ -341,7 +341,9 @@ struct ExerciseEntry: Codable, Identifiable, Hashable {
     var id = UUID()
     var name: String
     var sets: [WorkoutSet] = [WorkoutSet()]
-    var volume: Double { sets.reduce(0) { $0 + $1.reps * $1.weight } }
+    /// Tonnage of barbell/dumbbell/machine work. Pull-ups, push-ups and holds don't count here:
+    /// their weight field is only the extra weight on a belt.
+    var volume: Double { SetMode.of(name) == .weighted ? sets.reduce(0) { $0 + $1.reps * $1.weight } : 0 }
 }
 
 struct Workout: Codable, Identifiable, Hashable {
