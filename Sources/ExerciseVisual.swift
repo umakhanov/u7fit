@@ -12,90 +12,235 @@ enum ExercisePhotos {
         "Бабочка (пек-дек)": "Butterfly",
         "Бег": "Running_Treadmill",
         "Беговая дорожка": "Jogging_Treadmill",
+        "Боковая планка": "Side_Bridge",
         "Болгарские сплит-приседания": "Split_Squat_with_Dumbbells",
+        "Брусья в тренажёре": "Dip_Machine",
+        "Велосипед": "Air_Bike",
         "Велотренажёр": "Bicycling_Stationary",
+        "Велотренажёр лёжа": "Recumbent_Bike",
+        "Верхняя тяга в рычажном тренажёре": "Leverage_High_Row",
         "Выпады": "Bodyweight_Walking_Lunge",
+        "Выпады в Смите": "Smith_Single-Leg_Split_Squat",
+        "Выпады в прыжке": "Split_Jump",
+        "Выпады назад": "Dumbbell_Rear_Lunge",
         "Выпады с гантелями": "Dumbbell_Lunges",
+        "Выпады со штангой": "Barbell_Lunge",
+        "Выпады со штангой в ходьбе": "Barbell_Walking_Lunge",
         "Выпрыгивания из приседа": "Freehand_Jump_Squat",
         "Выход силой": "Muscle_Up",
         "Гакк-приседания": "Hack_Squat",
         "Гиперэкстензия": "Hyperextensions_Back_Extensions",
+        "Гиперэкстензия на ягодицы": "Hyperextensions_Back_Extensions",
+        "Глют-хам подъём": "Glute_Ham_Raise",
+        "Гоблет-приседания": "Goblet_Squat",
         "Гребной тренажёр": "Rowing_Stationary",
+        "Гусеница": "Inchworm",
+        "Доброе утро": "Good_Morning",
+        "Драг-сгибания": "Drag_Curl",
+        "Дровосек в кроссовере": "Standing_Cable_Wood_Chop",
+        "Жим Арнольда": "Arnold_Dumbbell_Press",
+        "Жим Паллофа": "Pallof_Press",
+        "Жим Тейта": "Tate_Press",
+        "Жим в Смите": "Smith_Machine_Bench_Press",
+        "Жим в Смите на наклонной": "Smith_Machine_Incline_Bench_Press",
+        "Жим в Смите сидя": "Smith_Machine_Overhead_Shoulder_Press",
+        "Жим в кроссовере стоя": "Cable_Chest_Press",
+        "Жим в рычажном тренажёре": "Leverage_Chest_Press",
         "Жим в тренажёре на грудь": "Machine_Bench_Press",
+        "Жим в тренажёре на плечи": "Machine_Shoulder_Military_Press",
         "Жим гантелей лёжа": "Dumbbell_Bench_Press",
         "Жим гантелей на наклонной": "Incline_Dumbbell_Press",
+        "Жим гантелей на наклонной вниз": "Decline_Dumbbell_Bench_Press",
         "Жим гантелей сидя": "Seated_Dumbbell_Press",
+        "Жим гантелей хватом молот": "Dumbbell_Bench_Press_with_Neutral_Grip",
         "Жим лёжа": "Barbell_Bench_Press_-_Medium_Grip",
+        "Жим лёжа на наклонной вниз": "Decline_Barbell_Bench_Press",
+        "Жим лёжа широким хватом": "Wide-Grip_Barbell_Bench_Press",
         "Жим на наклонной скамье": "Barbell_Incline_Bench_Press_-_Medium_Grip",
         "Жим ногами": "Leg_Press",
+        "Жим ногами узкой постановкой": "Narrow_Stance_Leg_Press",
         "Жим стоя": "Standing_Military_Press",
         "Жим стоя (армейский)": "Standing_Military_Press",
         "Жим узким хватом": "Close-Grip_Barbell_Bench_Press",
+        "Жим узким хватом в Смите": "Smith_Machine_Close-Grip_Bench_Press",
+        "Жим штанги сидя": "Seated_Barbell_Military_Press",
+        "Зашагивания на скамью с гантелями": "Dumbbell_Step_Ups",
         "Зашагивания на тумбу": "Dumbbell_Step_Ups",
+        "Звёздные прыжки": "Star_Jump",
+        "Канаты": "Battling_Ropes",
+        "Концентрированные сгибания": "Concentration_Curls",
+        "Косые скручивания": "Oblique_Crunches",
+        "Лазание по канату": "Rope_Climb",
+        "Лестница-эскалатор": "Step_Mill",
+        "Махи в кроссовере в сторону": "Cable_Seated_Lateral_Raise",
         "Махи в наклоне": "Seated_Bent-Over_Rear_Delt_Raise",
         "Махи гантелями в стороны": "Side_Lateral_Raise",
+        "Махи гирей": "One-Arm_Kettlebell_Swings",
+        "Махи лёжа на заднюю дельту": "Dumbbell_Lying_Rear_Lateral_Raise",
+        "Махи ногами лёжа": "Flutter_Kicks",
+        "Махи ногой назад на четвереньках": "Glute_Kickback",
         "Молотки": "Hammer_Curls",
+        "Молотки на блоке с канатом": "Cable_Hammer_Curls_-_Rope_Attachment",
+        "Молотки на наклонной скамье": "Incline_Hammer_Curls",
+        "Мёртвый жук": "Dead_Bug",
+        "Негативные подтягивания": "Pullups",
+        "Ножницы": "Scissor_Kick",
         "Обратные отжимания от скамьи": "Bench_Dips",
+        "Обратные разведения в пек-деке": "Reverse_Machine_Flyes",
+        "Обратные сгибания запястий": "Palms-Down_Wrist_Curl_Over_A_Bench",
+        "Обратные сгибания с гантелями": "Standing_Dumbbell_Reverse_Curl",
+        "Обратные сгибания со штангой": "Reverse_Barbell_Curl",
+        "Обратные скручивания": "Reverse_Crunch",
+        "Обратные скручивания на скамье": "Decline_Reverse_Crunch",
+        "Ослиные подъёмы на носки": "Donkey_Calf_Raises",
         "Отведение ноги в кроссовере": "One-Legged_Cable_Kickback",
         "Отжимания": "Pushups",
         "Отжимания в стойке на руках": "Handstand_Push-Ups",
         "Отжимания на брусьях": "Dips_-_Chest_Version",
+        "Отжимания на брусьях с весом": "Dips_-_Chest_Version",
+        "Отжимания на одной руке": "Single-Arm_Push-Up",
+        "Отжимания с ногами на возвышении": "Decline_Push-Up",
+        "Отжимания с переходом в боковую планку": "Push_Up_to_Side_Plank",
+        "Отжимания с упором на скамью": "Incline_Push-Up",
         "Отжимания с хлопком": "Plyo_Push-up",
         "Отжимания с широкой постановкой": "Push-Up_Wide",
+        "Отжимания узким хватом": "Pushups_Close_and_Wide_Hand_Positions",
         "Пайк-отжимания": "Decline_Push-Up",
+        "Паучьи сгибания": "Spider_Curl",
         "Пистолетик": "Kettlebell_Pistol_Squat",
         "Планка": "Plank",
         "Планка на локтях": "Plank",
         "Подтягивания": "Pullups",
+        "Подтягивания в гравитроне": "Band_Assisted_Pull-Up",
+        "Подтягивания нейтральным хватом": "V-Bar_Pullup",
         "Подтягивания обратным хватом": "Chin-Up",
+        "Подтягивания с весом": "Weighted_Pull_Ups",
+        "Подтягивания узким обратным хватом": "Chin-Up",
         "Подтягивания широким хватом": "Wide-Grip_Rear_Pull-Up",
+        "Подъём блина перед собой": "Front_Plate_Raise",
         "Подъём гантелей на бицепс": "Dumbbell_Bicep_Curl",
+        "Подъём гантелей перед собой": "Front_Dumbbell_Raise",
+        "Подъём коленей на брусьях": "Knee_Hip_Raise_On_Parallel_Bars",
+        "Подъём корпуса": "Sit-Up",
         "Подъём на бицепс": "Barbell_Curl",
         "Подъём ног в висе": "Hanging_Leg_Raise",
         "Подъём ног к перекладине": "Hanging_Leg_Raise",
+        "Подъём ног лёжа на скамье": "Flat_Bench_Lying_Leg_Raise",
+        "Подъём таза с паузой": "Butt_Lift_Bridge",
         "Подъём штанги на бицепс": "Barbell_Curl",
         "Подъёмы на носки": "Standing_Calf_Raises",
+        "Подъёмы на носки в Смите": "Smith_Machine_Calf_Raise",
+        "Подъёмы на носки в жиме ногами": "Calf_Press_On_The_Leg_Press_Machine",
+        "Подъёмы на носки на одной ноге": "Calf_Raise_On_A_Dumbbell",
         "Подъёмы на носки сидя": "Seated_Calf_Raise",
         "Подъёмы на носки стоя": "Standing_Calf_Raises",
+        "Ползание медведем": "Bear_Crawl_Sled_Drags",
         "Приседания": "Bodyweight_Squat",
+        "Приседания Зерчера": "Zercher_Squats",
+        "Приседания в Смите": "Smith_Machine_Squat",
+        "Приседания на одной ноге к скамье": "Single-Leg_High_Box_Squat",
+        "Приседания на ящик": "Box_Squat",
+        "Приседания плие с гантелью": "Plie_Dumbbell_Squat",
+        "Приседания с гантелями": "Dumbbell_Squat",
         "Приседания со штангой": "Barbell_Squat",
         "Прогулка фермера": "Farmers_Walk",
+        "Протяжка саней": "Sled_Drag_-_Harness",
+        "Прыжки лягушкой": "Frog_Hops",
         "Прыжки на тумбу": "Front_Box_Jump",
         "Прыжок в длину": "Standing_Long_Jump",
         "Пуловер в блоке": "Straight-Arm_Pulldown",
+        "Пуловер на блоке с канатом": "Rope_Straight-Arm_Pulldown",
+        "Пуловер с гантелью": "Straight-Arm_Dumbbell_Pullover",
         "Разведение ног в тренажёре": "Thigh_Abductor",
         "Разведения гантелей": "Dumbbell_Flyes",
+        "Разведения на наклонной скамье": "Incline_Dumbbell_Flyes",
+        "Разгибание гантели в наклоне": "Tricep_Dumbbell_Kickback",
         "Разгибание из-за головы": "Standing_Dumbbell_Triceps_Extension",
         "Разгибания на блоке": "Triceps_Pushdown",
+        "Разгибания на блоке обратным хватом": "Reverse_Grip_Triceps_Pushdown",
+        "Разгибания на перекладине": "Body_Tricep_Press",
         "Разгибания ног": "Leg_Extensions",
+        "Разгибания одной рукой на блоке": "Cable_One_Arm_Tricep_Extension",
+        "Разгибания с канатом": "Triceps_Pushdown_-_Rope_Attachment",
+        "Разгибания с канатом из-за головы": "Cable_Rope_Overhead_Triceps_Extension",
+        "Ролик для запястий": "Wrist_Roller",
+        "Ролик для пресса": "Ab_Roller",
         "Румынская тяга": "Romanian_Deadlift",
+        "Румынская тяга с гантелями": "Stiff-Legged_Dumbbell_Deadlift",
         "Русские скручивания": "Russian_Twist",
+        "Сведение ног в тренажёре": "Thigh_Adductor",
         "Сведения в кроссовере": "Cable_Crossover",
+        "Сведения в кроссовере на наклонной": "Incline_Cable_Flye",
+        "Сведения в кроссовере снизу вверх": "Low_Cable_Crossover",
+        "Сгибания Зоттмана": "Zottman_Curl",
         "Сгибания в блоке": "Cable_Preacher_Curl",
+        "Сгибания в кроссовере над головой": "Overhead_Cable_Curl",
+        "Сгибания в тренажёре": "Machine_Bicep_Curl",
         "Сгибания запястий": "Palms-Up_Barbell_Wrist_Curl_Over_A_Bench",
+        "Сгибания запястий за спиной": "Standing_Palms-Up_Barbell_Behind_The_Back_Wrist_Curl",
+        "Сгибания запястий на блоке": "Cable_Wrist_Curl",
+        "Сгибания на наклонной скамье": "Incline_Dumbbell_Curl",
         "Сгибания на скамье Скотта": "Preacher_Curl",
         "Сгибания ног": "Lying_Leg_Curls",
         "Сгибания ног лёжа": "Lying_Leg_Curls",
+        "Сгибания ног на фитболе": "Ball_Leg_Curl",
         "Сгибания ног сидя": "Seated_Leg_Curl",
+        "Сгибания ног стоя": "Standing_Leg_Curl",
+        "Сгибания с EZ-грифом": "EZ-Bar_Curl",
+        "Сисси-приседания": "Weighted_Sissy_Squat",
         "Скакалка": "Rope_Jumping",
+        "Скалолаз": "Mountain_Climbers",
+        "Скандинавские сгибания": "Natural_Glute_Ham_Raise",
+        "Складной нож": "Jackknife_Sit-Up",
         "Скручивания": "Crunches",
+        "Скручивания в тренажёре": "Ab_Crunch_Machine",
         "Скручивания на блоке": "Cable_Crunch",
+        "Скручивания на наклонной скамье": "Decline_Crunch",
+        "Сплит-приседания": "Split_Squats",
         "Спринт в горку": "Wind_Sprints",
         "Становая тяга": "Barbell_Deadlift",
+        "Становая тяга на одной ноге с гирей": "Kettlebell_One-Legged_Deadlift",
+        "Становая тяга на прямых ногах": "Stiff-Legged_Barbell_Deadlift",
+        "Становая тяга с плинтов": "Rack_Pulls",
+        "Становая тяга сумо": "Sumo_Deadlift",
+        "Степпер": "Stairmaster",
         "Стойка на руках": "Handstand_Push-Ups",
+        "Супермен": "Superman",
+        "Толкание саней": "Sled_Push",
+        "Трастеры с гирей": "Kettlebell_Thruster",
+        "Тяга Пендлея": "Bent_Over_Barbell_Row",
         "Тяга Т-грифа": "T-Bar_Row_with_Handle",
+        "Тяга блока снизу вверх по диагонали": "Standing_Cable_Lift",
+        "Тяга в рычажном тренажёре": "Leverage_Iso_Row",
         "Тяга верхнего блока": "Wide-Grip_Lat_Pulldown",
+        "Тяга верхнего блока обратным хватом": "Underhand_Cable_Pulldowns",
+        "Тяга верхнего блока узким хватом": "Close-Grip_Front_Lat_Pulldown",
+        "Тяга верхнего блока широким хватом": "Wide-Grip_Lat_Pulldown",
+        "Тяга гантелей лёжа на наклонной": "Dumbbell_Incline_Row",
         "Тяга гантели одной рукой": "One-Arm_Dumbbell_Row",
         "Тяга к подбородку": "Upright_Barbell_Row",
+        "Тяга каната между ног": "Pull_Through",
         "Тяга нижнего блока": "Seated_Cable_Rows",
+        "Тяга нижнего блока к подбородку": "Upright_Cable_Row",
+        "Тяга нижнего блока одной рукой": "Seated_One-arm_Cable_Pulley_Rows",
         "Тяга штанги в наклоне": "Bent_Over_Barbell_Row",
+        "Тяга штанги обратным хватом": "Reverse_Grip_Bent-Over_Rows",
+        "Удержание блинов": "Plate_Pinch",
         "Французский жим": "Lying_Triceps_Press",
+        "Французский жим с EZ-грифом": "EZ-Bar_Skullcrusher",
+        "Французский жим с гантелями": "Lying_Dumbbell_Tricep_Extension",
         "Фронтальные приседания": "Front_Barbell_Squat",
         "Шраги": "Barbell_Shrug",
+        "Шраги в Смите": "Smith_Machine_Behind_the_Back_Shrug",
+        "Шраги в тренажёре": "Leverage_Shrug",
+        "Шраги на блоке": "Cable_Shrugs",
         "Шраги с гантелями": "Dumbbell_Shrug",
+        "Шраги со штангой за спиной": "Barbell_Shrug_Behind_The_Back",
         "Эллипс": "Elliptical_Trainer",
         "Ягодичный мост": "Butt_Lift_Bridge",
-        "Ягодичный мост со штангой": "Barbell_Hip_Thrust"
+        "Ягодичный мост на одной ноге": "Single_Leg_Glute_Bridge",
+        "Ягодичный мост со штангой": "Barbell_Hip_Thrust",
+        "Ягодичный мост со штангой на скамье": "Barbell_Hip_Thrust"
     ]
 
     static func id(for name: String) -> String? {
@@ -260,5 +405,157 @@ struct CachedPhoto: View {
             let img = await ImageMemo.shared.load(url)
             withAnimation(.easeOut(duration: 0.2)) { image = img }
         }
+    }
+}
+
+
+// MARK: - Exercise card with logging (opened from the coach's plan)
+
+struct ExerciseLogSheet: View {
+    @EnvironmentObject var store: Store
+    @Environment(\.dismiss) private var dismiss
+    var name: String
+    var detail: String? = nil
+    var plannedSets: Int? = nil
+    var plannedReps: String? = nil
+    var rest: String? = nil
+
+    @State private var sets: [WorkoutSet] = []
+    @State private var saved = false
+    @State private var loaded = false
+
+    private var group: MuscleGroup? { ExerciseLibrary.group(for: name, custom: store.db.customExercises ?? []) }
+
+    private var planLine: String? {
+        guard let n = plannedSets, n > 0 else { return nil }
+        var t = "План тренера: \(n) × \(plannedReps ?? "—")"
+        if let r = rest, !r.isEmpty { t += " · отдых \(r)" }
+        return t
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: S.l) {
+                    GeometryReader { g in
+                        ExerciseVisual(name: name, group: group, size: g.size.width, corner: S.radius, animate: true)
+                    }
+                    .aspectRatio(1.5, contentMode: .fit)
+
+                    VStack(alignment: .leading, spacing: 6) {
+                        if let g = group { Eyebrow(g.title, color: Theme.accent) }
+                        Text(name).font(F.title).foregroundStyle(Theme.text)
+                        if let planLine { Text(planLine).font(F.sub.weight(.semibold)).foregroundStyle(Theme.text) }
+                        if let d = detail, !d.isEmpty {
+                            Text(d).font(F.sub).foregroundStyle(Theme.text2).fixedSize(horizontal: false, vertical: true)
+                        }
+                        Text("На фото — начало и конец движения, они сменяют друг друга.")
+                            .font(F.caption).foregroundStyle(Theme.text3)
+                    }
+
+                    Card {
+                        VStack(alignment: .leading, spacing: 12) {
+                            HStack {
+                                Eyebrow("Записать подходы")
+                                Spacer()
+                                if let last = store.lastSets(for: name), let first = last.first {
+                                    Text("в прошлый раз \(fmt(first.reps))×\(fmt(first.weight, 1)) кг")
+                                        .font(F.caption).foregroundStyle(Theme.text3)
+                                }
+                            }
+                            HStack(spacing: 10) {
+                                Text("№").frame(width: 24)
+                                Text("раз").frame(width: 70)
+                                Text("вес, кг").frame(width: 80)
+                                Spacer()
+                            }
+                            .font(F.caption).foregroundStyle(Theme.text3)
+                            ForEach($sets) { $s in
+                                HStack(spacing: 10) {
+                                    Text("\((sets.firstIndex(where: { $0.id == s.id }) ?? 0) + 1)").font(.caption.weight(.bold))
+                                        .frame(width: 24, height: 24)
+                                        .background(Circle().fill(Theme.card2))
+                                    DecimalField(placeholder: "повт.", value: $s.reps, integer: true)
+                                        .multilineTextAlignment(.center)
+                                        .frame(width: 70).padding(.vertical, 8)
+                                        .background(RoundedRectangle(cornerRadius: 10).fill(Theme.card2))
+                                    DecimalField(placeholder: "0", value: $s.weight)
+                                        .multilineTextAlignment(.center)
+                                        .frame(width: 80).padding(.vertical, 8)
+                                        .background(RoundedRectangle(cornerRadius: 10).fill(Theme.card2))
+                                    Spacer()
+                                    Button {
+                                        let id = s.id
+                                        withAnimation(Motion.snappy) { sets.removeAll { $0.id == id } }
+                                    } label: {
+                                        Image(systemName: "minus.circle").font(.system(size: 18)).foregroundStyle(Theme.text3)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel("Убрать подход")
+                                }
+                            }
+                            Button {
+                                haptic()
+                                let last = sets.last ?? WorkoutSet()
+                                withAnimation(Motion.snappy) { sets.append(WorkoutSet(reps: last.reps, weight: last.weight)) }
+                            } label: {
+                                Label("Подход", systemImage: "plus").font(F.sub.weight(.semibold)).foregroundStyle(Theme.accent)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+                .padding(S.page)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .background(AppBackground())
+            .safeAreaInset(edge: .bottom) {
+                PrimaryButton(title: saved ? "Записано" : "Записать в тренировку", icon: saved ? "checkmark" : "plus",
+                              enabled: !saved && sets.contains { $0.reps > 0 || $0.weight > 0 }) { save() }
+                    .padding(.horizontal, S.page).padding(.vertical, S.s)
+                    .background(Theme.bg)
+            }
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Закрыть") { dismiss() } } }
+            .keyboardDoneButton()
+            .onAppear(perform: prefill)
+        }
+        .presentationDetents([.large])
+        .preferredColorScheme(Theme.isDark ? .dark : .light)
+    }
+
+    private func prefill() {
+        guard !loaded else { return }
+        loaded = true
+        let last = store.lastSets(for: name) ?? []
+        let n = max(1, min(plannedSets ?? (last.isEmpty ? 3 : last.count), 10))
+        let reps = Double(plannedReps.flatMap { r in r.split(whereSeparator: { !$0.isNumber }).first.flatMap { Int($0) } } ?? 0)
+        sets = (0..<n).map { i in
+            let prev = i < last.count ? last[i] : last.last
+            return WorkoutSet(reps: reps > 0 ? reps : (prev?.reps ?? 10), weight: prev?.weight ?? 0)
+        }
+    }
+
+    /// Adds the exercise to today's strength workout, or starts one.
+    private func save() {
+        let done = sets.filter { $0.reps > 0 || $0.weight > 0 }
+        guard !done.isEmpty else { return }
+        let entry = ExerciseEntry(name: name, sets: done)
+        if var w = store.db.workouts
+            .filter({ Calendar.current.isDateInToday($0.date) && $0.type == .strength && $0.manual != true && $0.timed != true })
+            .max(by: { $0.date < $1.date }) {
+            w.exercises.append(entry)
+            w.durationMin = store.estimateMinutes(w.exercises)
+            w.calories = store.estimateCalories(type: .strength, minutes: w.durationMin)
+            store.upsertWorkout(w)
+        } else {
+            var w = Workout(date: Date(), type: .strength, title: "", durationMin: 0, calories: 0, exercises: [entry])
+            w.durationMin = store.estimateMinutes(w.exercises)
+            w.calories = store.estimateCalories(type: .strength, minutes: w.durationMin)
+            store.upsertWorkout(w)
+        }
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        withAnimation(Motion.snappy) { saved = true }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { dismiss() }
     }
 }

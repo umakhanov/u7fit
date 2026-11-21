@@ -12,6 +12,7 @@ struct CoachView: View {
     @State private var thinking = false
     @State private var editWorkout: Workout? = nil
     @State private var editMessageID: UUID? = nil
+    @State private var planPick: PlanPick? = nil
     @FocusState private var focused: Bool
 
     private let suggestions: [(String, String)] = [
@@ -58,6 +59,10 @@ struct CoachView: View {
             }
             if let d = AppNav.shared.coachDraft { AppNav.shared.coachDraft = nil; send(d) }
             if let p = AppNav.shared.coachPrefill { AppNav.shared.coachPrefill = nil; input = p; focused = true }
+        }
+        .sheet(item: $planPick) { p in
+            ExerciseLogSheet(name: p.item.name, detail: p.item.detail, plannedSets: p.item.sets, plannedReps: p.item.reps, rest: p.item.rest)
+                .environmentObject(store)
         }
         .sheet(item: $editWorkout) { w in
             EditWorkoutSheet(workout: w).environmentObject(store)
@@ -221,8 +226,10 @@ struct CoachView: View {
                         .padding(.horizontal, S.m).padding(.top, 10).padding(.bottom, 4)
                 }
                 ForEach(Array(b.items.enumerated()), id: \.offset) { idx, it in
-                    if idx > 0 { RowDivider() }
-                    HStack(alignment: .top, spacing: 12) {
+                    if idx > 0 { RowDivider(inset: 72) }
+                    Button { haptic(); planPick = PlanPick(item: it) } label: {
+                    HStack(alignment: .center, spacing: 12) {
+                        ExerciseVisual(name: it.name, size: 46, corner: 11)
                         VStack(alignment: .leading, spacing: 3) {
                             Text(it.name).font(F.body.weight(.medium)).foregroundStyle(Theme.text)
                             let sub = [it.detail, it.rest.map { "отдых \($0)" }].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
@@ -236,10 +243,20 @@ struct CoachView: View {
                                 .padding(.horizontal, 10).padding(.vertical, 5)
                                 .background(Capsule().fill(Theme.card2))
                         }
+                        Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Theme.text3)
                     }
-                    .padding(.horizontal, S.m).padding(.vertical, 11)
+                    .padding(.horizontal, S.m).padding(.vertical, 10)
+                    .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Открыть упражнение: как делать и записать подходы")
                 }
             }
+
+            Label("Нажми на упражнение — покажу, как делать, и сразу запишешь подходы", systemImage: "hand.tap")
+                .font(F.caption).foregroundStyle(Theme.text3)
+                .padding(.horizontal, S.m).padding(.top, 8).padding(.bottom, 4)
+                .fixedSize(horizontal: false, vertical: true)
 
             if let tips = p.tips, !tips.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
@@ -527,4 +544,10 @@ struct FlowChips: View {
         if !row.isEmpty { out.append(row) }
         return out
     }
+}
+
+
+struct PlanPick: Identifiable {
+    let id = UUID()
+    let item: CoachPlanItemDTO
 }
