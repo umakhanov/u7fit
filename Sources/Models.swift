@@ -84,6 +84,9 @@ struct Profile: Codable, Equatable {
     var waterGoalMl: Double = 2500
     var glassMl: Double? = nil
     var customKcal: Double = 0
+    var customProtein: Double? = nil   // own daily targets, grams; nil or 0 = calculated
+    var customFat: Double? = nil
+    var customCarbs: Double? = nil
     var stepsGoal: Double? = nil
     var countSteps: Bool? = nil
     var avatarURL: String? = nil

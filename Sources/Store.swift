@@ -16,6 +16,7 @@ struct DB: Codable {
     var pledges: [String: Bool]? = nil
     var flags: [String]? = nil
     var hr: [String: HRDay]? = nil
+    var activeKcal: [String: Double]? = nil   // active energy per day from Apple Health (watch, ring)
 }
 
 enum BarcodeLookup {
@@ -265,10 +266,31 @@ final class Store: ObservableObject {
 
     var tdee: Double { bmr * db.profile.activity.factor }
 
-    var calorieGoal: Double {
-        if db.profile.customKcal > 0 { return db.profile.customKcal }
+    /// Calculated target, before any manual changes.
+    var autoKcal: Double {
         let p = db.profile
         return Nutrition.calories(weight: currentWeight, height: p.heightCm, age: age, sex: p.sex, activity: p.activity, goal: p.goal)
+    }
+
+    /// Lowest target the app accepts from manual input: under 18 not below resting metabolism.
+    var minKcal: Double { isTeen ? (bmr / 10).rounded() * 10 : 1200 }
+
+    private var ownProtein: Double? { let v = db.profile.customProtein ?? 0; return v > 0 ? v : nil }
+    private var ownFat: Double? { let v = db.profile.customFat ?? 0; return v > 0 ? v : nil }
+    private var ownCarbs: Double? { let v = db.profile.customCarbs ?? 0; return v > 0 ? v : nil }
+    var hasOwnTargets: Bool { db.profile.customKcal > 0 || ownProtein != nil || ownFat != nil || ownCarbs != nil }
+
+    /// What the person typed in (own calories, or all three macros), before the safety floor.
+    var requestedKcal: Double? {
+        if db.profile.customKcal > 0 { return db.profile.customKcal }
+        if let p = ownProtein, let f = ownFat, let c = ownCarbs { return ((p * 4 + f * 9 + c * 4) / 10).rounded() * 10 }
+        return nil
+    }
+    var ownKcalTooLow: Bool { (requestedKcal ?? minKcal) < minKcal }
+
+    var calorieGoal: Double {
+        if let r = requestedKcal { return max(minKcal, r) }
+        return autoKcal
     }
 
     var isTeen: Bool { age < 18 }
@@ -279,9 +301,28 @@ final class Store: ObservableObject {
         guard h > 1 else { return currentWeight }
         return min(currentWeight, 25 * h * h)
     }
-    var proteinGoal: Double { (referenceWeight * (db.profile.goal == .lose ? 1.8 : 1.6)).rounded() }
-    var fatGoal: Double { max((referenceWeight * 0.8).rounded(), (calorieGoal * 0.25 / 9).rounded()) }
-    var carbsGoal: Double { max(0, ((calorieGoal - proteinGoal * 4 - fatGoal * 9) / 4).rounded()) }
+    /// Losing weight: more protein and fat, fewer carbs. Gaining: carbs carry the surplus.
+    var proteinGoal: Double {
+        if let v = ownProtein { return v }
+        let perKg: Double = db.profile.goal == .lose ? 2.0 : db.profile.goal == .gain ? 1.8 : 1.6
+        return (referenceWeight * perKg).rounded()
+    }
+    var fatGoal: Double {
+        if let v = ownFat { return v }
+        let share: Double = db.profile.goal == .lose ? 0.30 : 0.28
+        return max((referenceWeight * 0.8).rounded(), (calorieGoal * share / 9).rounded())
+    }
+    var carbsGoal: Double {
+        if let v = ownCarbs { return v }
+        return max(0, ((calorieGoal - proteinGoal * 4 - fatGoal * 9) / 4).rounded())
+    }
+
+    func resetOwnTargets() {
+        db.profile.customKcal = 0
+        db.profile.customProtein = nil
+        db.profile.customFat = nil
+        db.profile.customCarbs = nil
+    }
 
     var bmi: Double {
         let h = db.profile.heightCm / 100
@@ -619,6 +660,11 @@ final class Store: ObservableObject {
         }
         // a pulse band worn most of the day measures activity better than steps and estimates
         if let h = hrActiveKcal(on: day) { return max(h, w).rounded() }
+        // a watch or ring in Apple Health: its active energy, minus the everyday walking the lifestyle level already covers
+        if db.profile.countSteps != false, let a = db.activeKcal?[Store.dayKey.string(from: day)], a > 0 {
+            let everyday = db.profile.activity.baseSteps * currentWeight * 0.0004
+            return max(a - everyday, w).rounded()
+        }
         return (w + (db.profile.countSteps != false ? stepsKcal(on: day) : 0)).rounded()
     }
 
@@ -628,11 +674,21 @@ final class Store: ObservableObject {
         switch db.profile.goal {
         case .lose: return 0.5
         case .maintain: return 0.8
-        case .gain: return 1.0
+        case .gain: return 0.7
         }
     }
 
-    func bonus(on day: Date) -> Double { (burned(on: day) * eatBackShare).rounded() }
+    /// Part of extra activity added to the day, never more than a quarter of the target —
+    /// so one long workout does not turn the norm into a huge number.
+    func bonus(on day: Date) -> Double { min(burned(on: day) * eatBackShare, calorieGoal * 0.25).rounded() }
+
+    func setActiveKcal(_ byDay: [String: Double]) {
+        var all = db.activeKcal ?? [:]
+        for (k, v) in byDay where v > 0 { all[k] = v.rounded() }
+        if all.count > 60 { for k in all.keys.sorted().dropLast(60) { all[k] = nil } }
+        if all != (db.activeKcal ?? [:]) { db.activeKcal = all }
+    }
+    static func activeDayKey(_ d: Date) -> String { dayKey.string(from: d) }
 
     /// What you may eat today: goal + part of extra activity.
     func allowance(on day: Date) -> Double { calorieGoal + bonus(on: day) }

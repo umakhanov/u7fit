@@ -117,13 +117,37 @@ struct ProfileView: View {
                     Toggle("Калории от шагов в «Сожжено»", isOn: Binding(
                         get: { store.db.profile.countSteps != false },
                         set: { store.db.profile.countSteps = $0 }))
-                    FieldRow(title: "Своя норма ккал", value: $store.db.profile.customKcal, unit: "ккал", integer: true)
                 } header: {
                     Text("Цель")
                 } footer: {
                     Text(store.isTeen
-                         ? "Норма: формула Миффлина — Сан-Жеора × обычная активность (без тренировок — их калории добавляются отдельно). До 18 лет организм растёт, поэтому дефицит не больше 10%. «Своя норма ккал» заменяет расчёт (0 — авто)."
-                         : "Норма: формула Миффлина — Сан-Жеора × обычная активность (без тренировок — их калории добавляются отдельно, как в MyFitnessPal). Похудение: −20%, но не больше 500 ккал. «Своя норма ккал» заменяет расчёт (0 — авто).")
+                         ? "Норма: формула Миффлина — Сан-Жеора × обычная активность. Шаги сверх обычного, тренировки и расход с часов считаются как сожжённое и частично добавляются к норме. До 18 лет организм растёт, поэтому дефицит не больше 10%."
+                         : "Норма: формула Миффлина — Сан-Жеора × обычная активность. Шаги сверх обычного, тренировки и расход с часов считаются как сожжённое и частично добавляются к норме. Похудение: −20%, но не больше 600 ккал. Набор: +10%, но не больше 300 ккал.")
+                }
+                .listRowBackground(Theme.card)
+
+                Section {
+                    FieldRow(title: "Калории", value: $store.db.profile.customKcal, unit: "ккал", integer: true)
+                    FieldRow(title: "Белки", value: ownBinding(\.customProtein), unit: "г", integer: true)
+                    FieldRow(title: "Жиры", value: ownBinding(\.customFat), unit: "г", integer: true)
+                    FieldRow(title: "Углеводы", value: ownBinding(\.customCarbs), unit: "г", integer: true)
+                    if store.hasOwnTargets {
+                        Button(role: .destructive) { store.resetOwnTargets() } label: {
+                            Label("Вернуть расчёт приложения", systemImage: "arrow.counterclockwise")
+                        }
+                    }
+                } header: {
+                    Text("Свои нормы")
+                } footer: {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Впиши свои цифры — они заменят расчёт. 0 или пусто — считает приложение (сейчас это \(fmt(store.autoKcal)) ккал). Если вписать только калории, БЖУ подстроятся сами. Если вписать белки, жиры и углеводы — калории посчитаются из них.")
+                        if store.ownKcalTooLow {
+                            Text(store.isTeen
+                                 ? "Меньше \(fmt(store.minKcal)) ккал поставить нельзя: это твой базовый обмен, а до 18 лет организм ещё растёт. Считаю по \(fmt(store.minKcal))."
+                                 : "Меньше \(fmt(store.minKcal)) ккал поставить нельзя — считаю по \(fmt(store.minKcal)).")
+                                .foregroundStyle(Theme.bad)
+                        }
+                    }
                 }
                 .listRowBackground(Theme.card)
 
@@ -192,6 +216,11 @@ struct ProfileView: View {
             Label(msg, systemImage: "exclamationmark.icloud.fill")
                 .font(.caption).foregroundStyle(Theme.fat)
         }
+    }
+
+    private func ownBinding(_ key: WritableKeyPath<Profile, Double?>) -> Binding<Double> {
+        Binding(get: { store.db.profile[keyPath: key] ?? 0 },
+                set: { store.db.profile[keyPath: key] = $0 > 0 ? $0 : nil })
     }
 
     private func normRow(_ title: String, _ value: String, _ color: Color) -> some View {

@@ -32,7 +32,7 @@ final class HealthManager: ObservableObject {
 
     private var readTypes: Set<HKObjectType> {
         var s = Set<HKObjectType>()
-        for id in [HKQuantityTypeIdentifier.heartRate, .restingHeartRate, .heartRateVariabilitySDNN] {
+        for id in [HKQuantityTypeIdentifier.heartRate, .restingHeartRate, .heartRateVariabilitySDNN, .activeEnergyBurned] {
             if let t = HKObjectType.quantityType(forIdentifier: id) { s.insert(t) }
         }
         if let t = HKObjectType.categoryType(forIdentifier: .sleepAnalysis) { s.insert(t) }
@@ -96,6 +96,18 @@ final class HealthManager: ObservableObject {
         let from = cal.startOfDay(for: Date().adding(days: -3))
         let bpmUnit = HKUnit.count().unitDivided(by: .minute())
         var names = Set<String>()
+
+        // calories burned by movement, as the watch or ring counted them
+        // (asking again is silent when access was already decided; it only shows a sheet for the new data type)
+        _ = try? await hs.requestAuthorization(toShare: [], read: readTypes)
+        var active: [String: Double] = [:]
+        if let t = HKObjectType.quantityType(forIdentifier: .activeEnergyBurned) {
+            for s in await samples(t, from: from) {
+                guard let q = s as? HKQuantitySample else { continue }
+                active[Store.activeDayKey(q.startDate), default: 0] += q.quantity.doubleValue(for: .kilocalorie())
+            }
+        }
+        if !active.isEmpty { store.setActiveKcal(active) }
 
         // pulse -> per-minute averages
         var hr: [String: [Int: (Int, Int)]] = [:]

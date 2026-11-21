@@ -129,9 +129,7 @@ struct FoodView: View {
                 }
                 .frame(height: 8)
                 if burned > 0 {
-                    Text(store.eatBackShare < 1
-                         ? "Активность: \(fmt(burned)) ккал, в норму добавлено \(fmt(store.bonus(on: date))) (\(Int(store.eatBackShare * 100))%) — чтобы дефицит не съедался."
-                         : "Активность: +\(fmt(burned)) ккал к норме.")
+                    Text("Сожжено шагами и тренировками: \(fmt(burned)) ккал, к норме добавлено \(fmt(store.bonus(on: date))) — трекеры завышают расход, поэтому не всё.")
                         .font(F.caption).foregroundStyle(Theme.text3).fixedSize(horizontal: false, vertical: true)
                 }
                 HStack(spacing: S.m) {
