@@ -465,33 +465,6 @@ struct EditWorkoutSheet: View {
                 }
                 .listRowBackground(Theme.card)
 
-                Section {
-                    if manual {
-                        FieldRow(title: "Время", value: $duration, unit: "мин", integer: true)
-                        FieldRow(title: "Сожжено", value: $calories, unit: "ккал", integer: true)
-                        Button("Считать само") { withAnimation { manual = false } }
-                            .font(F.sub.weight(.semibold))
-                    } else if setBased {
-                        summaryRow(left: timed ? "По таймеру" : "Посчитано само",
-                                   value: "≈ \(fmt(minutes)) мин · \(fmt(estimated)) ккал")
-                        Button("Указать время и калории вручную") {
-                            duration = minutes; calories = estimated
-                            withAnimation { manual = true }
-                        }
-                        .font(F.sub.weight(.semibold))
-                    } else {
-                        FieldRow(title: "Время", value: $duration, unit: "мин", integer: true)
-                        summaryRow(left: "Сожжено ≈", value: "\(fmt(estimated)) ккал")
-                        Button("Указать калории вручную") { calories = estimated; withAnimation { manual = true } }
-                            .font(F.sub.weight(.semibold))
-                    }
-                } footer: {
-                    Text(setBased && !manual && !timed
-                         ? "Для силовых время не нужно: \(setsCount) \(Workout.word(setsCount, "подход", "подхода", "подходов")) × ~2 мин с отдыхом + 5 мин разминки. Калории — по твоему весу \(fmt(store.currentWeight, 1)) кг."
-                         : "Калории считаются по типу тренировки, времени и твоему весу \(fmt(store.currentWeight, 1)) кг.")
-                }
-                .listRowBackground(Theme.card)
-
                 ForEach($exercises) { $ex in
                     Section {
                         HStack(spacing: 12) {
@@ -556,7 +529,7 @@ struct EditWorkoutSheet: View {
                     Section {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("Как записать силовую").font(F.headline)
-                            Text("1. Нажми «Добавить упражнения» и отметь, что делал — у каждого есть фото.\n2. Впиши подходы: сколько раз и какой вес.\n3. Сохрани.")
+                            Text("1. Нажми зелёную кнопку «Добавить упражнения» ниже и отметь, что делал — у каждого есть фото.\n2. Впиши подходы: сколько раз и какой вес.\n3. Сохрани.")
                                 .font(F.sub).foregroundStyle(Theme.text2)
                                 .fixedSize(horizontal: false, vertical: true)
                             Text("Лень заполнять? Напиши тренеру обычными словами: «жим лёжа 3 по 10 на 60, подтягивания 4 по 8» — он запишет сам.")
@@ -569,10 +542,52 @@ struct EditWorkoutSheet: View {
                 }
 
                 Section {
-                    Button { showPicker = true } label: {
-                        Label("Добавить упражнения", systemImage: "plus.circle.fill")
-                            .font(.subheadline.weight(.semibold))
+                    Button { haptic(); showPicker = true } label: {
+                        HStack(spacing: 14) {
+                            Image(systemName: "plus").font(.system(size: 20, weight: .bold))
+                                .foregroundStyle(Theme.onAccent)
+                                .frame(width: 46, height: 46)
+                                .background(Circle().fill(Theme.accent))
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(exercises.isEmpty ? "Добавить упражнения" : "Добавить ещё упражнения")
+                                    .font(F.headline).foregroundStyle(Theme.text)
+                                Text("Выбери из базы с фото или создай своё")
+                                    .font(F.caption).foregroundStyle(Theme.text2)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Theme.accent)
+                        }
+                        .padding(.vertical, 6)
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
+                }
+                .listRowBackground(Theme.accent.opacity(0.14))
+
+                Section {
+                    if manual {
+                        FieldRow(title: "Время", value: $duration, unit: "мин", integer: true)
+                        FieldRow(title: "Сожжено", value: $calories, unit: "ккал", integer: true)
+                        Button("Считать само") { withAnimation { manual = false } }
+                            .font(F.sub.weight(.semibold))
+                    } else if setBased {
+                        summaryRow(left: timed ? "По таймеру" : "Посчитано само",
+                                   value: "≈ \(fmt(minutes)) мин · \(fmt(estimated)) ккал")
+                        Button("Указать время и калории вручную") {
+                            duration = minutes; calories = estimated
+                            withAnimation { manual = true }
+                        }
+                        .font(F.sub.weight(.semibold))
+                    } else {
+                        FieldRow(title: "Время", value: $duration, unit: "мин", integer: true)
+                        summaryRow(left: "Сожжено ≈", value: "\(fmt(estimated)) ккал")
+                        Button("Указать калории вручную") { calories = estimated; withAnimation { manual = true } }
+                            .font(F.sub.weight(.semibold))
+                    }
+                } footer: {
+                    Text(setBased && !manual && !timed
+                         ? "Для силовых время не нужно: \(setsCount) \(Workout.word(setsCount, "подход", "подхода", "подходов")) × ~2 мин с отдыхом + 5 мин разминки. Калории — по твоему весу \(fmt(store.currentWeight, 1)) кг."
+                         : "Калории считаются по типу тренировки, времени и твоему весу \(fmt(store.currentWeight, 1)) кг.")
                 }
                 .listRowBackground(Theme.card)
 

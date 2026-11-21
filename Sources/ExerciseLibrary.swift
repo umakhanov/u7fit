@@ -161,9 +161,15 @@ struct ExerciseLibraryPicker: View {
                 .padding(4)
                 .background(Capsule().fill(Theme.card))
 
-                Text("Отметь упражнения, которые сделал, — потом впишешь подходы. Нажми ⓘ, чтобы посмотреть, как выполняется.")
-                    .font(F.caption).foregroundStyle(Theme.text3)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                HStack(spacing: 10) {
+                    Image(systemName: "hand.tap.fill").foregroundStyle(Theme.accent)
+                    Text("Нажми «Добавить» у каждого упражнения, которое делал. Потом — зелёная кнопка внизу.")
+                        .font(F.caption).foregroundStyle(Theme.text2)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 12).padding(.vertical, 10)
+                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.accent.opacity(0.12)))
                 HStack(spacing: 8) {
                     Image(systemName: "magnifyingglass").foregroundStyle(Theme.text3)
                     TextField("Найти упражнение", text: $query).foregroundStyle(Theme.text)
@@ -187,10 +193,21 @@ struct ExerciseLibraryPicker: View {
                         }
                         .listRowBackground(Theme.card)
                     }
-                    if items.isEmpty {
-                        Button { showCustom = true } label: {
-                            Label("Создать «\(query)»", systemImage: "plus")
+                    Section {
+                        Button { haptic(); showCustom = true } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: "plus").font(.system(size: 17, weight: .bold)).foregroundStyle(Theme.accent)
+                                    .frame(width: 56, height: 56)
+                                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.accent.opacity(0.14)))
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(items.isEmpty && !query.isEmpty ? "Создать «\(query)»" : "Нет нужного? Создать своё")
+                                        .font(F.body.weight(.semibold)).foregroundStyle(Theme.text)
+                                    Text("Останется в твоей базе").font(F.caption).foregroundStyle(Theme.text3)
+                                }
+                                Spacer()
+                            }
                         }
+                        .buttonStyle(.plain)
                         .listRowBackground(Theme.card)
                     }
                 }
@@ -200,20 +217,27 @@ struct ExerciseLibraryPicker: View {
             .padding(.horizontal, 16)
             .background(Theme.bg.ignoresSafeArea())
             .safeAreaInset(edge: .bottom) {
-                if !selected.isEmpty {
-                    GradientButton(title: "Добавить \(selected.count) \(word(selected.count))", icon: "plus") {
-                        onAdd(selected)
-                        dismiss()
+                Group {
+                    if selected.isEmpty {
+                        Text("Пока ничего не выбрано")
+                            .font(F.sub.weight(.semibold)).foregroundStyle(Theme.text3)
+                            .frame(maxWidth: .infinity, minHeight: 54)
+                            .background(Capsule().fill(Theme.card))
+                    } else {
+                        GradientButton(title: "Готово · добавить \(selected.count) \(word(selected.count))", icon: "checkmark") {
+                            onAdd(selected)
+                            dismiss()
+                        }
                     }
-                    .padding(.horizontal, 16).padding(.bottom, 6)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
+                .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 6)
+                .background(Theme.bg.opacity(0.96))
             }
             .navigationTitle("Добавить упражнения")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Закрыть") { dismiss() } }
-                ToolbarItem(placement: .navigationBarTrailing) { Button("Новое") { showCustom = true }.fontWeight(.semibold) }
+                ToolbarItem(placement: .navigationBarTrailing) { Button("+ Своё") { showCustom = true }.fontWeight(.semibold) }
             }
             .sheet(item: $info) { e in
                 ExerciseInfoSheet(name: e.name, group: e.group) {
@@ -245,25 +269,26 @@ struct ExerciseLibraryPicker: View {
             HStack(spacing: 12) {
                 ExerciseVisual(name: e.name, group: e.group, size: 56, corner: 12)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(e.name).font(F.body.weight(.medium)).foregroundStyle(Theme.text)
-                    Text(e.group.title).font(F.caption).foregroundStyle(Theme.text3)
-                }
-                Spacer()
-                Button { info = e } label: {
-                    Image(systemName: "info.circle").font(.system(size: 19)).foregroundStyle(Theme.text3)
-                        .frame(width: 34, height: 34)
-                }
-                .buttonStyle(.borderless)
-                ZStack {
-                    Circle().stroke(on ? Color.clear : Theme.text3.opacity(0.6), lineWidth: 1.5).frame(width: 24, height: 24)
-                    if on {
-                        Circle().fill(Theme.accent).frame(width: 24, height: 24)
-                        Text("\((selected.firstIndex(of: e.name) ?? 0) + 1)").font(.caption2.weight(.heavy)).foregroundStyle(Theme.onAccent)
+                    Text(e.name).font(F.body.weight(.semibold)).foregroundStyle(Theme.text)
+                        .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                    Button { info = e } label: {
+                        Label("Как делать", systemImage: "info.circle").font(.caption.weight(.medium)).foregroundStyle(Theme.text2)
                     }
+                    .buttonStyle(.borderless)
                 }
+                Spacer(minLength: 6)
+                HStack(spacing: 5) {
+                    Image(systemName: on ? "checkmark" : "plus").font(.system(size: 12, weight: .heavy))
+                    Text(on ? "В списке" : "Добавить").font(.caption.weight(.bold))
+                }
+                .padding(.horizontal, 12).frame(height: 34)
+                .foregroundStyle(on ? Theme.onAccent : Theme.accent)
+                .background(Capsule().fill(on ? Theme.accent : Theme.accent.opacity(0.16)))
             }
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .listRowBackground(on ? Theme.accent.opacity(0.10) : Theme.card)
     }
 
     private func chip(_ t: String, active: Bool, action: @escaping () -> Void) -> some View {
