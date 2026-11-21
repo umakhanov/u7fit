@@ -258,13 +258,14 @@ final class Store: ObservableObject {
         max(10, Calendar.current.component(.year, from: Date()) - db.profile.birthYear)
     }
 
-    var bmr: Double {
-        let p = db.profile
-        let base = 10 * currentWeight + 6.25 * p.heightCm - 5 * Double(age)
-        return p.sex == .male ? base + 5 : base - 161
-    }
+    var bmr: Double { Nutrition.bmr(weight: currentWeight, height: db.profile.heightCm, age: age, sex: db.profile.sex) }
 
-    var tdee: Double { bmr * db.profile.activity.factor }
+    /// Maintenance calories for everyday life (no workouts): NASEM 2023 for teens, Mifflin × activity for adults.
+    var tdee: Double {
+        let p = db.profile
+        return isTeen ? Nutrition.teenEER(weight: currentWeight, height: p.heightCm, age: age, sex: p.sex, activity: p.activity)
+                      : bmr * p.activity.factor
+    }
 
     /// Calculated target, before any manual changes.
     var autoKcal: Double {
@@ -296,25 +297,21 @@ final class Store: ObservableObject {
 
     var isTeen: Bool { age < 18 }
 
-    /// For people with extra weight, protein/fat are counted from a healthy reference weight (BMI 25), not total weight.
-    var referenceWeight: Double {
-        let h = db.profile.heightCm / 100
-        guard h > 1 else { return currentWeight }
-        return min(currentWeight, 25 * h * h)
+    /// Trains regularly: picked training days, or 3+ workouts in the last two weeks.
+    var trainsRegularly: Bool {
+        if (db.profile.trainingDays?.count ?? 0) >= 2 { return true }
+        let from = Date().adding(days: -14)
+        return db.workouts.filter { $0.date >= from }.count >= 3
     }
-    /// Losing weight: more protein and fat, fewer carbs. Gaining: carbs carry the surplus.
-    var proteinGoal: Double {
-        if let v = ownProtein { return v }
-        let perKg: Double = db.profile.goal == .lose ? 2.0 : db.profile.goal == .gain ? 1.8 : 1.6
-        return (referenceWeight * perKg).rounded()
+
+    private var autoMacros: (protein: Double, fat: Double, carbs: Double) {
+        Nutrition.macros(kcal: calorieGoal, weight: currentWeight, height: db.profile.heightCm, age: age, goal: db.profile.goal, trains: trainsRegularly)
     }
-    var fatGoal: Double {
-        if let v = ownFat { return v }
-        let share: Double = db.profile.goal == .lose ? 0.30 : 0.28
-        return max((referenceWeight * 0.8).rounded(), (calorieGoal * share / 9).rounded())
-    }
+    var proteinGoal: Double { ownProtein ?? autoMacros.protein }
+    var fatGoal: Double { ownFat ?? autoMacros.fat }
     var carbsGoal: Double {
         if let v = ownCarbs { return v }
+        if ownProtein == nil && ownFat == nil { return autoMacros.carbs }
         return max(0, ((calorieGoal - proteinGoal * 4 - fatGoal * 9) / 4).rounded())
     }
 

@@ -85,13 +85,17 @@ struct ProfileView: View {
                 }
                 .listRowBackground(Theme.card)
 
-                Section("Моя норма в день") {
+                Section {
                     normRow("Калории", "\(fmt(store.calorieGoal)) ккал", Theme.kcal)
                     normRow("Белки", "\(fmt(store.proteinGoal)) г", Theme.protein)
                     normRow("Жиры", "\(fmt(store.fatGoal)) г", Theme.fat)
                     normRow("Углеводы", "\(fmt(store.carbsGoal)) г", Theme.carbs)
                     normRow("Обмен веществ (BMR)", "\(fmt(store.bmr)) ккал", Theme.text2)
-                    normRow("С учётом активности", "\(fmt(store.tdee)) ккал", Theme.text2)
+                    normRow("Поддержание веса", "\(fmt(store.tdee)) ккал", Theme.text2)
+                } header: {
+                    Text("Моя норма в день")
+                } footer: {
+                    Text(normExplain)
                 }
                 .listRowBackground(Theme.card)
 
@@ -224,6 +228,21 @@ struct ProfileView: View {
     private func ownBinding(_ key: WritableKeyPath<Profile, Double?>) -> Binding<Double> {
         Binding(get: { store.db.profile[keyPath: key] ?? 0 },
                 set: { store.db.profile[keyPath: key] = $0 > 0 ? $0 : nil })
+    }
+
+    private var normExplain: String {
+        let goal = store.db.profile.goal
+        let base = store.isTeen
+            ? "До 18 лет норму считаем по официальным формулам для подростков (NASEM, 2023) — в них заложена энергия на рост."
+            : "Норму считаем по формуле Миффлина — Сан Жеора с учётом твоей активности без тренировок."
+        let g: String
+        switch goal {
+        case .lose: g = store.isTeen ? " Для похудения −10%, мягко: организм ещё растёт." : " Для похудения −20% (не больше 600 ккал)."
+        case .gain: g = " Для набора +10% (не больше 300 ккал)."
+        case .maintain: g = ""
+        }
+        let p = store.trainsRegularly ? " Белок с запасом — ты тренируешься." : " Начнёшь тренироваться регулярно — белок поднимется."
+        return base + g + p + " Тренировки и шаги добавляются к норме за день отдельно."
     }
 
     private func normRow(_ title: String, _ value: String, _ color: Color) -> some View {

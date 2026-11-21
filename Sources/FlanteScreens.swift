@@ -587,7 +587,7 @@ struct OnboardingFlow: View {
         let w = weight
         let age = max(10, Calendar.current.component(.year, from: Date()) - p.birthYear)
         let kcal = Nutrition.calories(weight: w, height: p.heightCm, age: age, sex: p.sex, activity: p.activity, goal: p.goal)
-        let protein = (w * (p.goal == .lose ? 1.8 : 1.6)).rounded()
+        let protein = Nutrition.macros(kcal: kcal, weight: w, height: p.heightCm, age: age, goal: p.goal, trains: days.count >= 2).protein
         return VStack(spacing: 16) {
             Spacer()
             FlanteLogo(size: 70)
