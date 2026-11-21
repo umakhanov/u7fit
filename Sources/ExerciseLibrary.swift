@@ -1,9 +1,45 @@
 import SwiftUI
 
 enum TrainPlace: String, Codable, CaseIterable, Identifiable {
-    case gym, street
+    case gym, street, bar
     var id: String { rawValue }
-    var title: String { self == .gym ? "Зал" : "Улица" }
+    var title: String {
+        switch self { case .gym: return "Зал"; case .street: return "Улица"; case .bar: return "Турник" }
+    }
+}
+
+/// Sections inside the «Турник» tab: pull-ups, muscle-ups, dips, push-ups, hanging abs, static holds.
+enum BarKind: String, CaseIterable, Identifiable {
+    case pull, mu, dips, push, core, stat
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .pull: return "Подтягивания"
+        case .mu: return "Выходы и подъёмы"
+        case .dips: return "Брусья"
+        case .push: return "Отжимания"
+        case .core: return "Пресс на турнике"
+        case .stat: return "Статика и висы"
+        }
+    }
+    var short: String {
+        switch self {
+        case .pull: return "Подтягивания"
+        case .mu: return "Выходы"
+        case .dips: return "Брусья"
+        case .push: return "Отжимания"
+        case .core: return "Пресс"
+        case .stat: return "Статика"
+        }
+    }
+    var icon: String {
+        switch self {
+        case .pull, .mu: return "figure.climbing"
+        case .dips, .push: return "figure.strengthtraining.functional"
+        case .core: return "figure.core.training"
+        case .stat: return "figure.gymnastics"
+        }
+    }
 }
 
 enum MuscleGroup: String, Codable, CaseIterable, Identifiable {
@@ -58,7 +94,10 @@ struct LibExercise: Codable, Identifiable, Hashable {
 enum ExerciseLibrary {
     static let all: [LibExercise] = {
         func g(_ n: String, _ m: MuscleGroup) -> LibExercise { LibExercise(name: n, group: m, place: .gym) }
-        func s(_ n: String, _ m: MuscleGroup) -> LibExercise { LibExercise(name: n, group: m, place: .street) }
+        func s(_ n: String, _ m: MuscleGroup) -> LibExercise {
+            LibExercise(name: n, group: m, place: ExerciseLibrary.barKind[n] != nil ? .bar : .street)
+        }
+        func b(_ n: String, _ m: MuscleGroup) -> LibExercise { LibExercise(name: n, group: m, place: .bar) }
         return [
             g("Жим лёжа", .chest), g("Жим гантелей лёжа", .chest), g("Жим на наклонной скамье", .chest),
             g("Жим гантелей на наклонной", .chest), g("Разведения гантелей", .chest), g("Сведения в кроссовере", .chest),
@@ -147,9 +186,162 @@ enum ExerciseLibrary {
             g("Толкание саней", .cardio), g("Протяжка саней", .cardio), g("Канаты", .cardio),
             s("Звёздные прыжки", .cardio), s("Прыжки лягушкой", .cardio), s("Ползание медведем", .cardio),
             s("Гусеница", .cardio), s("Джампинг-джек", .cardio), s("Бег с высоким подниманием колен", .cardio),
-            s("Бой с тенью", .cardio), s("Челночный бег", .cardio), s("Бег по лестнице", .cardio)
+            s("Бой с тенью", .cardio), s("Челночный бег", .cardio), s("Бег по лестнице", .cardio),
+
+            // турник, брусья, отжимания
+            b("Подтягивания узким хватом", .back),
+            b("Подтягивания за голову", .back),
+            b("Подтягивания к груди", .back),
+            b("Подтягивания разнохватом", .back),
+            b("Подтягивания «печатная машинка»", .back),
+            b("Подтягивания на одной руке", .back),
+            b("Подтягивания с резинкой", .back),
+            b("Лопаточные подтягивания", .back),
+            b("Подтягивания с уголком", .back),
+            b("Подтягивания с паузой наверху", .back),
+            b("Взрывные подтягивания", .back),
+            b("Подтягивания с хлопком", .back),
+            b("Подтягивания на полотенце", .forearms),
+            b("Подтягивания на кольцах", .back),
+            b("Подтягивания коммандос", .back),
+            b("Подтягивания в прыжке", .back),
+            b("Киппинг-подтягивания", .back),
+            b("Выход силой через кач", .back),
+            b("Медленный выход силой", .back),
+            b("Выход силой на одну руку", .back),
+            b("Выход на кольцах", .back),
+            b("Подъём переворотом", .back),
+            b("Подъём разгибом", .back),
+            b("Выход на одну с переворотом", .back),
+            b("Солнышко", .back),
+            b("Брусья на грудь (наклон вперёд)", .chest),
+            b("Брусья на трицепс (корпус прямо)", .triceps),
+            b("Брусья на кольцах", .triceps),
+            b("Брусья с отягощением", .chest),
+            b("Отжимания на турнике", .triceps),
+            b("Корейские отжимания", .triceps),
+            b("Негативные отжимания на брусьях", .chest),
+            b("Брусья с паузой внизу", .chest),
+            b("Взрывные отжимания на брусьях", .chest),
+            b("Подъём ног на брусьях", .abs),
+            b("Уголок на брусьях", .abs),
+            b("Отжимания на кольцах", .chest),
+            b("Взрывные отжимания", .chest),
+            b("Отжимания с колен", .chest),
+            b("Отжимания с паузой внизу", .chest),
+            b("Отжимания архер", .chest),
+            b("Отжимания Спайдермен", .chest),
+            b("Отжимания на пальцах", .chest),
+            b("Отжимания с хлопком за спиной", .chest),
+            b("Псевдопланш-отжимания", .shoulders),
+            b("Индийские отжимания", .chest),
+            b("Отжимания с отягощением", .chest),
+            b("Подъём коленей в висе с поворотом", .abs),
+            b("Подъём прямых ног в висе до перекладины", .abs),
+            b("Дворники на турнике", .abs),
+            b("Уголок в висе", .abs),
+            b("Задний вис", .back),
+            b("Вис на перекладине с активными лопатками", .back),
+            b("Стойка на руках у стены", .shoulders),
+            b("Планш с поджатыми ногами", .shoulders),
+            b("Передний вис с поджатыми ногами", .back)
         ]
     }()
+
+    /// Which «Турник» section each bar exercise lives in.
+    static let barKind: [String: BarKind] = [
+        "Подтягивания": .pull,
+        "Подтягивания широким хватом": .pull,
+        "Подтягивания обратным хватом": .pull,
+        "Подтягивания нейтральным хватом": .pull,
+        "Подтягивания узким обратным хватом": .pull,
+        "Архер-подтягивания": .pull,
+        "Подтягивания с весом": .pull,
+        "Негативные подтягивания": .pull,
+        "Австралийские подтягивания": .pull,
+        "Выход силой": .mu,
+        "Отжимания на брусьях": .dips,
+        "Разгибания на перекладине": .dips,
+        "Отжимания": .push,
+        "Отжимания с широкой постановкой": .push,
+        "Отжимания с хлопком": .push,
+        "Алмазные отжимания": .push,
+        "Отжимания узким хватом": .push,
+        "Отжимания с ногами на возвышении": .push,
+        "Отжимания с упором на скамью": .push,
+        "Отжимания на одной руке": .push,
+        "Отжимания с переходом в боковую планку": .push,
+        "Отжимания на кулаках": .push,
+        "Пайк-отжимания": .push,
+        "Отжимания в стойке на руках": .push,
+        "Подъём ног к перекладине": .core,
+        "Подъём коленей в висе": .core,
+        "Уголок (L-sit)": .core,
+        "Передний вис": .stat,
+        "Планш": .stat,
+        "Человек-флаг": .stat,
+        "Стойка на руках": .stat,
+        "Ходьба на руках": .stat,
+        "Вис на перекладине": .stat,
+        "Вис на одной руке": .stat,
+        "Дракон-флаг": .core,
+        "Подтягивания узким хватом": .pull,
+        "Подтягивания за голову": .pull,
+        "Подтягивания к груди": .pull,
+        "Подтягивания разнохватом": .pull,
+        "Подтягивания «печатная машинка»": .pull,
+        "Подтягивания на одной руке": .pull,
+        "Подтягивания с резинкой": .pull,
+        "Лопаточные подтягивания": .pull,
+        "Подтягивания с уголком": .pull,
+        "Подтягивания с паузой наверху": .pull,
+        "Взрывные подтягивания": .pull,
+        "Подтягивания с хлопком": .pull,
+        "Подтягивания на полотенце": .pull,
+        "Подтягивания на кольцах": .pull,
+        "Подтягивания коммандос": .pull,
+        "Подтягивания в прыжке": .pull,
+        "Киппинг-подтягивания": .pull,
+        "Выход силой через кач": .mu,
+        "Медленный выход силой": .mu,
+        "Выход силой на одну руку": .mu,
+        "Выход на кольцах": .mu,
+        "Подъём переворотом": .mu,
+        "Подъём разгибом": .mu,
+        "Выход на одну с переворотом": .mu,
+        "Солнышко": .mu,
+        "Брусья на грудь (наклон вперёд)": .dips,
+        "Брусья на трицепс (корпус прямо)": .dips,
+        "Брусья на кольцах": .dips,
+        "Брусья с отягощением": .dips,
+        "Отжимания на турнике": .dips,
+        "Корейские отжимания": .dips,
+        "Негативные отжимания на брусьях": .dips,
+        "Брусья с паузой внизу": .dips,
+        "Взрывные отжимания на брусьях": .dips,
+        "Подъём ног на брусьях": .dips,
+        "Уголок на брусьях": .dips,
+        "Отжимания на кольцах": .push,
+        "Взрывные отжимания": .push,
+        "Отжимания с колен": .push,
+        "Отжимания с паузой внизу": .push,
+        "Отжимания архер": .push,
+        "Отжимания Спайдермен": .push,
+        "Отжимания на пальцах": .push,
+        "Отжимания с хлопком за спиной": .push,
+        "Псевдопланш-отжимания": .push,
+        "Индийские отжимания": .push,
+        "Отжимания с отягощением": .push,
+        "Подъём коленей в висе с поворотом": .core,
+        "Подъём прямых ног в висе до перекладины": .core,
+        "Дворники на турнике": .core,
+        "Уголок в висе": .core,
+        "Задний вис": .stat,
+        "Вис на перекладине с активными лопатками": .stat,
+        "Стойка на руках у стены": .stat,
+        "Планш с поджатыми ногами": .stat,
+        "Передний вис с поджатыми ногами": .stat
+    ]
 
     /// Finds the muscle group for any exercise name (library, custom, or by keywords).
     static func group(for name: String, custom: [LibExercise]) -> MuscleGroup? {
@@ -176,6 +368,7 @@ struct ExerciseLibraryPicker: View {
     @State private var place: TrainPlace = .gym
     @State private var query = ""
     @State private var group: MuscleGroup? = nil
+    @State private var kind: BarKind? = nil
     @State private var selected: [String] = []
     @State private var showCustom = false
     @State private var info: LibExercise? = nil
@@ -188,7 +381,9 @@ struct ExerciseLibraryPicker: View {
         let q = cleanQuery
         var seen = Set<String>()
         return (custom + ExerciseLibrary.all).filter { e in
-            let fits = q.isEmpty ? (e.place == place && (group == nil || e.group == group)) : e.name.lowercased().contains(q)
+            let fits = q.isEmpty
+                ? (e.place == place && (place == .bar ? (kind == nil || kindOf(e) == kind) : (group == nil || e.group == group)))
+                : e.name.lowercased().contains(q)
             return fits && seen.insert(e.name.lowercased()).inserted
         }
     }
@@ -197,6 +392,24 @@ struct ExerciseLibraryPicker: View {
         let set = Set((custom + ExerciseLibrary.all).filter { $0.place == place }.map(\.group))
         return MuscleGroup.allCases.filter { set.contains($0) }
     }
+
+    /// Custom exercises the user added in the «Турник» tab go to pull-ups unless the name says otherwise.
+    private func kindOf(_ e: LibExercise) -> BarKind {
+        if let k = ExerciseLibrary.barKind[e.name] { return k }
+        let n = e.name.lowercased()
+        if n.contains("выход") || n.contains("подъём перевор") || n.contains("подъем перевор") { return .mu }
+        if n.contains("брус") { return .dips }
+        if n.contains("отжим") { return .push }
+        if n.contains("вис") || n.contains("планш") || n.contains("флаг") || n.contains("стойк") { return .stat }
+        if n.contains("ног") || n.contains("колен") || n.contains("уголок") { return .core }
+        return .pull
+    }
+
+    private var barSections: [BarKind] {
+        let set = Set(items.filter { $0.place == .bar }.map { kindOf($0) })
+        return BarKind.allCases.filter { set.contains($0) }
+    }
+    private var useBarSections: Bool { cleanQuery.isEmpty && place == .bar }
 
     private var shownGroups: [MuscleGroup] {
         let set = Set(items.map(\.group))
@@ -213,9 +426,16 @@ struct ExerciseLibraryPicker: View {
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(.top, 14).padding(.horizontal, 4)
                         }
-                        ForEach(shownGroups) { g in
-                            groupHeader(g)
-                            ForEach(items.filter { $0.group == g }) { e in row(e) }
+                        if useBarSections {
+                            ForEach(barSections) { k in
+                                sectionHeader(icon: k.icon, title: k.title, count: items.filter { kindOf($0) == k }.count)
+                                ForEach(items.filter { kindOf($0) == k }) { e in row(e) }
+                            }
+                        } else {
+                            ForEach(shownGroups) { g in
+                                groupHeader(g)
+                                ForEach(items.filter { $0.group == g }) { e in row(e) }
+                            }
                         }
                         createCard
                 }
@@ -284,7 +504,7 @@ struct ExerciseLibraryPicker: View {
                     ForEach(TrainPlace.allCases) { p in
                         Button {
                             haptic()
-                            withAnimation(.spring(response: 0.3)) { place = p; group = nil }
+                            withAnimation(.spring(response: 0.3)) { place = p; group = nil; kind = nil }
                         } label: {
                             Text(p.title).font(.subheadline.weight(.bold))
                                 .frame(maxWidth: .infinity, minHeight: 38)
@@ -299,8 +519,13 @@ struct ExerciseLibraryPicker: View {
 
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
-                        chip("Все", active: group == nil) { group = nil }
-                        ForEach(groupsHere) { g in chip(g.title, active: group == g) { group = g } }
+                        if place == .bar {
+                            chip("Все", active: kind == nil) { kind = nil }
+                            ForEach(BarKind.allCases) { k in chip(k.short, active: kind == k) { kind = k } }
+                        } else {
+                            chip("Все", active: group == nil) { group = nil }
+                            ForEach(groupsHere) { g in chip(g.title, active: group == g) { group = g } }
+                        }
                     }
                 }
             }
@@ -312,10 +537,14 @@ struct ExerciseLibraryPicker: View {
     }
 
     private func groupHeader(_ g: MuscleGroup) -> some View {
+        sectionHeader(icon: g.icon, title: g.title, count: items.filter { $0.group == g }.count)
+    }
+
+    private func sectionHeader(icon: String, title: String, count: Int) -> some View {
         HStack(spacing: 8) {
-            Image(systemName: g.icon).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.accent)
-            Text(g.title).font(.subheadline.weight(.bold)).foregroundStyle(Theme.text)
-            Text("\(items.filter { $0.group == g }.count)").font(.caption.weight(.semibold)).foregroundStyle(Theme.text3)
+            Image(systemName: icon).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.accent)
+            Text(title).font(.subheadline.weight(.bold)).foregroundStyle(Theme.text)
+            Text("\(count)").font(.caption.weight(.semibold)).foregroundStyle(Theme.text3)
             Spacer()
         }
         .padding(.top, 12).padding(.horizontal, 4)
