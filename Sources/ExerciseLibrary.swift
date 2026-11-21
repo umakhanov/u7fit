@@ -124,15 +124,17 @@ struct ExerciseLibraryPicker: View {
     @State private var selected: [String] = []
     @State private var showCustom = false
     @State private var info: LibExercise? = nil
+    @FocusState private var searching: Bool
 
     private var custom: [LibExercise] { store.db.customExercises ?? [] }
+    private var cleanQuery: String { query.lowercased().trimmingCharacters(in: .whitespaces) }
 
     private var items: [LibExercise] {
-        let q = query.lowercased().trimmingCharacters(in: .whitespaces)
+        let q = cleanQuery
+        var seen = Set<String>()
         return (custom + ExerciseLibrary.all).filter { e in
-            (q.isEmpty ? e.place == place : true) &&
-            (group == nil || e.group == group) &&
-            (q.isEmpty || e.name.lowercased().contains(q))
+            let fits = q.isEmpty ? (e.place == place && (group == nil || e.group == group)) : e.name.lowercased().contains(q)
+            return fits && seen.insert(e.name.lowercased()).inserted
         }
     }
 
@@ -141,103 +143,45 @@ struct ExerciseLibraryPicker: View {
         return MuscleGroup.allCases.filter { set.contains($0) }
     }
 
+    private var shownGroups: [MuscleGroup] {
+        let set = Set(items.map(\.group))
+        return MuscleGroup.allCases.filter { set.contains($0) }
+    }
+
     var body: some View {
         NavigationStack {
-            VStack(spacing: 12) {
-                HStack(spacing: 0) {
-                    ForEach(TrainPlace.allCases) { p in
-                        Button {
-                            haptic()
-                            withAnimation(.spring(response: 0.3)) { place = p; group = nil }
-                        } label: {
-                            Text(p.title).font(.subheadline.weight(.bold))
-                                .frame(maxWidth: .infinity, minHeight: 42)
-                                .background(Capsule().fill(place == p ? Theme.accent : Color.clear))
-                                .foregroundStyle(place == p ? Theme.onAccent : Theme.text2)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .padding(4)
-                .background(Capsule().fill(Theme.card))
-
-                HStack(spacing: 10) {
-                    Image(systemName: "hand.tap.fill").foregroundStyle(Theme.accent)
-                    Text("Нажми «Добавить» у каждого упражнения, которое делал. Потом — зелёная кнопка внизу.")
-                        .font(F.caption).foregroundStyle(Theme.text2)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 0)
-                }
-                .padding(.horizontal, 12).padding(.vertical, 10)
-                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.accent.opacity(0.12)))
-                HStack(spacing: 8) {
-                    Image(systemName: "magnifyingglass").foregroundStyle(Theme.text3)
-                    TextField("Найти упражнение", text: $query).foregroundStyle(Theme.text)
-                }
-                .padding(.horizontal, 14).frame(height: 44)
-                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.card))
-
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        chip("Все", active: group == nil) { group = nil }
-                        ForEach(groupsHere) { g in chip(g.title, active: group == g) { group = g } }
-                    }
-                }
-
-                List {
-                    ForEach(MuscleGroup.allCases.filter { g in items.contains { $0.group == g } }) { g in
-                        Section {
-                            ForEach(items.filter { $0.group == g }) { e in row(e) }
-                        } header: {
-                            Text(g.title).font(F.sub.weight(.semibold)).foregroundStyle(Theme.text3)
-                        }
-                        .listRowBackground(Theme.card)
-                    }
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 8, pinnedViews: [.sectionHeaders]) {
                     Section {
-                        Button { haptic(); showCustom = true } label: {
-                            HStack(spacing: 12) {
-                                Image(systemName: "plus").font(.system(size: 17, weight: .bold)).foregroundStyle(Theme.accent)
-                                    .frame(width: 56, height: 56)
-                                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.accent.opacity(0.14)))
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(items.isEmpty && !query.isEmpty ? "Создать «\(query)»" : "Нет нужного? Создать своё")
-                                        .font(F.body.weight(.semibold)).foregroundStyle(Theme.text)
-                                    Text("Останется в твоей базе").font(F.caption).foregroundStyle(Theme.text3)
-                                }
-                                Spacer()
-                            }
+                        if items.isEmpty {
+                            Text(cleanQuery.isEmpty ? "Здесь пока пусто" : "Такого в базе нет — создай своё, это быстро")
+                                .font(F.sub).foregroundStyle(Theme.text2)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.top, 14).padding(.horizontal, 4)
                         }
-                        .buttonStyle(.plain)
-                        .listRowBackground(Theme.card)
+                        ForEach(shownGroups) { g in
+                            groupHeader(g)
+                            ForEach(items.filter { $0.group == g }) { e in row(e) }
+                        }
+                        createCard
+                    } header: {
+                        filters
                     }
                 }
-                .listStyle(.plain)
-                .scrollContentBackground(.hidden)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 16)
             }
-            .padding(.horizontal, 16)
+            .scrollDismissesKeyboard(.immediately)
             .background(Theme.bg.ignoresSafeArea())
-            .safeAreaInset(edge: .bottom) {
-                Group {
-                    if selected.isEmpty {
-                        Text("Пока ничего не выбрано")
-                            .font(F.sub.weight(.semibold)).foregroundStyle(Theme.text3)
-                            .frame(maxWidth: .infinity, minHeight: 54)
-                            .background(Capsule().fill(Theme.card))
-                    } else {
-                        GradientButton(title: "Готово · добавить \(selected.count) \(word(selected.count))", icon: "checkmark") {
-                            onAdd(selected)
-                            dismiss()
-                        }
-                    }
-                }
-                .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 6)
-                .background(Theme.bg.opacity(0.96))
-            }
-            .navigationTitle("Добавить упражнения")
+            .safeAreaInset(edge: .bottom) { bottomBar }
+            .navigationTitle("Упражнения")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Закрыть") { dismiss() } }
-                ToolbarItem(placement: .navigationBarTrailing) { Button("+ Своё") { showCustom = true }.fontWeight(.semibold) }
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button { showCustom = true } label: { Label("Своё", systemImage: "plus").labelStyle(.titleAndIcon) }
+                        .fontWeight(.semibold)
+                }
             }
             .sheet(item: $info) { e in
                 ExerciseInfoSheet(name: e.name, group: e.group) {
@@ -251,44 +195,180 @@ struct ExerciseLibraryPicker: View {
                     list.insert(e, at: 0)
                     store.db.customExercises = list
                     query = ""
-                    withAnimation { selected.append(e.name) }
+                    withAnimation { if !selected.contains(e.name) { selected.append(e.name) } }
                 }
             }
         }
         .preferredColorScheme(Theme.isDark ? .dark : .light)
     }
 
+    // MARK: search + filters (stay pinned while the list scrolls)
+
+    private var filters: some View {
+        VStack(spacing: 10) {
+            HStack(spacing: 10) {
+                Image(systemName: "magnifyingglass").font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.text3)
+                TextField("Найти упражнение", text: $query)
+                    .foregroundStyle(Theme.text)
+                    .focused($searching)
+                    .submitLabel(.search)
+                    .autocorrectionDisabled()
+                if !query.isEmpty {
+                    Button { query = "" } label: {
+                        Image(systemName: "xmark.circle.fill").font(.system(size: 17)).foregroundStyle(Theme.text3)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, 14).frame(height: 48)
+            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.card))
+            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .stroke(searching ? Theme.accent.opacity(0.6) : Theme.stroke, lineWidth: 1))
+
+            if cleanQuery.isEmpty {
+                HStack(spacing: 0) {
+                    ForEach(TrainPlace.allCases) { p in
+                        Button {
+                            haptic()
+                            withAnimation(.spring(response: 0.3)) { place = p; group = nil }
+                        } label: {
+                            Text(p.title).font(.subheadline.weight(.bold))
+                                .frame(maxWidth: .infinity, minHeight: 38)
+                                .background(Capsule().fill(place == p ? Theme.accent : Color.clear))
+                                .foregroundStyle(place == p ? Theme.onAccent : Theme.text2)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(4)
+                .background(Capsule().fill(Theme.card))
+
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        chip("Все", active: group == nil) { group = nil }
+                        ForEach(groupsHere) { g in chip(g.title, active: group == g) { group = g } }
+                    }
+                }
+            }
+        }
+        .padding(.top, 8).padding(.bottom, 10)
+        .background(Theme.bg)
+    }
+
+    private func groupHeader(_ g: MuscleGroup) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: g.icon).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.accent)
+            Text(g.title).font(.subheadline.weight(.bold)).foregroundStyle(Theme.text)
+            Text("\(items.filter { $0.group == g }.count)").font(.caption.weight(.semibold)).foregroundStyle(Theme.text3)
+            Spacer()
+        }
+        .padding(.top, 12).padding(.horizontal, 4)
+    }
+
+    // MARK: one exercise — the whole card is the button
+
     private func row(_ e: LibExercise) -> some View {
         let on = selected.contains(e.name)
-        return Button {
-            haptic()
-            withAnimation(.spring(response: 0.25)) {
-                if on { selected.removeAll { $0 == e.name } } else { selected.append(e.name) }
+        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        return HStack(spacing: 12) {
+            ExerciseVisual(name: e.name, group: e.group, size: 60, corner: 14)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(e.name).font(F.body.weight(.semibold)).foregroundStyle(Theme.text)
+                    .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                Text(custom.contains(e) ? "Своё · \(e.group.title)" : e.group.title)
+                    .font(F.caption).foregroundStyle(on ? Theme.accent : Theme.text3)
             }
-        } label: {
+            Spacer(minLength: 4)
+            Button { info = e } label: {
+                Image(systemName: "info.circle").font(.system(size: 19)).foregroundStyle(Theme.text3)
+                    .frame(width: 34, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            ZStack {
+                Circle().fill(on ? Theme.accent : Theme.accent.opacity(0.16))
+                Image(systemName: on ? "checkmark" : "plus")
+                    .font(.system(size: 17, weight: .heavy))
+                    .foregroundStyle(on ? Theme.onAccent : Theme.accent)
+            }
+            .frame(width: 42, height: 42)
+        }
+        .padding(10)
+        .background(shape.fill(on ? Theme.accent.opacity(0.10) : Theme.card))
+        .overlay(shape.stroke(on ? Theme.accent.opacity(0.7) : Theme.stroke, lineWidth: on ? 1.5 : 1))
+        .contentShape(shape)
+        .onTapGesture { toggle(e.name) }
+    }
+
+    private var createCard: some View {
+        Button { haptic(); showCustom = true } label: {
             HStack(spacing: 12) {
-                ExerciseVisual(name: e.name, group: e.group, size: 56, corner: 12)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(e.name).font(F.body.weight(.semibold)).foregroundStyle(Theme.text)
+                Image(systemName: "plus").font(.system(size: 20, weight: .bold)).foregroundStyle(Theme.accent)
+                    .frame(width: 60, height: 60)
+                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .strokeBorder(Theme.accent.opacity(0.5), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(items.isEmpty && !cleanQuery.isEmpty ? "Создать «\(query.trimmingCharacters(in: .whitespaces))»" : "Нет нужного? Создай своё")
+                        .font(F.body.weight(.semibold)).foregroundStyle(Theme.text)
                         .lineLimit(2).fixedSize(horizontal: false, vertical: true)
-                    Button { info = e } label: {
-                        Label("Как делать", systemImage: "info.circle").font(.caption.weight(.medium)).foregroundStyle(Theme.text2)
-                    }
-                    .buttonStyle(.borderless)
+                    Text("Останется в твоей базе").font(F.caption).foregroundStyle(Theme.text3)
                 }
-                Spacer(minLength: 6)
-                HStack(spacing: 5) {
-                    Image(systemName: on ? "checkmark" : "plus").font(.system(size: 12, weight: .heavy))
-                    Text(on ? "В списке" : "Добавить").font(.caption.weight(.bold))
-                }
-                .padding(.horizontal, 12).frame(height: 34)
-                .foregroundStyle(on ? Theme.onAccent : Theme.accent)
-                .background(Capsule().fill(on ? Theme.accent : Theme.accent.opacity(0.16)))
+                Spacer(minLength: 4)
+                Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Theme.text3)
+                    .padding(.trailing, 6)
             }
+            .padding(10)
+            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Theme.card))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .listRowBackground(on ? Theme.accent.opacity(0.10) : Theme.card)
+        .padding(.top, 12)
+    }
+
+    // MARK: what is chosen + the one button that finishes
+
+    private var bottomBar: some View {
+        VStack(spacing: 10) {
+            if selected.isEmpty {
+                HStack(spacing: 8) {
+                    Image(systemName: "plus.circle.fill").foregroundStyle(Theme.accent)
+                    Text("Нажимай на упражнения, которые делал")
+                        .font(F.sub.weight(.semibold)).foregroundStyle(Theme.text2)
+                }
+                .frame(maxWidth: .infinity, minHeight: 54)
+                .background(Capsule().fill(Theme.card))
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(selected, id: \.self) { name in
+                            Button { toggle(name) } label: {
+                                HStack(spacing: 6) {
+                                    Text(name).font(.caption.weight(.semibold)).lineLimit(1)
+                                    Image(systemName: "xmark").font(.system(size: 9, weight: .heavy)).foregroundStyle(Theme.text3)
+                                }
+                                .padding(.horizontal, 11).frame(height: 30)
+                                .foregroundStyle(Theme.text)
+                                .background(Capsule().fill(Theme.card2))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+                GradientButton(title: "Добавить \(selected.count) \(word(selected.count))", icon: "checkmark") {
+                    onAdd(selected)
+                    dismiss()
+                }
+            }
+        }
+        .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 6)
+        .background(Theme.bg.opacity(0.97))
+    }
+
+    private func toggle(_ name: String) {
+        haptic()
+        withAnimation(.spring(response: 0.25)) {
+            if selected.contains(name) { selected.removeAll { $0 == name } } else { selected.append(name) }
+        }
     }
 
     private func chip(_ t: String, active: Bool, action: @escaping () -> Void) -> some View {
@@ -297,7 +377,7 @@ struct ExerciseLibraryPicker: View {
             withAnimation(.spring(response: 0.3)) { action() }
         } label: {
             Text(t).font(.caption.weight(.semibold))
-                .padding(.horizontal, 12).padding(.vertical, 8)
+                .padding(.horizontal, 13).padding(.vertical, 9)
                 .background(Capsule().fill(active ? Theme.accent : Theme.card))
                 .foregroundStyle(active ? Theme.onAccent : Theme.text2)
         }

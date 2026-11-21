@@ -527,42 +527,50 @@ struct EditWorkoutSheet: View {
 
                 if exercises.isEmpty && (type == .strength || type == .other) {
                     Section {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text("Как записать силовую").font(F.headline)
-                            Text("1. Нажми зелёную кнопку «Добавить упражнения» ниже и отметь, что делал — у каждого есть фото.\n2. Впиши подходы: сколько раз и какой вес.\n3. Сохрани.")
-                                .font(F.sub).foregroundStyle(Theme.text2)
-                                .fixedSize(horizontal: false, vertical: true)
-                            Text("Лень заполнять? Напиши тренеру обычными словами: «жим лёжа 3 по 10 на 60, подтягивания 4 по 8» — он запишет сам.")
+                        VStack(spacing: 14) {
+                            Image(systemName: "dumbbell.fill").font(.system(size: 24, weight: .semibold))
+                                .foregroundStyle(Theme.accent)
+                                .frame(width: 60, height: 60)
+                                .background(Circle().fill(Theme.accent.opacity(0.14)))
+                            VStack(spacing: 5) {
+                                Text("Упражнений пока нет").font(F.headline).foregroundStyle(Theme.text)
+                                Text("Выбери из базы с фото, что делал. Подходы и вес впишешь сразу после.")
+                                    .font(F.sub).foregroundStyle(Theme.text2)
+                                    .multilineTextAlignment(.center)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            GradientButton(title: "Добавить упражнения", icon: "plus") { haptic(); showPicker = true }
+                            Text("Или напиши тренеру словами: «жим лёжа 3 по 10 на 60» — он запишет сам.")
                                 .font(F.caption).foregroundStyle(Theme.text3)
+                                .multilineTextAlignment(.center)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
-                        .padding(.vertical, 4)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 12)
+                    } header: {
+                        Text("Упражнения")
                     }
                     .listRowBackground(Theme.card)
-                }
-
-                Section {
-                    Button { haptic(); showPicker = true } label: {
-                        HStack(spacing: 14) {
-                            Image(systemName: "plus").font(.system(size: 20, weight: .bold))
-                                .foregroundStyle(Theme.onAccent)
-                                .frame(width: 46, height: 46)
-                                .background(Circle().fill(Theme.accent))
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(exercises.isEmpty ? "Добавить упражнения" : "Добавить ещё упражнения")
-                                    .font(F.headline).foregroundStyle(Theme.text)
-                                Text("Выбери из базы с фото или создай своё")
-                                    .font(F.caption).foregroundStyle(Theme.text2)
+                } else {
+                    Section {
+                        Button { haptic(); showPicker = true } label: {
+                            HStack(spacing: 10) {
+                                Image(systemName: "plus").font(.system(size: 16, weight: .heavy))
+                                Text(exercises.isEmpty ? "Добавить упражнения" : "Добавить ещё упражнение")
+                                    .font(F.headline)
                             }
-                            Spacer()
-                            Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Theme.accent)
+                            .foregroundStyle(Theme.accent)
+                            .frame(maxWidth: .infinity, minHeight: 54)
+                            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Theme.accent.opacity(0.14)))
+                            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                .strokeBorder(Theme.accent.opacity(0.55), style: StrokeStyle(lineWidth: 1.5, dash: [6, 5])))
+                            .contentShape(Rectangle())
                         }
-                        .padding(.vertical, 6)
-                        .contentShape(Rectangle())
+                        .buttonStyle(.plain)
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets())
                     }
-                    .buttonStyle(.plain)
                 }
-                .listRowBackground(Theme.accent.opacity(0.14))
 
                 Section {
                     if manual {
