@@ -112,9 +112,62 @@ struct MainTabs: View {
     @State private var tab = min(ThemeSettings.shared.lastTab, 3)
     @State private var keyboard = false
 
+    private var showBody: Bool { pulse.savedID != nil || health.enabled || store.hasPulseData }
+    private var showBanner: Bool { session.active && !session.showScreen }
+
     var body: some View {
-        let space = keyboard ? 0 : max(barH, 60)
+        Group {
+            if #available(iOS 26, *) { glassTabs } else { classicTabs }
+        }
+        .fullScreenCover(isPresented: $session.showScreen) { WorkoutSessionView() }
+        .fullScreenCover(isPresented: $nav.showCoach) { CoachView().environmentObject(store) }
+        .onAppear { Reminders.schedule(profile: store.db.profile) }
+        .onChange(of: tab) { t in ThemeSettings.shared.lastTab = min(t, 3) }
+        .onChange(of: pulse.savedID != nil || health.enabled || store.hasPulseData) { on in if !on && tab == 4 { tab = 3 } }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+            withAnimation(.easeOut(duration: 0.2)) { keyboard = true }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+            withAnimation(.easeOut(duration: 0.2)) { keyboard = false }
+        }
+    }
+
+    /// iOS 26+: Apple's own Liquid Glass tab bar — glass capsule, the lens follows your finger
+    /// when you press and slide between tabs, exactly like the system apps.
+    @available(iOS 26, *)
+    private var glassTabs: some View {
         TabView(selection: $tab) {
+            DashboardView(tab: $tab).environment(\.tabBarSpace, bannerSpace)
+                .tabItem { Label("Сегодня", systemImage: "circle.grid.2x2.fill") }.tag(0)
+            FoodView().environment(\.tabBarSpace, bannerSpace)
+                .tabItem { Label("Питание", systemImage: "fork.knife") }.tag(1)
+            WorkoutsView().environment(\.tabBarSpace, bannerSpace)
+                .tabItem { Label("Тренировки", systemImage: "figure.strengthtraining.traditional") }.tag(2)
+            if showBody {
+                BodyView().environment(\.tabBarSpace, bannerSpace)
+                    .tabItem { Label("Тело", systemImage: "heart.fill") }.tag(4)
+            }
+            AthleteView().environment(\.tabBarSpace, bannerSpace)
+                .tabItem { Label("Профиль", systemImage: "person.fill") }.tag(3)
+        }
+        .tint(Theme.accent)
+        .overlay(alignment: .bottom) {
+            if showBanner && !keyboard {
+                SessionBanner()
+                    .padding(.bottom, 62)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .overlay(alignment: .top) { StatusBarCover() }
+        .animation(Motion.smooth, value: showBanner)
+    }
+
+    private var bannerSpace: CGFloat { showBanner ? 64 : 0 }
+
+    /// iOS 16–18: our own floating bar.
+    private var classicTabs: some View {
+        let space = keyboard ? 0 : max(barH, 60)
+        return TabView(selection: $tab) {
             DashboardView(tab: $tab).toolbar(.hidden, for: .tabBar).environment(\.tabBarSpace, space).tag(0)
             FoodView().toolbar(.hidden, for: .tabBar).environment(\.tabBarSpace, space).tag(1)
             WorkoutsView().toolbar(.hidden, for: .tabBar).environment(\.tabBarSpace, space).tag(2)
@@ -127,7 +180,7 @@ struct MainTabs: View {
                     if session.active && !session.showScreen {
                         SessionBanner().transition(.move(edge: .bottom).combined(with: .opacity))
                     }
-                    FlanteTabBar(tab: $tab, showBody: pulse.savedID != nil || health.enabled || store.hasPulseData)
+                    FlanteTabBar(tab: $tab, showBody: showBody)
                 }
                 .background(GeometryReader { g in
                     Color.clear
@@ -140,17 +193,6 @@ struct MainTabs: View {
         .overlay(alignment: .top) {
             // solid strip under the status bar so scrolled content never runs into the clock
             StatusBarCover()
-        }
-        .fullScreenCover(isPresented: $session.showScreen) { WorkoutSessionView() }
-        .fullScreenCover(isPresented: $nav.showCoach) { CoachView().environmentObject(store) }
-        .onAppear { Reminders.schedule(profile: store.db.profile) }
-        .onChange(of: tab) { t in ThemeSettings.shared.lastTab = min(t, 3) }
-        .onChange(of: pulse.savedID != nil || health.enabled || store.hasPulseData) { on in if !on && tab == 4 { tab = 3 } }
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
-            withAnimation(.easeOut(duration: 0.2)) { keyboard = true }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
-            withAnimation(.easeOut(duration: 0.2)) { keyboard = false }
         }
     }
 }

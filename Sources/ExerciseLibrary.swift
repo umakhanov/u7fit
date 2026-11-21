@@ -206,8 +206,7 @@ struct ExerciseLibraryPicker: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 8, pinnedViews: [.sectionHeaders]) {
-                    Section {
+                LazyVStack(alignment: .leading, spacing: 8) {
                         if items.isEmpty {
                             Text(cleanQuery.isEmpty ? "Здесь пока пусто" : "Такого в базе нет — создай своё, это быстро")
                                 .font(F.sub).foregroundStyle(Theme.text2)
@@ -219,18 +218,18 @@ struct ExerciseLibraryPicker: View {
                             ForEach(items.filter { $0.group == g }) { e in row(e) }
                         }
                         createCard
-                    } header: {
-                        filters
-                    }
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 16)
             }
             .scrollDismissesKeyboard(.immediately)
             .background(Theme.bg.ignoresSafeArea())
-            .safeAreaInset(edge: .bottom) { bottomBar }
+            .safeAreaInset(edge: .top, spacing: 0) { filters }
+            .safeAreaInset(edge: .bottom, spacing: 0) { bottomBar }
             .navigationTitle("Упражнения")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(Theme.bg, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Закрыть") { dismiss() } }
                 ToolbarItem(placement: .navigationBarTrailing) {
@@ -306,8 +305,10 @@ struct ExerciseLibraryPicker: View {
                 }
             }
         }
+        .padding(.horizontal, 16)
         .padding(.top, 8).padding(.bottom, 10)
-        .background(Theme.bg)
+        .background(Theme.bg.ignoresSafeArea(edges: .top))
+        .overlay(alignment: .bottom) { Rectangle().fill(Theme.stroke).frame(height: 0.5) }
     }
 
     private func groupHeader(_ g: MuscleGroup) -> some View {
@@ -391,7 +392,7 @@ struct ExerciseLibraryPicker: View {
                         .font(F.sub.weight(.semibold)).foregroundStyle(Theme.text2)
                 }
                 .frame(maxWidth: .infinity, minHeight: 54)
-                .background(Capsule().fill(Theme.card))
+                .liquidGlass(in: Capsule())
             } else {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
@@ -403,11 +404,12 @@ struct ExerciseLibraryPicker: View {
                                 }
                                 .padding(.horizontal, 11).frame(height: 30)
                                 .foregroundStyle(Theme.text)
-                                .background(Capsule().fill(Theme.card2))
+                                .liquidGlass(in: Capsule(), interactive: true)
                             }
                             .buttonStyle(.plain)
                         }
                     }
+                    .padding(.vertical, 4).padding(.horizontal, 2)
                 }
                 GradientButton(title: "Добавить \(selected.count) \(word(selected.count))", icon: "checkmark") {
                     onAdd(selected)
@@ -416,7 +418,12 @@ struct ExerciseLibraryPicker: View {
             }
         }
         .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 6)
-        .background(Theme.bg.opacity(0.97))
+        .background(alignment: .bottom) {
+            // soft fade so the list melts into the glass instead of a hard edge
+            LinearGradient(colors: [Theme.bg.opacity(0), Theme.bg.opacity(0.85)], startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea(edges: .bottom)
+                .allowsHitTesting(false)
+        }
     }
 
     private func toggle(_ name: String) {

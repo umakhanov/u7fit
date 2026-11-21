@@ -375,13 +375,42 @@ final class ImageMemo {
 
     func cached(_ url: URL) -> UIImage? { cache.object(forKey: url as NSURL) }
 
+    private var running: [URL: Task<UIImage?, Never>] = [:]
+    private let lock = NSLock()
+
+    /// One download per photo even if many rows ask at once. The download is not tied to the row,
+    /// so scrolling fast never leaves an empty square: the picture lands as soon as it arrives.
     func load(_ url: URL) async -> UIImage? {
         if let i = cached(url) { return i }
-        guard let (data, _) = try? await URLSession.shared.data(from: url), let img = UIImage(data: data) else { return nil }
-        let ready = await img.byPreparingForDisplay() ?? img
-        cache.setObject(ready, forKey: url as NSURL, cost: Int(ready.size.width * ready.size.height * ready.scale * ready.scale * 4))
-        return ready
+        lock.lock()
+        let task: Task<UIImage?, Never>
+        if let t = running[url] { task = t } else {
+            task = Task.detached(priority: .userInitiated) { [weak self] in
+                var img: UIImage? = nil
+                for attempt in 0..<3 where img == nil {
+                    if attempt > 0 { try? await Task.sleep(nanoseconds: UInt64(attempt) * 700_000_000) }
+                    var req = URLRequest(url: url, cachePolicy: .returnCacheDataElseLoad, timeoutInterval: 20)
+                    req.setValue("image/jpeg", forHTTPHeaderField: "Accept")
+                    if let (data, resp) = try? await URLSession.shared.data(for: req),
+                       (resp as? HTTPURLResponse)?.statusCode ?? 200 < 400,
+                       let raw = UIImage(data: data) {
+                        img = await raw.byPreparingForDisplay() ?? raw
+                    }
+                }
+                if let img { self?.store(img, url) }
+                self?.finish(url)
+                return img
+            }
+            running[url] = task
+        }
+        lock.unlock()
+        return await task.value
     }
+
+    private func store(_ img: UIImage, _ url: URL) {
+        cache.setObject(img, forKey: url as NSURL, cost: Int(img.size.width * img.size.height * img.scale * img.scale * 4))
+    }
+    private func finish(_ url: URL) { lock.lock(); running[url] = nil; lock.unlock() }
 }
 
 struct CachedPhoto: View {
@@ -403,7 +432,7 @@ struct CachedPhoto: View {
         .task(id: url) {
             guard let url, image == nil else { return }
             let img = await ImageMemo.shared.load(url)
-            withAnimation(.easeOut(duration: 0.2)) { image = img }
+            if let img { withAnimation(.easeOut(duration: 0.2)) { image = img } }
         }
     }
 }

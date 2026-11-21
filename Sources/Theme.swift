@@ -706,3 +706,28 @@ struct SectionLabel: View {
     }
 }
 
+
+// MARK: - Liquid Glass
+// On iOS 26 this is Apple's real Liquid Glass (refracts what is behind it and reacts to touch).
+// On older iOS it falls back to frosted material with a thin light edge.
+
+extension View {
+    @ViewBuilder
+    func liquidGlass<S: Shape>(in shape: S, interactive: Bool = false) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26, *) {
+            self.glassEffect(interactive ? .regular.interactive() : .regular, in: shape)
+        } else {
+            self.frostedGlass(shape)
+        }
+        #else
+        self.frostedGlass(shape)
+        #endif
+    }
+
+    func frostedGlass<S: Shape>(_ shape: S) -> some View {
+        self.background(.ultraThinMaterial, in: shape)
+            .overlay(shape.stroke(Theme.cardEdge, lineWidth: 1))
+            .shadow(color: .black.opacity(Theme.isDark ? 0.35 : 0.08), radius: 16, y: 6)
+    }
+}
