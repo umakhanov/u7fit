@@ -18,22 +18,22 @@ struct DashboardView: View {
         NavigationStack {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: S.l) {
-                    header
-                    dayCard
-                    if store.hasPulseData { BodySummaryCard { tab = 4 } }
-                    quickActions
-                    coachEntry
-                    TasksCard(tab: $tab, onWeight: { showWeight = true }, onFood: { showFood = true })
+                    header.appearIn(0)
+                    dayCard.appearIn(1)
+                    if store.hasPulseData { BodySummaryCard { tab = 4 }.appearIn(2) }
+                    quickActions.appearIn(2)
+                    coachEntry.appearIn(3)
+                    TasksCard(tab: $tab, onWeight: { showWeight = true }, onFood: { showFood = true }).appearIn(4)
 
-                    SectionLabel(title: "Неделя")
-                    weekTraining
-                    SeasonCard()
+                    SectionLabel(title: "Неделя").appearIn(5)
+                    weekTraining.appearIn(5)
+                    SeasonCard().appearIn(6)
 
-                    SectionLabel(title: "Тело")
-                    weightCard
-                    WaterCard(date: today)
-                    StepsCard { showSteps = true }
-                    weekCard
+                    SectionLabel(title: "Тело").appearIn(7)
+                    weightCard.appearIn(7)
+                    WaterCard(date: today).appearIn(8)
+                    StepsCard { showSteps = true }.appearIn(8)
+                    weekCard.appearIn(8)
                 }
                 .padding(.horizontal, S.page)
                 .padding(.bottom, S.l)

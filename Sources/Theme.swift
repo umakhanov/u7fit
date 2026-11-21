@@ -76,6 +76,12 @@ enum Theme {
     static var text2: Color { isDark ? Color(hex: 0x9EA3AB) : Color(hex: 0x5D636C) }
     static var text3: Color { isDark ? Color(hex: 0x62676F) : Color(hex: 0x9A9FA7) }
     static var stroke: Color { isDark ? Color.white.opacity(0.07) : Color.black.opacity(0.07) }
+    /// Card edge: a faint light top edge in dark mode gives depth without glow or shadow.
+    static var cardEdge: LinearGradient {
+        isDark
+        ? LinearGradient(colors: [Color.white.opacity(0.11), Color.white.opacity(0.035)], startPoint: .top, endPoint: .bottom)
+        : LinearGradient(colors: [Color.black.opacity(0.06), Color.black.opacity(0.08)], startPoint: .top, endPoint: .bottom)
+    }
 
     // Accent
     static var accent: Color {
@@ -112,18 +118,48 @@ enum S {
     static let xl: CGFloat = 32
     static let page: CGFloat = 20      // horizontal page margin
     static let radius: CGFloat = 20    // card corner
+    static let radiusS: CGFloat = 12   // thumbnails, inputs
+    static let radiusM: CGFloat = 16   // inner tiles
+}
+
+// MARK: Motion — short springs; Reduce Motion turns movement into a quick fade
+
+enum Motion {
+    static var reduce: Bool { UIAccessibility.isReduceMotionEnabled }
+    static var snappy: Animation { reduce ? .easeOut(duration: 0.12) : .spring(response: 0.32, dampingFraction: 0.82) }
+    static var smooth: Animation { reduce ? .easeOut(duration: 0.16) : .spring(response: 0.5, dampingFraction: 0.86) }
+}
+
+/// Cards slide up and fade in once, a few ms apart.
+struct AppearIn: ViewModifier {
+    var index: Int
+    @State private var shown = false
+    func body(content: Content) -> some View {
+        content
+            .opacity(shown ? 1 : 0)
+            .offset(y: shown || Motion.reduce ? 0 : 16)
+            .onAppear {
+                guard !shown else { return }
+                if Motion.reduce { withAnimation(.easeOut(duration: 0.15)) { shown = true }; return }
+                withAnimation(.spring(response: 0.55, dampingFraction: 0.88).delay(Double(min(index, 8)) * 0.045)) { shown = true }
+            }
+    }
+}
+
+extension View {
+    func appearIn(_ index: Int) -> some View { modifier(AppearIn(index: index)) }
 }
 
 // MARK: Type scale
 
 enum F {
-    static let display = Font.system(size: 34, weight: .bold)            // big numbers, page titles
+    static let display = Font.system(size: 34, weight: .bold, design: .rounded)   // big numbers, page titles
     static let title = Font.system(size: 22, weight: .bold)              // section titles
     static let headline = Font.system(size: 17, weight: .semibold)       // card titles, rows
     static let body = Font.system(size: 16, weight: .regular)
     static let sub = Font.system(size: 14, weight: .regular)             // secondary lines
     static let caption = Font.system(size: 12, weight: .medium)
-    static func number(_ size: CGFloat) -> Font { .system(size: size, weight: .bold).monospacedDigit() }
+    static func number(_ size: CGFloat) -> Font { .system(size: size, weight: .bold, design: .rounded).monospacedDigit() }
 }
 
 // MARK: Card
@@ -136,7 +172,7 @@ struct Card<Content: View>: View {
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: S.radius, style: .continuous).fill(Theme.card))
-            .overlay(RoundedRectangle(cornerRadius: S.radius, style: .continuous).stroke(Theme.stroke, lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: S.radius, style: .continuous).strokeBorder(Theme.cardEdge, lineWidth: 1))
     }
 }
 
@@ -200,8 +236,9 @@ struct GradientButton: View {
 struct PressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
+            .scaleEffect(configuration.isPressed && !Motion.reduce ? 0.965 : 1)
+            .opacity(configuration.isPressed ? 0.88 : 1)
+            .animation(.spring(response: 0.22, dampingFraction: 0.7), value: configuration.isPressed)
     }
 }
 
@@ -472,6 +509,9 @@ extension View {
     func darkForm() -> some View {
         self.scrollContentBackground(.hidden)
             .background(Theme.bg.ignoresSafeArea())
+            .tint(Theme.accent)
+            .environment(\.defaultMinListRowHeight, 50)
+            .scrollDismissesKeyboard(.interactively)
     }
 }
 

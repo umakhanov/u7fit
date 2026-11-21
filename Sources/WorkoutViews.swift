@@ -28,6 +28,7 @@ struct WorkoutsView: View {
                     RecoveryCard()
                     history
                 }
+                .appearIn(0)
                 .padding(.horizontal, S.page)
                 .padding(.bottom, S.l)
             }

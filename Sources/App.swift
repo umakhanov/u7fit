@@ -7,6 +7,7 @@ struct FlanteApp: App {
     @ObservedObject private var theme = ThemeSettings.shared
 
     init() {
+        URLCache.shared = URLCache(memoryCapacity: 32 * 1024 * 1024, diskCapacity: 200 * 1024 * 1024)
         let nav = UINavigationBarAppearance()
         nav.configureWithTransparentBackground()
         nav.largeTitleTextAttributes = [.font: UIFont.systemFont(ofSize: 34, weight: .bold)]

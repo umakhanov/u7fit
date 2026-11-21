@@ -10,18 +10,21 @@ struct ProfileView: View {
         NavigationStack {
             Form {
                 Section {
-                    HStack(spacing: 14) {
+                    VStack(spacing: 10) {
                         ZStack {
-                            Circle().fill(Theme.accentGradient).frame(width: 64, height: 64)
-                            Text(initials).font(.title2.weight(.semibold)).foregroundStyle(Theme.onAccent)
+                            Circle().fill(Theme.accent).frame(width: 78, height: 78)
+                            Text(initials).font(.system(size: 30, weight: .bold, design: .rounded)).foregroundStyle(Theme.onAccent)
                         }
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(store.db.profile.name.isEmpty ? "Без имени" : store.db.profile.name).font(.title3.bold())
-                            Text("@\(store.login)").font(.subheadline).foregroundStyle(Theme.text2)
+                        .overlay(Circle().strokeBorder(Theme.accent.opacity(0.35), lineWidth: 4).padding(-6))
+                        VStack(spacing: 4) {
+                            Text(store.db.profile.name.isEmpty ? "Без имени" : store.db.profile.name)
+                                .font(.system(size: 24, weight: .bold, design: .rounded)).foregroundStyle(Theme.text)
+                            Text("@\(store.login)").font(F.sub).foregroundStyle(Theme.text2)
                             syncBadge
                         }
-                        Spacer()
                     }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
                     .listRowBackground(Color.clear)
                 }
 

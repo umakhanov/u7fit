@@ -855,6 +855,7 @@ struct RhythmGrid: View {
 struct FlanteTabBar: View {
     @Binding var tab: Int
     var showBody = false
+    @Namespace private var pill
 
     private var items: [(Int, String, String)] {
         var list = [(0, "Сегодня", "circle.grid.2x2.fill"),
@@ -866,32 +867,43 @@ struct FlanteTabBar: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            Rectangle().fill(Theme.stroke).frame(height: 1)
-            HStack(spacing: 0) {
-                ForEach(items, id: \.0) { i in
-                    let on = tab == i.0
-                    Button {
-                        if !on { haptic() }
-                        tab = i.0
-                    } label: {
-                        VStack(spacing: 4) {
-                            Image(systemName: i.2)
-                                .font(.system(size: 19, weight: .semibold))
-                                .frame(height: 24)
-                            Text(i.1).font(.system(size: 11, weight: on ? .semibold : .medium)).lineLimit(1).minimumScaleFactor(0.8)
-                        }
-                        .foregroundStyle(on ? Theme.accent : Theme.text3)
-                        .frame(maxWidth: .infinity, minHeight: 50)
-                        .contentShape(Rectangle())
+        HStack(spacing: 2) {
+            ForEach(items, id: \.0) { i in
+                let on = tab == i.0
+                Button {
+                    if !on { haptic() }
+                    withAnimation(Motion.snappy) { tab = i.0 }
+                } label: {
+                    VStack(spacing: 3) {
+                        Image(systemName: i.2)
+                            .font(.system(size: 18, weight: .semibold))
+                            .frame(height: 22)
+                        Text(i.1)
+                            .font(.system(size: 10.5, weight: on ? .bold : .medium))
+                            .lineLimit(1).minimumScaleFactor(0.7)
                     }
-                    .buttonStyle(.plain)
+                    .foregroundStyle(on ? Theme.onAccent : Theme.text2)
+                    .frame(maxWidth: .infinity, minHeight: 52)
+                    .background {
+                        if on {
+                            Capsule().fill(Theme.accent)
+                                .matchedGeometryEffect(id: "pill", in: pill)
+                        }
+                    }
+                    .contentShape(Capsule())
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel(i.1)
+                .accessibilityAddTraits(on ? .isSelected : [])
             }
-            .padding(.horizontal, S.s)
-            .padding(.top, 6)
         }
-        .background(Theme.bg.ignoresSafeArea(edges: .bottom))
+        .padding(5)
+        .background(Capsule().fill(Theme.card.opacity(Theme.isDark ? 0.78 : 0.82)))
+        .background(.ultraThinMaterial, in: Capsule())
+        .overlay(Capsule().strokeBorder(Theme.cardEdge, lineWidth: 1))
+        .shadow(color: .black.opacity(Theme.isDark ? 0.4 : 0.1), radius: 18, y: 8)
+        .padding(.horizontal, 14)
+        .padding(.bottom, 2)
     }
 }
 

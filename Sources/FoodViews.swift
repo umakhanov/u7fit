@@ -46,6 +46,7 @@ struct FoodView: View {
                     WaterCard(date: date)
                     details
                 }
+                .appearIn(0)
                 .padding(.horizontal, S.page)
                 .padding(.bottom, S.l)
             }

@@ -153,15 +153,9 @@ struct ExerciseVisual: View {
     }
 
     private func photo(_ f: Int) -> some View {
-        AsyncImage(url: ExercisePhotos.url(name, frame: f), transaction: Transaction(animation: .easeOut(duration: 0.2))) { phase in
-            if case .success(let img) = phase {
-                img.resizable().scaledToFill()
-            } else {
-                Theme.card2
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .clipped()
+        CachedPhoto(url: ExercisePhotos.url(name, frame: f))
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .clipped()
     }
 }
 
@@ -217,5 +211,54 @@ struct ExerciseInfoSheet: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Закрыть") { dismiss() } } }
         }
         .presentationDetents([.large])
+    }
+}
+
+
+// MARK: - Photo cache
+// AsyncImage reloads every time a row scrolls back into view. This keeps decoded photos in memory,
+// so lists of exercises scroll without flicker or repeated downloads.
+
+final class ImageMemo {
+    static let shared = ImageMemo()
+    private let cache = NSCache<NSURL, UIImage>()
+
+    init() {
+        cache.countLimit = 400
+        cache.totalCostLimit = 80 * 1024 * 1024
+    }
+
+    func cached(_ url: URL) -> UIImage? { cache.object(forKey: url as NSURL) }
+
+    func load(_ url: URL) async -> UIImage? {
+        if let i = cached(url) { return i }
+        guard let (data, _) = try? await URLSession.shared.data(from: url), let img = UIImage(data: data) else { return nil }
+        let ready = await img.byPreparingForDisplay() ?? img
+        cache.setObject(ready, forKey: url as NSURL, cost: Int(ready.size.width * ready.size.height * ready.scale * ready.scale * 4))
+        return ready
+    }
+}
+
+struct CachedPhoto: View {
+    var url: URL?
+    @State private var image: UIImage?
+
+    init(url: URL?) {
+        self.url = url
+        _image = State(initialValue: url.flatMap { ImageMemo.shared.cached($0) })
+    }
+
+    var body: some View {
+        ZStack {
+            Theme.card2
+            if let image {
+                Image(uiImage: image).resizable().scaledToFill().transition(.opacity)
+            }
+        }
+        .task(id: url) {
+            guard let url, image == nil else { return }
+            let img = await ImageMemo.shared.load(url)
+            withAnimation(.easeOut(duration: 0.2)) { image = img }
+        }
     }
 }

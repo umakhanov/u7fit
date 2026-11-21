@@ -708,6 +708,7 @@ struct BodyView: View {
                     Text("Все показатели Flante считает сам по пульсу с браслета. Это оценка для тренировок, а не медицинские данные.")
                         .font(F.caption).foregroundStyle(Theme.text3).fixedSize(horizontal: false, vertical: true)
                 }
+                .appearIn(0)
                 .padding(.horizontal, S.page)
                 .padding(.bottom, S.l)
             }

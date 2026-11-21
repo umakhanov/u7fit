@@ -26,6 +26,7 @@ struct AthleteView: View {
                     if !store.records.isEmpty { recordsCard }
                     feed
                 }
+                .appearIn(0)
                 .padding(.horizontal, S.page)
                 .padding(.bottom, S.l)
             }
