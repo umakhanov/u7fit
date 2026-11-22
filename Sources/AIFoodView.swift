@@ -74,7 +74,7 @@ struct AIFoodView: View {
                 }
             }
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(Theme.isDark ? .dark : .light)
     }
 
     private var background: some View {

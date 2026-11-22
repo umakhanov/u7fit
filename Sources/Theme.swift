@@ -74,7 +74,7 @@ enum Theme {
     static var ink: Color { isDark ? Color(hex: 0xF7F7F5) : Color(hex: 0x0F1012) }
     static var text: Color { ink }
     static var text2: Color { isDark ? Color(hex: 0x92969F) : Color(hex: 0x5D616A) }
-    static var text3: Color { isDark ? Color(hex: 0x5E636B) : Color(hex: 0x9A9DA4) }
+    static var text3: Color { isDark ? Color(hex: 0x5E636B) : Color(hex: 0x868A92) }
     /// Card surface with a soft top-down light, like matte metal.
     static var cardFill: LinearGradient {
         isDark

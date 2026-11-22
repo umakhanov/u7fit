@@ -45,7 +45,7 @@ struct NutriScoreBadge: View {
                         .foregroundStyle(Theme.text)
                         .frame(width: active ? 30 : 20, height: active ? 34 : 24)
                         .background(RoundedRectangle(cornerRadius: active ? 8 : 5).fill(colors[i].opacity(active ? 1 : 0.55)))
-                        .overlay(RoundedRectangle(cornerRadius: 8).stroke(active ? Color.white : Color.clear, lineWidth: 2))
+                        .overlay(RoundedRectangle(cornerRadius: 8).stroke(active ? Theme.text : Color.clear, lineWidth: 2))
                 }
             }
         }
@@ -386,7 +386,7 @@ struct ProductView: View {
                 if let dot { Circle().fill(dot).frame(width: 7, height: 7) }
                 Text(title)
                     .font(sub ? .footnote : (bold ? .subheadline.weight(.bold) : .subheadline))
-                    .foregroundStyle(sub ? Theme.text2 : .white)
+                    .foregroundStyle(sub ? Theme.text2 : Theme.text)
                     .padding(.leading, sub ? 14 : 0)
                 if let level {
                     Text(level.title).font(.system(size: 10, weight: .bold))

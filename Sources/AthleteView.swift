@@ -57,7 +57,7 @@ struct AthleteView: View {
                             ZStack {
                                 Circle().fill(Theme.accent).frame(width: 26, height: 26)
                                 if avatarUploading {
-                                    ProgressView().scaleEffect(0.6).tint(.white)
+                                    ProgressView().scaleEffect(0.6).tint(Theme.onAccent)
                                 } else {
                                     Image(systemName: "camera.fill").font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.onAccent)
                                 }

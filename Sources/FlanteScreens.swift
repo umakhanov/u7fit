@@ -283,7 +283,7 @@ struct LoginView: View {
                     }
                     Button(action: submit) {
                         ZStack {
-                            if loading { ProgressView().tint(.white) } else { Text("Войти").font(.title3.weight(.bold)) }
+                            if loading { ProgressView().tint(Theme.onAccent) } else { Text("Войти").font(.title3.weight(.bold)) }
                         }
                         .frame(maxWidth: .infinity, minHeight: 60)
                         .background(Capsule().fill(Theme.accent))
