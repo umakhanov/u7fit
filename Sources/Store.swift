@@ -141,6 +141,25 @@ final class Store: ObservableObject {
         lastServerUpdated = updated
         dirty = false
         syncStatus = .ok(Date())
+        migrateKcalIfNeeded()
+    }
+
+    /// One-time: recount calories of earlier set-based workouts with the weight-aware formula (6.8).
+    /// Workouts where the person typed time/kcal by hand are left alone.
+    @MainActor
+    func migrateKcalIfNeeded() {
+        guard !(db.flags ?? []).contains("kcal2") else { return }
+        var list = db.workouts
+        for i in list.indices {
+            let w = list[i]
+            guard w.manual != true, w.type == .strength || w.type == .other, w.setsCount > 0 else { continue }
+            let minutes = w.timed == true ? w.durationMin : estimateMinutes(w.exercises)
+            list[i].durationMin = minutes
+            list[i].calories = estimateCalories(type: w.type, minutes: minutes, exercises: w.exercises)
+            list[i].netKcal = true
+        }
+        db.workouts = list
+        db.flags = (db.flags ?? []) + ["kcal2"]
     }
 
     private func schedulePush() {
@@ -165,6 +184,7 @@ final class Store: ObservableObject {
             lastServerUpdated = json["updated"] as? Double ?? Date().timeIntervalSince1970
             dirty = false
             syncStatus = .ok(Date())
+            migrateKcalIfNeeded()   // local data is now the latest; recount once if it never was
         } catch {
             syncStatus = .error((error as? APIError)?.message ?? "Нет сети — сохраню позже")
         }
