@@ -287,14 +287,14 @@ struct WorkoutDetailView: View {
                             haptic(.medium)
                             var x = w
                             x.durationMin = store.estimateMinutes(w.exercises)
-                            x.calories = store.estimateCalories(type: w.type, minutes: x.durationMin)
+                            x.calories = store.estimateCalories(type: w.type, minutes: x.durationMin, exercises: w.exercises)
                             withAnimation { store.upsertWorkout(x) }
                         } label: {
                             HStack(alignment: .top, spacing: 12) {
                                 Image(systemName: "wand.and.stars").foregroundStyle(Theme.accent)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text("Пересчитать по подходам").font(F.headline).foregroundStyle(Theme.text)
-                                    Text("\(w.setsCount) подходов — это примерно \(fmt(store.estimateMinutes(w.exercises))) мин и \(fmt(store.estimateCalories(type: w.type, minutes: store.estimateMinutes(w.exercises)))) ккал, а не \(fmt(w.durationMin)) мин")
+                                    Text("\(w.setsCount) подходов — это примерно \(fmt(store.estimateMinutes(w.exercises))) мин и \(fmt(store.estimateCalories(type: w.type, minutes: store.estimateMinutes(w.exercises), exercises: w.exercises))) ккал, а не \(fmt(w.durationMin)) мин")
                                         .font(F.sub).foregroundStyle(Theme.text2).multilineTextAlignment(.leading)
                                 }
                                 Spacer(minLength: 0)
@@ -447,7 +447,7 @@ struct EditWorkoutSheet: View {
     private var setsCount: Int { exercises.reduce(0) { $0 + $1.sets.count } }
     private var setBased: Bool { setsCount > 0 }
     private var minutes: Double { setBased && !timed && !manual ? store.estimateMinutes(exercises) : duration }
-    private var estimated: Double { store.estimateCalories(type: type, minutes: minutes) }
+    private var estimated: Double { store.estimateCalories(type: type, minutes: minutes, exercises: exercises) }
 
     var body: some View {
         NavigationStack {
@@ -600,7 +600,7 @@ struct EditWorkoutSheet: View {
                     }
                 } footer: {
                     Text(setBased && !manual && !timed
-                         ? "Для силовых время не нужно: \(setsCount) \(Workout.word(setsCount, "подход", "подхода", "подходов")) × ~2 мин с отдыхом + 5 мин разминки. Калории — по твоему весу \(fmt(store.currentWeight, 1)) кг."
+                         ? "Для силовых время не нужно: \(setsCount) \(Workout.word(setsCount, "подход", "подхода", "подходов")) × ~2 мин с отдыхом + 5 мин разминки. Калории — по поднятым килограммам и твоему весу \(fmt(store.currentWeight, 1)) кг: чем тяжелее и больше повторов, тем больше."
                          : "Калории считаются по типу тренировки, времени и твоему весу \(fmt(store.currentWeight, 1)) кг.")
                 }
                 .listRowBackground(Theme.card)

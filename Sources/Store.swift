@@ -744,7 +744,7 @@ final class Store: ObservableObject {
 
     func upsertWorkout(_ input: Workout) {
         var w = input
-        if w.manual != true && abs(w.calories - estimateCalories(type: w.type, minutes: w.durationMin)) < 2 { w.netKcal = true }
+        if w.manual != true && (abs(w.calories - estimateCalories(type: w.type, minutes: w.durationMin, exercises: w.exercises)) < 2 || abs(w.calories - estimateCalories(type: w.type, minutes: w.durationMin)) < 2) { w.netKcal = true }
         if let i = db.workouts.firstIndex(where: { $0.id == w.id }) {
             db.workouts[i] = w
         } else {
@@ -754,8 +754,72 @@ final class Store: ObservableObject {
 
     func deleteWorkout(_ id: UUID) { db.workouts.removeAll { $0.id == id } }
 
-    func estimateCalories(type: WorkoutType, minutes: Double) -> Double {
-        (max(0, type.met - 1) * currentWeight * minutes / 60).rounded()
+    /// Calories above resting.
+    /// Cardio, yoga, sports: MET × body weight × time.
+    /// Strength with sets: light activity between sets (2 MET above rest × time) plus the work itself —
+    /// every kilogram lifted per rep costs ≈0.0088 kcal (bar travel ~0.45 m at ~12% muscle efficiency,
+    /// including the anaerobic part and recovery breathing; lab studies show total cost rises in a
+    /// straight line with work done). Bodyweight moves count the share of body weight you lift.
+    func estimateCalories(type: WorkoutType, minutes: Double, exercises: [ExerciseEntry] = []) -> Double {
+        let bw = currentWeight
+        let hasSets = exercises.contains { !$0.sets.isEmpty }
+        guard hasSets, type == .strength || type == .other else {
+            return (max(0, type.met - 1) * bw * minutes / 60).rounded()
+        }
+        let custom = db.customExercises ?? []
+        let base = 2.0 * bw * minutes / 60
+        let work = exercises.reduce(0.0) { $0 + Store.workKcal($1, bodyWeight: bw, custom: custom) }
+        return (base + work).rounded()
+    }
+
+    static let kcalPerKgRep = 0.0088
+
+    static func workKcal(_ ex: ExerciseEntry, bodyWeight bw: Double, custom: [LibExercise] = []) -> Double {
+        let mode = SetMode.of(ex.name, custom: custom)
+        let rom = rangeFactor(ex.name)
+        let share = bodyShare(ex.name)
+        return ex.sets.reduce(0.0) { sum, s in
+            let reps = min(max(s.reps, 0), 100)
+            switch mode {
+            case .weighted:
+                return sum + min(max(s.weight, 0), 400) * reps * kcalPerKgRep * rom
+            case .bodyweight:
+                return sum + (bw * share + min(max(s.weight, 0), 200)) * reps * kcalPerKgRep * rom
+            case .hold:
+                // holding still costs about half of moving the same load; ~3 s ≈ one rep
+                return sum + (bw * 0.6 + min(max(s.weight, 0), 200)) * (min(reps, 600) / 3) * kcalPerKgRep * 0.5
+            }
+        }
+    }
+
+    /// How far the weight travels compared with a typical lift.
+    static func rangeFactor(_ name: String) -> Double {
+        let n = name.lowercased()
+        if ["носк", "шраг", "запяст", "удержан"].contains(where: { n.contains($0) }) { return 0.3 }
+        if ["присед", "станов", "жим ног", "выпад", "румын", "трастер", "мах гир", "махи гир", "выход", "прыж", "берпи"].contains(where: { n.contains($0) }) { return 1.2 }
+        return 1.0
+    }
+
+    /// Share of body weight actually lifted in bodyweight moves.
+    static func bodyShare(_ name: String) -> Double {
+        let n = name.lowercased()
+        func has(_ k: [String]) -> Bool { k.contains { n.contains($0) } }
+        if has(["подъём ног", "подъем ног", "колен", "скруч", "пресс", "ножниц", "велосипед", "складной", "дворник", "уголок", "мёртв", "мертв", "подъём корпуса", "подъем корпуса", "супермен"]) { return 0.3 }
+        if has(["отжим"]) {
+            if has(["колен", "упором на скамью", "от скамьи"]) { return 0.5 }
+            if has(["стойке", "стойка"]) { return 0.95 }
+            if has(["брусь", "турник", "корейск"]) { return 0.9 }
+            if has(["возвыш"]) { return 0.75 }
+            return 0.65
+        }
+        if has(["подтяг"]) { return has(["австрал", "резинк", "негатив", "гравитрон"]) ? 0.6 : 0.95 }
+        if has(["выход", "переворот", "разгибом", "солнышко", "лазан"]) { return 1.0 }
+        if has(["брусья"]) { return 0.9 }
+        if has(["присед", "выпад", "пистолет", "зашаг", "сплит"]) { return 0.75 }
+        if has(["мост", "подъём таза", "подъем таза", "гидрант", "махи ног"]) { return 0.5 }
+        if has(["носк"]) { return 0.9 }
+        if has(["прыж", "берпи", "выпрыг", "скалолаз", "джампинг", "звёздн", "звездн"]) { return 0.8 }
+        return 0.5
     }
 
     /// Real time of a set-based workout: ~2 min per set (work + rest) plus 5 min warm-up.

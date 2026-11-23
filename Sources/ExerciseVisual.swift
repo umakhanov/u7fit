@@ -581,12 +581,12 @@ struct ExerciseLogSheet: View {
             .max(by: { $0.date < $1.date }) {
             w.exercises.append(entry)
             w.durationMin = store.estimateMinutes(w.exercises)
-            w.calories = store.estimateCalories(type: .strength, minutes: w.durationMin)
+            w.calories = store.estimateCalories(type: .strength, minutes: w.durationMin, exercises: w.exercises)
             store.upsertWorkout(w)
         } else {
             var w = Workout(date: Date(), type: .strength, title: "", durationMin: 0, calories: 0, exercises: [entry])
             w.durationMin = store.estimateMinutes(w.exercises)
-            w.calories = store.estimateCalories(type: .strength, minutes: w.durationMin)
+            w.calories = store.estimateCalories(type: .strength, minutes: w.durationMin, exercises: w.exercises)
             store.upsertWorkout(w)
         }
         UINotificationFeedbackGenerator().notificationOccurred(.success)
