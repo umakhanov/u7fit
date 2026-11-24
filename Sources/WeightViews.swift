@@ -26,7 +26,7 @@ struct WeightView: View {
                     .listRowInsets(EdgeInsets())
                 }
 
-                Section("История") {
+                Section(header: FormHeader("История")) {
                     let list = Array(store.sortedWeights.reversed())
                     if list.isEmpty {
                         Text("Записей пока нет").foregroundStyle(Theme.text2)

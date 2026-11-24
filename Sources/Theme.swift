@@ -193,6 +193,17 @@ struct Eyebrow: View {
     }
 }
 
+/// Section title inside settings-style forms: same uppercase label as on the main screens.
+struct FormHeader: View {
+    var text: String
+    init(_ text: String) { self.text = text }
+    var body: some View {
+        Text(text.uppercased()).font(F.eyebrow).tracking(1.4).foregroundStyle(Theme.text2)
+            .textCase(nil)
+            .padding(.top, 6).padding(.bottom, 2)
+    }
+}
+
 // MARK: Buttons
 
 struct PrimaryButton: View {

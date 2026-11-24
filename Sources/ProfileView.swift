@@ -10,15 +10,13 @@ struct ProfileView: View {
         NavigationStack {
             Form {
                 Section {
-                    VStack(spacing: 10) {
-                        ZStack {
-                            Circle().fill(Theme.accent).frame(width: 78, height: 78)
-                            Text(initials).font(.system(size: 30, weight: .bold, design: .rounded)).foregroundStyle(Theme.onAccent)
-                        }
-                        .overlay(Circle().strokeBorder(Theme.accent.opacity(0.35), lineWidth: 4).padding(-6))
-                        VStack(spacing: 4) {
-                            Text(store.db.profile.name.isEmpty ? "Без имени" : store.db.profile.name)
-                                .font(.system(size: 24, weight: .bold, design: .rounded)).foregroundStyle(Theme.text)
+                    VStack(spacing: 12) {
+                        AvatarView(url: store.db.profile.avatarURL, name: store.db.profile.name.isEmpty ? store.login : store.db.profile.name, size: 88)
+                            .overlay(Circle().strokeBorder(Theme.accent.opacity(0.35), lineWidth: 3).padding(-6))
+                        VStack(spacing: 5) {
+                            Text((store.db.profile.name.isEmpty ? "Без имени" : store.db.profile.name).uppercased())
+                                .font(F.title).foregroundStyle(Theme.text)
+                                .lineLimit(1).minimumScaleFactor(0.6)
                             Text("@\(store.login)").font(F.sub).foregroundStyle(Theme.text2)
                             syncBadge
                         }
@@ -31,7 +29,7 @@ struct ProfileView: View {
                 Section {
                     PulseSettingsRow { showPulse = true }
                 } header: {
-                    Text("Часы и браслет")
+                    FormHeader("Часы и браслет")
                 } footer: {
                     Text("После подключения внизу появится вкладка «Тело»: сон, нагрузка, восстановление.")
                 }
@@ -79,7 +77,7 @@ struct ProfileView: View {
                         }
                     }
                 } header: {
-                    Text("Тренировки")
+                    FormHeader("Тренировки")
                 } footer: {
                     Text("Время берётся по часовому поясу телефона. Если дни не выбраны — напоминаю каждый день.")
                 }
@@ -93,13 +91,13 @@ struct ProfileView: View {
                     normRow("Обмен веществ (BMR)", "\(fmt(store.bmr)) ккал", Theme.text2)
                     normRow("Поддержание веса", "\(fmt(store.tdee)) ккал", Theme.text2)
                 } header: {
-                    Text("Моя норма в день")
+                    FormHeader("Моя норма в день")
                 } footer: {
                     Text(normExplain)
                 }
                 .listRowBackground(Theme.card)
 
-                Section("Профиль") {
+                Section(header: FormHeader("Профиль")) {
                     TextField("Имя", text: $store.db.profile.name)
                     Picker("Пол", selection: $store.db.profile.sex) {
                         ForEach(Sex.allCases) { Text($0.title).tag($0) }
@@ -125,7 +123,7 @@ struct ProfileView: View {
                         get: { store.db.profile.countSteps != false },
                         set: { store.db.profile.countSteps = $0 }))
                 } header: {
-                    Text("Цель")
+                    FormHeader("Цель")
                 } footer: {
                     Text(store.isTeen
                          ? "Норма: формула Миффлина — Сан-Жеора × обычная активность. Шаги сверх обычного, тренировки и расход с часов считаются как сожжённое и частично добавляются к норме. До 18 лет организм растёт, поэтому дефицит не больше 10%."
@@ -144,7 +142,7 @@ struct ProfileView: View {
                         }
                     }
                 } header: {
-                    Text("Свои нормы")
+                    FormHeader("Свои нормы")
                 } footer: {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Впиши свои цифры — они заменят расчёт. 0 или пусто — считает приложение (сейчас это \(fmt(store.autoKcal)) ккал). Если вписать только калории, БЖУ подстроятся сами. Если вписать белки, жиры и углеводы — калории посчитаются из них.")
@@ -168,7 +166,7 @@ struct ProfileView: View {
                         Label("Выйти из аккаунта", systemImage: "rectangle.portrait.and.arrow.right")
                     }
                 } header: {
-                    Text("Аккаунт")
+                    FormHeader("Аккаунт")
                 } footer: {
                     Text("Все данные хранятся на сервере Flante. На новом телефоне просто войди под своим логином.")
                 }

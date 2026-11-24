@@ -482,7 +482,7 @@ struct NewPostSheet: View {
                         .listRowInsets(EdgeInsets())
                     }
                 }
-                Section("Подпись") {
+                Section(header: FormHeader("Подпись")) {
                     TextField("Что на фото, как прошёл день…", text: $text, axis: .vertical).lineLimit(2...5)
                     Picker("Приём пищи", selection: $meal) {
                         ForEach(MealType.allCases) { Text($0.title).tag($0) }

@@ -540,7 +540,7 @@ struct ManualBarcodeView: View {
             }
             .listRowBackground(Theme.card)
 
-            Section("Товар") {
+            Section(header: FormHeader("Товар")) {
                 TextField("Название", text: $name).font(.body.weight(.semibold))
                 TextField("Бренд (необязательно)", text: $brand)
                 FieldRow(title: "Вес упаковки", value: $pack, unit: "г")
@@ -562,13 +562,13 @@ struct ManualBarcodeView: View {
                         .font(.subheadline)
                 }
             } header: {
-                Text("На 100 г (как на упаковке)")
+                FormHeader("На 100 г (как на упаковке)")
             } footer: {
                 Text("На упаковке обычно есть таблица «Пищевая ценность на 100 г». Сахар, клетчатку и соль можно не заполнять.")
             }
             .listRowBackground(Theme.card)
 
-            Section("Сколько съел") {
+            Section(header: FormHeader("Сколько съел")) {
                 FieldRow(title: "Вес", value: $grams, unit: "г")
                 if pack > 0 {
                     HStack(spacing: 8) {

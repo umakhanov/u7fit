@@ -571,7 +571,7 @@ struct EditWorkoutSheet: View {
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)
                     } header: {
-                        Text("Упражнения")
+                        FormHeader("Упражнения")
                     }
                     .listRowBackground(Theme.card)
                 } else {
@@ -622,7 +622,7 @@ struct EditWorkoutSheet: View {
                 }
                 .listRowBackground(Theme.card)
 
-                Section("Заметка") {
+                Section(header: FormHeader("Заметка")) {
                     TextField("Самочувствие, рекорды…", text: $note, axis: .vertical)
                         .lineLimit(2...5)
                 }

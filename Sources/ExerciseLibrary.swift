@@ -706,19 +706,19 @@ struct CustomExerciseSheet: View {
                 Section {
                     TextField("Название", text: $name).font(.headline)
                 } header: {
-                    Text("Название")
+                    FormHeader("Название")
                 } footer: {
                     Text("Упражнение появится в каталоге — только у тебя.")
                 }
                 .listRowBackground(Theme.card)
-                Section("Где") {
+                Section(header: FormHeader("Где")) {
                     Picker("Где", selection: $place) {
                         ForEach(TrainPlace.allCases) { Text($0.title).tag($0) }
                     }
                     .pickerStyle(.segmented)
                 }
                 .listRowBackground(Theme.card)
-                Section("Рабочая группа мышц") {
+                Section(header: FormHeader("Рабочая группа мышц")) {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 110), spacing: 8)], spacing: 8) {
                         ForEach(MuscleGroup.allCases) { g in
                             Button { haptic(); group = g } label: {

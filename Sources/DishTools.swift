@@ -151,7 +151,7 @@ struct RecipeBuilderView: View {
                 }
                 .listRowBackground(Theme.card)
 
-                Section("Состав") {
+                Section(header: FormHeader("Состав")) {
                     ForEach($ings) { $ing in
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
@@ -181,7 +181,7 @@ struct RecipeBuilderView: View {
                 .listRowBackground(Theme.card)
 
                 if !ings.isEmpty {
-                    Section("Получилось") {
+                    Section(header: FormHeader("Получилось")) {
                         HStack { Text("На 100 г"); Spacer(); Text("\(fmt(per100(totalKcal))) ккал").font(F.headline).foregroundStyle(Theme.kcal) }
                         HStack {
                             Text("Б \(fmt(per100(sum { $0.protein }), 1)) · Ж \(fmt(per100(sum { $0.fat }), 1)) · У \(fmt(per100(sum { $0.carbs }), 1))")
@@ -267,7 +267,7 @@ struct IngredientPicker: View {
         NavigationStack {
             List {
                 if manual {
-                    Section("Свой продукт (на 100 г)") {
+                    Section(header: FormHeader("Свой продукт (на 100 г)")) {
                         TextField("Название", text: $mName)
                         FieldRow(title: "Калории", value: $mKcal, unit: "ккал")
                         FieldRow(title: "Белки", value: $mP, unit: "г")
