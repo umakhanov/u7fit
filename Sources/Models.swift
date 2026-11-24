@@ -620,7 +620,7 @@ struct AIResult {
 
 // MARK: - AI coach
 
-struct CoachMessage: Identifiable, Hashable {
+struct CoachMessage: Identifiable, Hashable, Codable {
     var id = UUID()
     var role: String          // "user" / "assistant"
     var text: String
@@ -630,6 +630,42 @@ struct CoachMessage: Identifiable, Hashable {
     var saved = false
     var removed = false
     var superseded = false
+}
+
+/// One saved conversation with the coach. Kept on the device, newest first.
+struct CoachChat: Identifiable, Codable, Hashable {
+    var id = UUID()
+    var updated = Date()
+    var messages: [CoachMessage] = []
+
+    var title: String {
+        if let w = messages.last(where: { $0.workout != nil && !$0.removed })?.workout { return w.displayTitle }
+        if let p = messages.last(where: { $0.plan != nil })?.plan?.title, !p.isEmpty { return p }
+        return messages.first(where: { $0.role == "user" })?.text ?? L("Новый чат")
+    }
+    var hasWorkout: Bool { messages.contains { $0.workout != nil && $0.saved && !$0.removed } }
+    var hasPlan: Bool { messages.contains { $0.plan != nil } }
+}
+
+/// Coach chats on disk, one file per account. Keeps the 40 most recent.
+enum CoachChats {
+    private static func url(_ login: String) -> URL {
+        let safe = login.lowercased().filter { $0.isLetter || $0.isNumber || $0 == "_" || $0 == "-" }
+        return FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("coach-\(safe.isEmpty ? "me" : safe).json")
+    }
+    static func load(_ login: String) -> [CoachChat] {
+        guard let d = try? Data(contentsOf: url(login)), let list = try? JSONDecoder().decode([CoachChat].self, from: d) else { return [] }
+        return list.sorted { $0.updated > $1.updated }
+    }
+    static func save(_ chat: CoachChat, login: String) {
+        var list = load(login).filter { $0.id != chat.id }
+        if !chat.messages.isEmpty { list.insert(chat, at: 0) }
+        write(Array(list.sorted { $0.updated > $1.updated }.prefix(40)), login)
+    }
+    static func delete(_ id: UUID, login: String) { write(load(login).filter { $0.id != id }, login) }
+    private static func write(_ list: [CoachChat], _ login: String) {
+        if let d = try? JSONEncoder().encode(list) { try? d.write(to: url(login), options: .atomic) }
+    }
 }
 
 struct CoachPlanItemDTO: Codable, Hashable {

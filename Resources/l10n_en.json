@@ -944,7 +944,17 @@
 "Новая тренировка": "New workout",
 "Добавить «{0}»": "Add “{0}”",
 "Найти или вписать своё": "Find or type your own",
-"Своё тело": "Bodyweight"
+"Своё тело": "Bodyweight",
+"Новый чат": "New chat",
+"Сообщение тренеру": "Message your coach",
+"на связи": "online",
+"Прошлые чаты": "Past chats",
+"Здесь будут твои разговоры с тренером.": "Your chats with the coach will appear here.",
+"тренировка записана": "workout logged",
+"план": "plan",
+"Запиши тренировку": "Log a workout",
+"Что мне делать завтра?": "What should I do tomorrow?",
+"Как прогрессировать быстрее?": "How do I progress faster?"
 },
 "ex": {
 "Уголок (L-sit)": "L-Sit",

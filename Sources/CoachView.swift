@@ -13,7 +13,12 @@ struct CoachView: View {
     @State private var editWorkout: Workout? = nil
     @State private var editMessageID: UUID? = nil
     @State private var planPick: PlanPick? = nil
+    @State private var chatID = UUID()
+    @State private var showHistory = false
+    @State private var history: [CoachChat] = []
     @FocusState private var focused: Bool
+
+    private let quick: [String] = [L("Составь тренировку на сегодня"), L("Запиши тренировку"), L("Что мне делать завтра?"), L("Как прогрессировать быстрее?")]
 
     private let suggestions: [(String, String)] = [
         ("list.bullet.rectangle", L("Составь тренировку на сегодня")),
@@ -36,9 +41,14 @@ struct CoachView: View {
                         }
                     }
                     .padding(.horizontal, S.page)
-                    .padding(.vertical, S.m)
+                    .padding(.top, S.m)
+                    .padding(.bottom, S.l)
                 }
                 .scrollDismissesKeyboard(.interactively)
+                .onAppear { if let last = messages.last?.id { proxy.scrollTo(last, anchor: .bottom) } }
+                .onChange(of: chatID) { _ in
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { if let last = messages.last?.id { proxy.scrollTo(last, anchor: .bottom) } }
+                }
                 .onChange(of: messages.count) { _ in
                     withAnimation { proxy.scrollTo(messages.last?.id, anchor: .top) }
                 }
@@ -49,7 +59,23 @@ struct CoachView: View {
             inputBar
         }
         .background(AppBackground())
+        .onChange(of: messages) { _ in persist() }
+        .sheet(isPresented: $showHistory) {
+            CoachHistorySheet(chats: history, current: chatID,
+                              open: { c in chatID = c.id; messages = c.messages; showHistory = false },
+                              remove: { c in
+                                  CoachChats.delete(c.id, login: store.login)
+                                  history.removeAll { $0.id == c.id }
+                                  if c.id == chatID { chatID = UUID(); messages = [] }
+                              })
+        }
         .onAppear {
+            // continue the last conversation unless the screen was opened for a specific task
+            let nav = AppNav.shared
+            if nav.coachWorkoutID == nil, nav.coachDraft == nil, messages.isEmpty, let last = CoachChats.load(store.login).first {
+                chatID = last.id
+                messages = last.messages
+            }
             if let id = AppNav.shared.coachWorkoutID, let w = store.db.workouts.first(where: { $0.id == id }) {
                 AppNav.shared.coachWorkoutID = nil
                 var m = CoachMessage(role: "assistant", text: LF("Дописываем «{0}». Напиши, что ещё сделал, — добавлю сюда и пересчитаю время и калории.", "\(w.displayTitle)"))
@@ -76,37 +102,47 @@ struct CoachView: View {
 
     // MARK: Top bar (own bar — nothing overlaps the status bar)
 
+    private func barButton(_ icon: String, dim: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon).font(.system(size: 15, weight: .semibold))
+                .frame(width: 40, height: 40)
+                .foregroundStyle(dim ? Theme.text3 : Theme.text)
+                .liquidGlass(in: Circle(), interactive: true)
+        }
+        .buttonStyle(.plain)
+    }
+
     private var topBar: some View {
-        HStack(spacing: 12) {
-            Button { dismiss() } label: {
-                Image(systemName: "xmark").font(.system(size: 15, weight: .semibold))
-                    .frame(width: 38, height: 38)
-                    .background(Circle().fill(Theme.card))
-                    .foregroundStyle(Theme.text)
+        HStack(spacing: 10) {
+            barButton("chevron.down") { dismiss() }
+            HStack(spacing: 10) {
+                ZStack(alignment: .bottomTrailing) {
+                    Circle().fill(Theme.accent).frame(width: 40, height: 40)
+                        .overlay(Image(systemName: "figure.strengthtraining.traditional").font(.system(size: 17, weight: .bold)).foregroundStyle(Theme.onAccent))
+                    Circle().fill(Theme.good).frame(width: 11, height: 11)
+                        .overlay(Circle().stroke(Theme.bg, lineWidth: 2))
+                }
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(L("Тренер")).font(F.headline).foregroundStyle(Theme.text)
+                    Text(thinking ? L("печатает…") : L("на связи")).font(F.caption).foregroundStyle(thinking ? Theme.accent : Theme.text3)
+                }
             }
-            .buttonStyle(.plain)
-            Spacer()
-            VStack(spacing: 1) {
-                Text(L("Тренер")).font(F.headline).foregroundStyle(Theme.text)
-                Text(thinking ? L("печатает…") : L("тренировки и восстановление")).font(F.caption).foregroundStyle(Theme.text3)
-            }
-            Spacer()
-            Button {
+            .padding(.leading, 4)
+            Spacer(minLength: 4)
+            barButton("clock.arrow.circlepath") {
                 haptic()
-                withAnimation { messages.removeAll() }
-            } label: {
-                Image(systemName: "square.and.pencil").font(.system(size: 15, weight: .semibold))
-                    .frame(width: 38, height: 38)
-                    .background(Circle().fill(Theme.card))
-                    .foregroundStyle(messages.isEmpty ? Theme.text3 : Theme.text)
+                focused = false
+                history = CoachChats.load(store.login)
+                showHistory = true
             }
-            .buttonStyle(.plain)
+            barButton("square.and.pencil", dim: messages.isEmpty) {
+                haptic()
+                withAnimation { chatID = UUID(); messages.removeAll() }
+            }
             .disabled(messages.isEmpty)
         }
         .padding(.horizontal, S.page)
-        .padding(.vertical, 10)
-        .background(Theme.bg)
-        .overlay(alignment: .bottom) { Rectangle().fill(Theme.stroke).frame(height: 1) }
+        .padding(.top, 6).padding(.bottom, 10)
     }
 
     // MARK: Empty state
@@ -190,7 +226,13 @@ struct CoachView: View {
             .overlay(Capsule().stroke(Theme.stroke))
         } else {
             VStack(alignment: .leading, spacing: S.m) {
-                if !m.text.isEmpty { RichText(text: m.text) }
+                if !m.text.isEmpty {
+                    RichText(text: m.text)
+                        .padding(.horizontal, 14).padding(.vertical, 11)
+                        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Theme.card))
+                        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Theme.stroke))
+                        .padding(.trailing, 28)
+                }
                 if let p = m.plan { planCard(p) }
                 if let w = m.workout { workoutCard(w, message: m) }
             }
@@ -379,27 +421,51 @@ struct CoachView: View {
     private var canSend: Bool { !input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !thinking }
 
     private var inputBar: some View {
-        HStack(alignment: .bottom, spacing: 10) {
-            TextField(L("Например: присед 4×8 по 80"), text: $input, axis: .vertical)
-                .font(F.body)
-                .lineLimit(1...5)
-                .focused($focused)
-                .padding(.horizontal, 16).padding(.vertical, 12)
-                .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Theme.card))
-                .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(focused ? Theme.accent : Theme.stroke))
-            Button { send(input) } label: {
-                Image(systemName: "arrow.up")
-                    .font(.system(size: 17, weight: .bold))
-                    .frame(width: 46, height: 46)
-                    .background(Circle().fill(canSend ? Theme.accent : Theme.card2))
-                    .foregroundStyle(canSend ? Theme.onAccent : Theme.text3)
+        VStack(spacing: 10) {
+            if !messages.isEmpty && !thinking && input.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(quick, id: \.self) { q in
+                            Button { send(q) } label: {
+                                Text(q).font(F.sub.weight(.medium)).foregroundStyle(Theme.text)
+                                    .padding(.horizontal, 14).padding(.vertical, 9)
+                                    .liquidGlass(in: Capsule())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.horizontal, S.page)
+                }
+                .transition(.opacity)
             }
-            .buttonStyle(.plain)
-            .disabled(!canSend)
+            HStack(alignment: .bottom, spacing: 8) {
+                TextField(L("Сообщение тренеру"), text: $input, axis: .vertical)
+                    .font(F.body)
+                    .lineLimit(1...5)
+                    .focused($focused)
+                    .padding(.leading, 18).padding(.vertical, 13)
+                Button { send(input) } label: {
+                    Image(systemName: "arrow.up")
+                        .font(.system(size: 16, weight: .bold))
+                        .frame(width: 38, height: 38)
+                        .background(Circle().fill(canSend ? Theme.accent : Theme.card2))
+                        .foregroundStyle(canSend ? Theme.onAccent : Theme.text3)
+                }
+                .buttonStyle(.plain)
+                .disabled(!canSend)
+                .padding(.trailing, 5).padding(.bottom, 5)
+            }
+            .liquidGlass(in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).stroke(focused ? Theme.accent.opacity(0.7) : Color.clear, lineWidth: 1.5))
+            .padding(.horizontal, S.page)
         }
-        .padding(.horizontal, S.page).padding(.vertical, 10)
-        .background(Theme.bg)
-        .overlay(alignment: .top) { Rectangle().fill(Theme.stroke).frame(height: 1) }
+        .padding(.top, 6).padding(.bottom, 8)
+        .animation(.easeOut(duration: 0.2), value: input.isEmpty)
+    }
+
+    private func persist() {
+        guard messages.contains(where: { $0.role == "user" }) else { return }
+        CoachChats.save(CoachChat(id: chatID, updated: Date(), messages: messages), login: store.login)
     }
 
     // MARK: Logic
@@ -459,6 +525,68 @@ struct CoachView: View {
                 }
             }
         }
+    }
+}
+
+/// Past conversations with the coach: open one to read the plan or the workout again.
+struct CoachHistorySheet: View {
+    @State var chats: [CoachChat]
+    let current: UUID
+    let open: (CoachChat) -> Void
+    let remove: (CoachChat) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    private func day(_ d: Date) -> String { DF.dayTitle(d) + ", " + DF.string(d, "HH:mm") }
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if chats.isEmpty {
+                    VStack(spacing: 10) {
+                        Image(systemName: "bubble.left.and.bubble.right").font(.system(size: 34)).foregroundStyle(Theme.text3)
+                        Text(L("Здесь будут твои разговоры с тренером.")).font(F.body).foregroundStyle(Theme.text2).multilineTextAlignment(.center)
+                    }
+                    .padding(40)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    List {
+                        ForEach(chats) { c in
+                            Button { open(c) } label: {
+                                HStack(spacing: 12) {
+                                    Image(systemName: c.hasWorkout ? "checkmark.circle.fill" : c.hasPlan ? "list.bullet.rectangle" : "bubble.left")
+                                        .font(.system(size: 17, weight: .semibold))
+                                        .foregroundStyle(c.hasWorkout ? Theme.accent : Theme.text2)
+                                        .frame(width: 40, height: 40)
+                                        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.card2))
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text(c.title).font(F.body.weight(.semibold)).foregroundStyle(Theme.text).lineLimit(1)
+                                        Text(day(c.updated) + (c.hasWorkout ? " · " + L("тренировка записана") : c.hasPlan ? " · " + L("план") : ""))
+                                            .font(F.caption).foregroundStyle(Theme.text3).lineLimit(1)
+                                    }
+                                    Spacer(minLength: 4)
+                                    if c.id == current { Circle().fill(Theme.accent).frame(width: 8, height: 8) }
+                                }
+                                .padding(.vertical, 4)
+                            }
+                            .buttonStyle(.plain)
+                            .listRowBackground(Theme.card)
+                            .swipeActions {
+                                Button(role: .destructive) {
+                                    remove(c)
+                                    chats.removeAll { $0.id == c.id }
+                                } label: { Label(L("Удалить"), systemImage: "trash") }
+                            }
+                        }
+                    }
+                    .scrollContentBackground(.hidden)
+                }
+            }
+            .background(AppBackground())
+            .navigationTitle(L("Прошлые чаты"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("Закрыть")) { dismiss() } } }
+        }
+        .presentationDetents([.medium, .large])
     }
 }
 
