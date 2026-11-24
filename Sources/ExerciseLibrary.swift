@@ -4,20 +4,20 @@ enum TrainPlace: String, Codable, CaseIterable, Identifiable {
     case gym, street, bar
     var id: String { rawValue }
     var title: String {
-        switch self { case .gym: return L("Зал"); case .street: return L("Улица"); case .bar: return L("Турник") }
+        switch self { case .gym: return L("Зал"); case .street: return L("Своё тело"); case .bar: return L("Турник") }
     }
 }
 
-/// Sections inside the «Турник» tab: pull-ups, muscle-ups, dips, push-ups, hanging abs, static holds.
+/// Sections inside the «Турник» tab: pull-ups, muscle-ups, dips, hanging abs, static holds.
+/// Floor work (push-ups, handstands, planche) lives in the bodyweight tab, grouped by muscle.
 enum BarKind: String, CaseIterable, Identifiable {
-    case pull, mu, dips, push, core, stat
+    case pull, mu, dips, core, stat
     var id: String { rawValue }
     var title: String {
         switch self {
         case .pull: return L("Подтягивания")
         case .mu: return L("Выходы и подъёмы")
         case .dips: return L("Брусья")
-        case .push: return L("Отжимания")
         case .core: return L("Пресс на турнике")
         case .stat: return L("Статика и висы")
         }
@@ -27,7 +27,6 @@ enum BarKind: String, CaseIterable, Identifiable {
         case .pull: return L("Подтягивания")
         case .mu: return L("Выходы")
         case .dips: return L("Брусья")
-        case .push: return L("Отжимания")
         case .core: return L("Пресс")
         case .stat: return L("Статика")
         }
@@ -35,7 +34,7 @@ enum BarKind: String, CaseIterable, Identifiable {
     var icon: String {
         switch self {
         case .pull, .mu: return "figure.climbing"
-        case .dips, .push: return "figure.strengthtraining.functional"
+        case .dips: return "figure.strengthtraining.functional"
         case .core: return "figure.core.training"
         case .stat: return "figure.gymnastics"
         }
@@ -106,7 +105,7 @@ enum ExerciseLibrary {
         func s(_ n: String, _ m: MuscleGroup) -> LibExercise {
             LibExercise(name: n, group: m, place: ExerciseLibrary.barKind[n] != nil ? .bar : .street)
         }
-        func b(_ n: String, _ m: MuscleGroup) -> LibExercise { LibExercise(name: n, group: m, place: .bar) }
+        func b(_ n: String, _ m: MuscleGroup) -> LibExercise { s(n, m) }
         return [
             g("Жим лёжа", .chest), g("Жим гантелей лёжа", .chest), g("Жим на наклонной скамье", .chest),
             g("Жим гантелей на наклонной", .chest), g("Разведения гантелей", .chest), g("Сведения в кроссовере", .chest),
@@ -271,29 +270,13 @@ enum ExerciseLibrary {
         "Выход силой": .mu,
         "Отжимания на брусьях": .dips,
         "Разгибания на перекладине": .dips,
-        "Отжимания": .push,
-        "Отжимания с широкой постановкой": .push,
-        "Отжимания с хлопком": .push,
-        "Алмазные отжимания": .push,
-        "Отжимания узким хватом": .push,
-        "Отжимания с ногами на возвышении": .push,
-        "Отжимания с упором на скамью": .push,
-        "Отжимания на одной руке": .push,
-        "Отжимания с переходом в боковую планку": .push,
-        "Отжимания на кулаках": .push,
-        "Пайк-отжимания": .push,
-        "Отжимания в стойке на руках": .push,
         "Подъём ног к перекладине": .core,
         "Подъём коленей в висе": .core,
         "Уголок (L-sit)": .core,
         "Передний вис": .stat,
-        "Планш": .stat,
         "Человек-флаг": .stat,
-        "Стойка на руках": .stat,
-        "Ходьба на руках": .stat,
         "Вис на перекладине": .stat,
         "Вис на одной руке": .stat,
-        "Дракон-флаг": .core,
         "Подтягивания узким хватом": .pull,
         "Подтягивания за голову": .pull,
         "Подтягивания к груди": .pull,
@@ -330,25 +313,13 @@ enum ExerciseLibrary {
         "Взрывные отжимания на брусьях": .dips,
         "Подъём ног на брусьях": .dips,
         "Уголок на брусьях": .dips,
-        "Отжимания на кольцах": .push,
-        "Взрывные отжимания": .push,
-        "Отжимания с колен": .push,
-        "Отжимания с паузой внизу": .push,
-        "Отжимания архер": .push,
-        "Отжимания Спайдермен": .push,
-        "Отжимания на пальцах": .push,
-        "Отжимания с хлопком за спиной": .push,
-        "Псевдопланш-отжимания": .push,
-        "Индийские отжимания": .push,
-        "Отжимания с отягощением": .push,
+        "Отжимания на кольцах": .dips,
         "Подъём коленей в висе с поворотом": .core,
         "Подъём прямых ног в висе до перекладины": .core,
         "Дворники на турнике": .core,
         "Уголок в висе": .core,
         "Задний вис": .stat,
         "Вис на перекладине с активными лопатками": .stat,
-        "Стойка на руках у стены": .stat,
-        "Планш с поджатыми ногами": .stat,
         "Передний вис с поджатыми ногами": .stat
     ]
 
@@ -408,7 +379,7 @@ struct ExerciseLibraryPicker: View {
         let n = e.name.lowercased()
         if n.contains(L("выход")) || n.contains(L("подъём перевор")) || n.contains(L("подъем перевор")) { return .mu }
         if n.contains(L("брус")) { return .dips }
-        if n.contains(L("отжим")) { return .push }
+        if n.contains(L("отжим")) { return .dips }
         if n.contains(L("вис")) || n.contains(L("планш")) || n.contains(L("флаг")) || n.contains(L("стойк")) { return .stat }
         if n.contains(L("ног")) || n.contains(L("колен")) || n.contains(L("уголок")) { return .core }
         return .pull

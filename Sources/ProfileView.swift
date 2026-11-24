@@ -40,6 +40,7 @@ struct ProfileView: View {
                     AppearancePicker()
                         .padding(.vertical, 6)
                     LanguagePicker()
+                        .padding(.vertical, 6)
                 }
                 .listRowBackground(Theme.card)
 

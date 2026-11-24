@@ -86,12 +86,33 @@ extension String {
 /// Language switch for the settings screen.
 struct LanguagePicker: View {
     @ObservedObject var theme = ThemeSettings.shared
+    private func flag(_ code: String) -> String { code == "ru" ? "RU" : code.uppercased() }
     var body: some View {
-        Picker("Язык / Language", selection: Binding(get: { Lang.code }, set: { new in
-            Lang.code = new
-            theme.lang = new
-        })) {
-            ForEach(Lang.supported, id: \.code) { l in Text(l.name).tag(l.code) }
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 8) {
+                Image(systemName: "globe").foregroundStyle(Theme.accent)
+                Text("Язык · Language").font(F.headline).foregroundStyle(Theme.text)
+            }
+            HStack(spacing: 10) {
+                ForEach(Lang.supported, id: \.code) { l in
+                    Button {
+                        haptic()
+                        Lang.code = l.code
+                        theme.lang = l.code
+                    } label: {
+                        VStack(spacing: 6) {
+                            Text(flag(l.code)).font(.system(size: 20, weight: .heavy, design: .rounded))
+                                .foregroundStyle(Lang.code == l.code ? Theme.accent : Theme.text2)
+                            Text(l.name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 14)
+                        .background(RoundedRectangle(cornerRadius: 18).fill(Theme.card2))
+                        .overlay(RoundedRectangle(cornerRadius: 18).stroke(Lang.code == l.code ? Theme.accent : Color.clear, lineWidth: 2))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
         }
     }
 }

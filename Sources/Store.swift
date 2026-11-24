@@ -77,6 +77,8 @@ final class Store: ObservableObject {
         req.httpMethod = method
         req.timeoutInterval = timeout
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
+        req.setValue("ios/\(v)/\(Lang.code)", forHTTPHeaderField: "X-Flante")
         if let token { req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
         req.httpBody = body
         let (data, resp) = try await URLSession.shared.data(for: req)
