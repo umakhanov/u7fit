@@ -193,3 +193,39 @@ struct SetModeHint: View {
         }
     }
 }
+
+
+/// «Твои результаты»: personal best and the last sessions of one exercise.
+struct ExerciseHistoryCard: View {
+    @EnvironmentObject var store: Store
+    var name: String
+
+    var body: some View {
+        let mode = SetMode.of(name, custom: store.db.customExercises ?? [])
+        let rows = store.history(for: name)
+        let best = store.records.first { $0.name.lowercased() == name.lowercased() }
+        if !rows.isEmpty {
+            Card {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Eyebrow("Твои результаты")
+                        Spacer()
+                        if let best {
+                            Text("рекорд \(best.text)").font(F.caption.weight(.semibold)).foregroundStyle(Theme.accent)
+                                .lineLimit(1).minimumScaleFactor(0.8)
+                        }
+                    }
+                    ForEach(Array(rows.enumerated()), id: \.offset) { i, r in
+                        HStack(alignment: .firstTextBaseline, spacing: 10) {
+                            Text(DF.dayTitle(r.date)).font(F.sub.weight(.semibold)).foregroundStyle(i == 0 ? Theme.text : Theme.text2)
+                                .frame(width: 92, alignment: .leading).lineLimit(1).minimumScaleFactor(0.8)
+                            Text(SetFormat.summary(r.sets, mode)).font(F.sub).foregroundStyle(i == 0 ? Theme.text : Theme.text2)
+                                .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                            Spacer(minLength: 0)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

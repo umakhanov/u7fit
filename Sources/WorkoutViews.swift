@@ -379,6 +379,23 @@ struct WorkoutDetailView: View {
                         }
                     }
 
+                    if !w.exercises.isEmpty && !Calendar.current.isDateInToday(w.date) {
+                        SecondaryButton(title: "Повторить сегодня", icon: "arrow.uturn.forward") {
+                            var copy = w
+                            copy.id = UUID()
+                            copy.date = Date()
+                            copy.timed = nil
+                            copy.exercises = w.exercises.map { ExerciseEntry(name: $0.name, sets: $0.sets.map { WorkoutSet(reps: $0.reps, weight: $0.weight) }) }
+                            if copy.manual != true {
+                                copy.durationMin = store.estimateMinutes(copy.exercises)
+                                copy.calories = store.estimateCalories(type: copy.type, minutes: copy.durationMin, exercises: copy.exercises)
+                            }
+                            store.upsertWorkout(copy)
+                            haptic(.medium)
+                            dismiss()
+                        }
+                    }
+
                     Button(role: .destructive) { confirmDelete = true } label: {
                         Label("Удалить тренировку", systemImage: "trash")
                             .frame(maxWidth: .infinity).padding(.vertical, 14)

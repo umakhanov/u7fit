@@ -134,8 +134,8 @@ struct FoodView: View {
                     }
                     Spacer(minLength: 0)
                 }
-                if burned > 0 {
-                    Text("Сожжено шагами и тренировками: \(fmt(burned)) ккал, к норме добавлено \(fmt(store.bonus(on: date))) — трекеры завышают расход, поэтому не всё.")
+                if let note = store.burnedNote(on: date) {
+                    Text(note)
                         .font(F.caption).foregroundStyle(Theme.text3).fixedSize(horizontal: false, vertical: true)
                 }
                 HStack(spacing: S.m) {

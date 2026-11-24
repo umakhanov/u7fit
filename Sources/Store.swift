@@ -709,6 +709,35 @@ final class Store: ObservableObject {
         return (w + (db.profile.countSteps != false ? stepsKcal(on: day) : 0)).rounded()
     }
 
+    /// Plain words under «Сожжено»: what was counted, and why few steps show 0.
+    func burnedNote(on day: Date) -> String? {
+        var parts: [String] = []
+        let b = burned(on: day)
+        if b > 0 {
+            parts.append("Сожжено сверх обычного дня: \(fmt(b)) ккал, к норме добавлено \(fmt(bonus(on: day))) — расход всегда считается с запасом, поэтому не всё.")
+        }
+        if db.profile.countSteps != false, hrActiveKcal(on: day) == nil {
+            let st = steps(on: day), base = db.profile.activity.baseSteps
+            if st > 0 && st < base {
+                parts.append("Шаги: \(fmt(st)) из \(fmt(base)) обычных — они уже учтены в норме. Сверх этого каждая тысяча шагов добавит ≈\(fmt(currentWeight * 0.4)) ккал.")
+            }
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " ")
+    }
+
+    /// Earlier sessions of one exercise, newest first.
+    func history(for name: String, limit: Int = 5) -> [(date: Date, sets: [WorkoutSet])] {
+        let n = name.lowercased().trimmingCharacters(in: .whitespaces)
+        var out: [(Date, [WorkoutSet])] = []
+        for w in db.workouts.sorted(by: { $0.date > $1.date }) {
+            for ex in w.exercises where ex.name.lowercased().trimmingCharacters(in: .whitespaces) == n && !ex.sets.isEmpty {
+                out.append((w.date, ex.sets))
+            }
+            if out.count >= limit { break }
+        }
+        return Array(out.prefix(limit)).map { (date: $0.0, sets: $0.1) }
+    }
+
     /// Share of burned calories added to today's allowance. When losing weight only half —
     /// trackers overestimate burn, and eating it all back removes the deficit.
     var eatBackShare: Double {

@@ -341,6 +341,7 @@ struct ExerciseInfoSheet: View {
                             Text(g.title).font(F.sub).foregroundStyle(Theme.text2)
                         }
                     }
+                    ExerciseHistoryCard(name: name)
                     Card {
                         VStack(alignment: .leading, spacing: 10) {
                             Text("Как записать").font(F.headline)
@@ -539,6 +540,7 @@ struct ExerciseLogSheet: View {
                             SetModeHint(mode: mode, bodyWeight: store.currentWeight, hasWeighIn: !store.sortedWeights.isEmpty)
                         }
                     }
+                    ExerciseHistoryCard(name: name)
                 }
                 .padding(S.page)
             }
