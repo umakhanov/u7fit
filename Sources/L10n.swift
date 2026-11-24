@@ -10,6 +10,9 @@ enum Lang {
 
     static var code: String = {
         if let saved = UserDefaults.standard.string(forKey: "flante.lang"), supported.contains(where: { $0.code == saved }) { return saved }
+        // people who already use the app keep Russian until they switch it themselves
+        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        if FileManager.default.fileExists(atPath: docs.appendingPathComponent("u7fit.json").path) { return "ru" }
         let device = String((Locale.preferredLanguages.first ?? "ru").prefix(2))
         return device == "ru" || device == "uk" || device == "be" || device == "kk" ? "ru" : (supported.contains { $0.code == device } ? device : "en")
     }() {
