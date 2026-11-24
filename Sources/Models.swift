@@ -4,7 +4,7 @@ import SwiftUI
 enum Sex: String, Codable, CaseIterable, Identifiable {
     case male, female
     var id: String { rawValue }
-    var title: String { self == .male ? "Мужской" : "Женский" }
+    var title: String { self == .male ? L("Мужской") : L("Женский") }
 }
 
 enum Goal: String, Codable, CaseIterable, Identifiable {
@@ -12,9 +12,9 @@ enum Goal: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .lose: return "Похудеть"
-        case .maintain: return "Держать вес"
-        case .gain: return "Набрать массу"
+        case .lose: return L("Похудеть")
+        case .maintain: return L("Держать вес")
+        case .gain: return L("Набрать массу")
         }
     }
     var adjust: Double { 0 }
@@ -26,11 +26,11 @@ enum Activity: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .minimal: return "Сидячий (офис, учёба)"
-        case .light: return "Немного хожу"
-        case .moderate: return "На ногах полдня"
-        case .high: return "Весь день на ногах"
-        case .extreme: return "Физическая работа"
+        case .minimal: return L("Сидячий (офис, учёба)")
+        case .light: return L("Немного хожу")
+        case .moderate: return L("На ногах полдня")
+        case .high: return L("Весь день на ногах")
+        case .extreme: return L("Физическая работа")
         }
     }
     var factor: Double {
@@ -173,16 +173,16 @@ enum TrainingLevel: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .beginner: return "Новичок"
-        case .middle: return "Средний"
-        case .expert: return "Эксперт"
+        case .beginner: return L("Новичок")
+        case .middle: return L("Средний")
+        case .expert: return L("Эксперт")
         }
     }
     var subtitle: String {
         switch self {
-        case .beginner: return "Только начинаешь или возвращаешься. Закрепим основы."
-        case .middle: return "Техника неплохая, хочешь прогрессировать быстрее."
-        case .expert: return "Работаешь с большими весами и хочешь выжать максимум."
+        case .beginner: return L("Только начинаешь или возвращаешься. Закрепим основы.")
+        case .middle: return L("Техника неплохая, хочешь прогрессировать быстрее.")
+        case .expert: return L("Работаешь с большими весами и хочешь выжать максимум.")
         }
     }
     var icon: String {
@@ -209,10 +209,10 @@ enum MealType: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .breakfast: return "Завтрак"
-        case .lunch: return "Обед"
-        case .dinner: return "Ужин"
-        case .snack: return "Перекус"
+        case .breakfast: return L("Завтрак")
+        case .lunch: return L("Обед")
+        case .dinner: return L("Ужин")
+        case .snack: return L("Перекус")
         }
     }
     var icon: String {
@@ -292,7 +292,7 @@ struct ScannedProduct: Codable, Hashable, Identifiable {
 
     var displayName: String {
         let n = (name ?? "").trimmingCharacters(in: .whitespaces)
-        return n.isEmpty ? "Товар \(code)" : n
+        return n.isEmpty ? LF("Товар {0}", "\(code)") : n
     }
 
     /// Weight of the whole pack parsed from "500 g", "0,5 кг", "330 ml", "1 l".
@@ -304,7 +304,7 @@ struct ScannedProduct: Codable, Hashable, Identifiable {
               let value = Double(part[numRange]) else { return nil }
         let unit = part[numRange.upperBound...].trimmingCharacters(in: .whitespaces)
         switch unit {
-        case "kg", "кг", "l", "л": return value * 1000
+        case "kg", L("кг"), "l", L("л"): return value * 1000
         case "cl": return value * 10
         default: return value
         }
@@ -348,15 +348,15 @@ enum WorkoutType: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .strength: return "Силовая"
-        case .cardio: return "Кардио"
-        case .run: return "Бег"
-        case .walk: return "Ходьба"
-        case .cycling: return "Велосипед"
-        case .swim: return "Плавание"
-        case .martial: return "Единоборства"
-        case .yoga: return "Растяжка"
-        case .other: return "Другое"
+        case .strength: return L("Силовая")
+        case .cardio: return L("Кардио")
+        case .run: return L("Бег")
+        case .walk: return L("Ходьба")
+        case .cycling: return L("Велосипед")
+        case .swim: return L("Плавание")
+        case .martial: return L("Единоборства")
+        case .yoga: return L("Растяжка")
+        case .other: return L("Другое")
         }
     }
     var icon: String {
@@ -437,7 +437,7 @@ struct Workout: Codable, Identifiable, Hashable {
         if !title.isEmpty { return title }
         guard type == .strength || type == .other, !exercises.isEmpty else { return type.title }
         let named = exercises.filter { !$0.name.trimmingCharacters(in: .whitespaces).isEmpty }
-        if named.count == 1 { return named[0].name }
+        if named.count == 1 { return named[0].name.loc }
         var order: [MuscleGroup] = []
         var count: [MuscleGroup: Int] = [:]
         for e in named {
@@ -450,8 +450,8 @@ struct Workout: Codable, Identifiable, Hashable {
         let rest = top.dropFirst().map { $0.lowercased() }
         switch rest.count {
         case 0: return first
-        case 1: return "\(first) и \(rest[0])"
-        default: return "\(first), \(rest[0]) и \(rest[1])"
+        case 1: return LF("{0} и {1}", "\(first)", "\(rest[0])")
+        default: return LF("{0}, {1} и {2}", "\(first)", "\(rest[0])", "\(rest[1])")
         }
     }
     var isSetBased: Bool { setsCount > 0 }
@@ -464,17 +464,18 @@ struct Workout: Codable, Identifiable, Hashable {
                 // the title already says which exercise — show how it went: «5×15 · 12,5 кг»
                 parts.append(SetFormat.summary(named[0].sets, SetMode.of(named[0].name)))
             } else {
-                parts.append("\(named.count) \(Workout.word(named.count, "упражнение", "упражнения", "упражнений"))")
-                parts.append("\(setsCount) \(Workout.word(setsCount, "подход", "подхода", "подходов"))")
+                parts.append("\(named.count) \(Workout.word(named.count, L("упражнение"), L("упражнения"), L("упражнений")))")
+                parts.append("\(setsCount) \(Workout.word(setsCount, L("подход"), L("подхода"), L("подходов")))")
             }
-            if timed == true { parts.append("\(fmt(durationMin)) мин") }
+            if timed == true { parts.append(LF("{0} мин", "\(fmt(durationMin))")) }
         } else {
-            parts.append("\(fmt(durationMin)) мин")
+            parts.append(LF("{0} мин", "\(fmt(durationMin))"))
         }
-        parts.append("\(fmt(calories)) ккал")
+        parts.append(LF("{0} ккал", "\(fmt(calories))"))
         return parts.joined(separator: " · ")
     }
     static func word(_ n: Int, _ one: String, _ few: String, _ many: String) -> String {
+        if !Lang.isRu { return n == 1 ? one : many }
         let m10 = n % 10, m100 = n % 100
         if m10 == 1 && m100 != 11 { return one }
         if (2...4).contains(m10) && !(12...14).contains(m100) { return few }
@@ -498,49 +499,49 @@ struct WaterEntry: Codable, Identifiable, Hashable {
 
 enum Presets {
     static let foods: [FoodItem] = [
-        FoodItem(name: "Говядина варёная", kcal: 254, protein: 25.8, fat: 16.8, carbs: 0, defaultGrams: 150),
-        FoodItem(name: "Куриная грудка варёная", kcal: 137, protein: 29.8, fat: 1.8, carbs: 0.5, defaultGrams: 150),
-        FoodItem(name: "Свинина нежирная", kcal: 142, protein: 19.4, fat: 7.1, carbs: 0, defaultGrams: 150),
-        FoodItem(name: "Филе индейки", kcal: 112, protein: 24, fat: 1.5, carbs: 0, defaultGrams: 150),
-        FoodItem(name: "Лосось", kcal: 208, protein: 20, fat: 13, carbs: 0, defaultGrams: 150),
-        FoodItem(name: "Треска", kcal: 82, protein: 17.7, fat: 0.7, carbs: 0, defaultGrams: 150),
-        FoodItem(name: "Тунец консервированный", kcal: 96, protein: 21, fat: 1, carbs: 0, defaultGrams: 100),
-        FoodItem(name: "Яйцо куриное", kcal: 157, protein: 12.7, fat: 11.5, carbs: 0.7, defaultGrams: 55),
-        FoodItem(name: "Творог 5%", kcal: 121, protein: 17.2, fat: 5, carbs: 1.8, defaultGrams: 200),
-        FoodItem(name: "Греческий йогурт 2%", kcal: 73, protein: 10, fat: 2, carbs: 3.6, defaultGrams: 150),
-        FoodItem(name: "Молоко 2,5%", kcal: 52, protein: 2.8, fat: 2.5, carbs: 4.7, defaultGrams: 250),
-        FoodItem(name: "Кефир 1%", kcal: 40, protein: 3, fat: 1, carbs: 4, defaultGrams: 250),
-        FoodItem(name: "Сыр твёрдый", kcal: 356, protein: 25, fat: 28, carbs: 0, defaultGrams: 30),
-        FoodItem(name: "Гречка варёная", kcal: 110, protein: 4.2, fat: 1.1, carbs: 21.3, defaultGrams: 200),
-        FoodItem(name: "Рис варёный", kcal: 116, protein: 2.2, fat: 0.5, carbs: 24.9, defaultGrams: 200),
-        FoodItem(name: "Овсянка на воде", kcal: 88, protein: 3, fat: 1.7, carbs: 15, defaultGrams: 250),
-        FoodItem(name: "Макароны варёные", kcal: 158, protein: 5.8, fat: 0.9, carbs: 30.9, defaultGrams: 200),
-        FoodItem(name: "Картофель варёный", kcal: 82, protein: 2, fat: 0.4, carbs: 16.7, defaultGrams: 200),
-        FoodItem(name: "Хлеб белый", kcal: 265, protein: 8.1, fat: 3.2, carbs: 49, defaultGrams: 30),
-        FoodItem(name: "Хлеб ржаной", kcal: 200, protein: 6.6, fat: 1.2, carbs: 40, defaultGrams: 30),
-        FoodItem(name: "Банан", kcal: 96, protein: 1.5, fat: 0.2, carbs: 21.8, defaultGrams: 120),
-        FoodItem(name: "Яблоко", kcal: 47, protein: 0.4, fat: 0.4, carbs: 9.8, defaultGrams: 180),
-        FoodItem(name: "Огурец", kcal: 15, protein: 0.8, fat: 0.1, carbs: 2.8, defaultGrams: 100),
-        FoodItem(name: "Помидор", kcal: 20, protein: 1.1, fat: 0.2, carbs: 3.7, defaultGrams: 100),
-        FoodItem(name: "Авокадо", kcal: 160, protein: 2, fat: 14.7, carbs: 8.5, defaultGrams: 100),
-        FoodItem(name: "Грецкие орехи", kcal: 654, protein: 15.2, fat: 65.2, carbs: 7, defaultGrams: 30),
-        FoodItem(name: "Арахисовая паста", kcal: 588, protein: 25, fat: 50, carbs: 20, defaultGrams: 20),
-        FoodItem(name: "Оливковое масло", kcal: 898, protein: 0, fat: 99.8, carbs: 0, defaultGrams: 10),
-        FoodItem(name: "Протеин сывороточный", kcal: 380, protein: 75, fat: 5, carbs: 8, defaultGrams: 30),
-        FoodItem(name: "Сахар", kcal: 399, protein: 0, fat: 0, carbs: 99.8, defaultGrams: 10),
-        FoodItem(name: "Кола", kcal: 42, protein: 0, fat: 0, carbs: 10.6, defaultGrams: 330),
-        FoodItem(name: "Пицца", kcal: 266, protein: 11, fat: 10, carbs: 33, defaultGrams: 250),
-        FoodItem(name: "Шаурма", kcal: 215, protein: 10, fat: 11, carbs: 19, defaultGrams: 350),
-        FoodItem(name: "Борщ", kcal: 49, protein: 1.1, fat: 2.2, carbs: 6.7, defaultGrams: 300),
-        FoodItem(name: "Наси горенг", kcal: 168, protein: 6, fat: 6.5, carbs: 22, defaultGrams: 300),
+        FoodItem(name: L("Говядина варёная"), kcal: 254, protein: 25.8, fat: 16.8, carbs: 0, defaultGrams: 150),
+        FoodItem(name: L("Куриная грудка варёная"), kcal: 137, protein: 29.8, fat: 1.8, carbs: 0.5, defaultGrams: 150),
+        FoodItem(name: L("Свинина нежирная"), kcal: 142, protein: 19.4, fat: 7.1, carbs: 0, defaultGrams: 150),
+        FoodItem(name: L("Филе индейки"), kcal: 112, protein: 24, fat: 1.5, carbs: 0, defaultGrams: 150),
+        FoodItem(name: L("Лосось"), kcal: 208, protein: 20, fat: 13, carbs: 0, defaultGrams: 150),
+        FoodItem(name: L("Треска"), kcal: 82, protein: 17.7, fat: 0.7, carbs: 0, defaultGrams: 150),
+        FoodItem(name: L("Тунец консервированный"), kcal: 96, protein: 21, fat: 1, carbs: 0, defaultGrams: 100),
+        FoodItem(name: L("Яйцо куриное"), kcal: 157, protein: 12.7, fat: 11.5, carbs: 0.7, defaultGrams: 55),
+        FoodItem(name: L("Творог 5%"), kcal: 121, protein: 17.2, fat: 5, carbs: 1.8, defaultGrams: 200),
+        FoodItem(name: L("Греческий йогурт 2%"), kcal: 73, protein: 10, fat: 2, carbs: 3.6, defaultGrams: 150),
+        FoodItem(name: L("Молоко 2,5%"), kcal: 52, protein: 2.8, fat: 2.5, carbs: 4.7, defaultGrams: 250),
+        FoodItem(name: L("Кефир 1%"), kcal: 40, protein: 3, fat: 1, carbs: 4, defaultGrams: 250),
+        FoodItem(name: L("Сыр твёрдый"), kcal: 356, protein: 25, fat: 28, carbs: 0, defaultGrams: 30),
+        FoodItem(name: L("Гречка варёная"), kcal: 110, protein: 4.2, fat: 1.1, carbs: 21.3, defaultGrams: 200),
+        FoodItem(name: L("Рис варёный"), kcal: 116, protein: 2.2, fat: 0.5, carbs: 24.9, defaultGrams: 200),
+        FoodItem(name: L("Овсянка на воде"), kcal: 88, protein: 3, fat: 1.7, carbs: 15, defaultGrams: 250),
+        FoodItem(name: L("Макароны варёные"), kcal: 158, protein: 5.8, fat: 0.9, carbs: 30.9, defaultGrams: 200),
+        FoodItem(name: L("Картофель варёный"), kcal: 82, protein: 2, fat: 0.4, carbs: 16.7, defaultGrams: 200),
+        FoodItem(name: L("Хлеб белый"), kcal: 265, protein: 8.1, fat: 3.2, carbs: 49, defaultGrams: 30),
+        FoodItem(name: L("Хлеб ржаной"), kcal: 200, protein: 6.6, fat: 1.2, carbs: 40, defaultGrams: 30),
+        FoodItem(name: L("Банан"), kcal: 96, protein: 1.5, fat: 0.2, carbs: 21.8, defaultGrams: 120),
+        FoodItem(name: L("Яблоко"), kcal: 47, protein: 0.4, fat: 0.4, carbs: 9.8, defaultGrams: 180),
+        FoodItem(name: L("Огурец"), kcal: 15, protein: 0.8, fat: 0.1, carbs: 2.8, defaultGrams: 100),
+        FoodItem(name: L("Помидор"), kcal: 20, protein: 1.1, fat: 0.2, carbs: 3.7, defaultGrams: 100),
+        FoodItem(name: L("Авокадо"), kcal: 160, protein: 2, fat: 14.7, carbs: 8.5, defaultGrams: 100),
+        FoodItem(name: L("Грецкие орехи"), kcal: 654, protein: 15.2, fat: 65.2, carbs: 7, defaultGrams: 30),
+        FoodItem(name: L("Арахисовая паста"), kcal: 588, protein: 25, fat: 50, carbs: 20, defaultGrams: 20),
+        FoodItem(name: L("Оливковое масло"), kcal: 898, protein: 0, fat: 99.8, carbs: 0, defaultGrams: 10),
+        FoodItem(name: L("Протеин сывороточный"), kcal: 380, protein: 75, fat: 5, carbs: 8, defaultGrams: 30),
+        FoodItem(name: L("Сахар"), kcal: 399, protein: 0, fat: 0, carbs: 99.8, defaultGrams: 10),
+        FoodItem(name: L("Кола"), kcal: 42, protein: 0, fat: 0, carbs: 10.6, defaultGrams: 330),
+        FoodItem(name: L("Пицца"), kcal: 266, protein: 11, fat: 10, carbs: 33, defaultGrams: 250),
+        FoodItem(name: L("Шаурма"), kcal: 215, protein: 10, fat: 11, carbs: 19, defaultGrams: 350),
+        FoodItem(name: L("Борщ"), kcal: 49, protein: 1.1, fat: 2.2, carbs: 6.7, defaultGrams: 300),
+        FoodItem(name: L("Наси горенг"), kcal: 168, protein: 6, fat: 6.5, carbs: 22, defaultGrams: 300),
     ]
 
     static let exercises: [String] = [
-        "Жим лёжа", "Жим гантелей на наклонной", "Разведения гантелей", "Отжимания на брусьях", "Отжимания",
-        "Подтягивания", "Тяга штанги в наклоне", "Тяга верхнего блока", "Тяга гантели одной рукой", "Становая тяга",
-        "Приседания со штангой", "Жим ногами", "Выпады", "Разгибания ног", "Сгибания ног", "Подъёмы на носки",
-        "Жим стоя", "Махи гантелями в стороны", "Подъём на бицепс", "Молотки", "Французский жим", "Разгибания на блоке",
-        "Планка", "Скручивания", "Подъём ног в висе", "Берпи", "Скакалка", "Бег", "Велотренажёр", "Гребной тренажёр"
+        L("Жим лёжа"), L("Жим гантелей на наклонной"), L("Разведения гантелей"), L("Отжимания на брусьях"), L("Отжимания"),
+        L("Подтягивания"), L("Тяга штанги в наклоне"), L("Тяга верхнего блока"), L("Тяга гантели одной рукой"), L("Становая тяга"),
+        L("Приседания со штангой"), L("Жим ногами"), L("Выпады"), L("Разгибания ног"), L("Сгибания ног"), L("Подъёмы на носки"),
+        L("Жим стоя"), L("Махи гантелями в стороны"), L("Подъём на бицепс"), L("Молотки"), L("Французский жим"), L("Разгибания на блоке"),
+        L("Планка"), L("Скручивания"), L("Подъём ног в висе"), L("Берпи"), L("Скакалка"), L("Бег"), L("Велотренажёр"), L("Гребной тренажёр")
     ]
 }
 
@@ -663,7 +664,7 @@ struct CoachPlanDTO: Codable, Hashable {
 
     /// Short text version sent back to the server as chat history.
     var asText: String {
-        var lines: [String] = [title ?? "План"]
+        var lines: [String] = [title ?? L("План")]
         for b in blocks {
             lines.append((b.title ?? "") + ": " + b.items.map { i in
                 i.name + ((i.sets ?? 0) > 0 ? " \(i.sets!)×\(i.reps ?? "")" : "")

@@ -14,12 +14,12 @@ struct Season {
         let winterStart = cal.date(from: DateComponents(year: y, month: 11, day: 16)) ?? now
         let yearEnd = cal.date(from: DateComponents(year: y, month: 12, day: 31)) ?? now
         if now >= winterStart.startOfDay {
-            return Season(title: "Зимняя дуга", start: winterStart, end: yearEnd)
+            return Season(title: L("Зимняя дуга"), start: winterStart, end: yearEnd)
         }
         // Otherwise: season = current month
         let ms = cal.date(from: cal.dateComponents([.year, .month], from: now)) ?? now
         let me = cal.date(byAdding: DateComponents(month: 1, day: -1), to: ms) ?? now
-        return Season(title: "Сезон " + DF.string(now, "LLLL"), start: ms, end: me)
+        return Season(title: L("Сезон ") + DF.string(now, "LLLL"), start: ms, end: me)
     }
 
     var totalDays: Int { (Calendar.current.dateComponents([.day], from: start.startOfDay, to: end.startOfDay).day ?? 0) + 1 }
@@ -39,17 +39,17 @@ struct SeasonCard: View {
             VStack(alignment: .leading, spacing: S.m) {
                 HStack(alignment: .firstTextBaseline) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Сезон").font(F.caption).foregroundStyle(Theme.text3)
+                        Text(L("Сезон")).font(F.caption).foregroundStyle(Theme.text3)
                         Text(season.title).font(F.headline).foregroundStyle(Theme.text)
                     }
                     Spacer()
-                    Text("день \(season.dayIndex) из \(season.totalDays)").font(F.sub).foregroundStyle(Theme.text2)
+                    Text(LF("день {0} из {1}", "\(season.dayIndex)", "\(season.totalDays)")).font(F.sub).foregroundStyle(Theme.text2)
                 }
 
                 ClimbChart(season: season, trained: trainedDays)
                     .frame(height: 90)
 
-                Text("До \(DF.string(season.end, "d MMMM")) · тренировок в сезоне: \(trainedDays.count)")
+                Text(LF("До {0} · тренировок в сезоне: {1}", "\(DF.string(season.end, "d MMMM"))", "\(trainedDays.count)"))
                     .font(F.caption).foregroundStyle(Theme.text2)
 
                 Button {
@@ -66,11 +66,11 @@ struct SeasonCard: View {
                             }
                         }
                         VStack(alignment: .leading, spacing: 3) {
-                            Text("Я обязуюсь сделать \(planned) \(word(planned)) на этой неделе")
+                            Text(LF("Я обязуюсь сделать {0} {1} на этой неделе", "\(planned)", "\(word(planned))"))
                                 .font(F.sub.weight(.semibold)).foregroundStyle(Theme.text)
                                 .multilineTextAlignment(.leading)
-                            Text(store.pledgedThisWeek ? "Сделано \(weekDone) из \(planned). \(weekDone >= planned ? "Обещание выполнено" : "Держи слово!")"
-                                                       : "Отметь, чтобы закрепить цель на неделю.")
+                            Text(store.pledgedThisWeek ? LF("Сделано {0} из {1}. {2}", "\(weekDone)", "\(planned)", "\(weekDone >= planned ? L("Обещание выполнено") : L("Держи слово!"))")
+                                                       : L("Отметь, чтобы закрепить цель на неделю."))
                                 .font(.caption).foregroundStyle(Theme.text2)
                         }
                     }
@@ -83,7 +83,7 @@ struct SeasonCard: View {
                 Button { withAnimation(.spring()) { showCalendar.toggle() } } label: {
                     HStack {
                         Image(systemName: "calendar")
-                        Text(showCalendar ? "Скрыть календарь" : "Календарь месяца")
+                        Text(showCalendar ? L("Скрыть календарь") : L("Календарь месяца"))
                         Spacer()
                         Image(systemName: showCalendar ? "chevron.up" : "chevron.down")
                     }
@@ -109,9 +109,9 @@ struct SeasonCard: View {
 
     private func word(_ n: Int) -> String {
         let m10 = n % 10, m100 = n % 100
-        if m10 == 1 && m100 != 11 { return "тренировку" }
-        if (2...4).contains(m10) && !(12...14).contains(m100) { return "тренировки" }
-        return "тренировок"
+        if m10 == 1 && m100 != 11 { return L("тренировку") }
+        if (2...4).contains(m10) && !(12...14).contains(m100) { return L("тренировки") }
+        return L("тренировок")
     }
 }
 
@@ -172,8 +172,8 @@ struct MonthCalendar: View {
             Text(DF.string(Date(), "LLLL yyyy").capitalized).font(F.headline).foregroundStyle(Theme.text)
                 .frame(maxWidth: .infinity, alignment: .leading)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 7), spacing: 4) {
-                ForEach(["П", "В", "С", "Ч", "П", "С", "В"].indices, id: \.self) { i in
-                    Text(["П", "В", "С", "Ч", "П", "С", "В"][i]).font(.caption2.weight(.bold)).foregroundStyle(Theme.text3)
+                ForEach(DF.weekLetters.indices, id: \.self) { i in
+                    Text(DF.weekLetters[i]).font(.caption2.weight(.bold)).foregroundStyle(Theme.text3)
                 }
                 ForEach(0..<(offset + count), id: \.self) { i in
                     if i < offset {
@@ -216,12 +216,12 @@ struct TasksCard: View {
 
     private var tasks: [Task] {
         [
-            Task(id: "coach", title: "Создай тренировку с тренером", hint: "Напиши тренеру «составь тренировку на сегодня».", done: store.hasFlag("coach")),
-            Task(id: "days", title: "Выбери свои дни", hint: "Дни тренировок — в настройках Атлета.", done: !(store.db.profile.trainingDays ?? []).isEmpty),
-            Task(id: "food", title: "Запиши первую еду", hint: "Скан штрих-кода, фото или вручную.", done: !store.db.foods.isEmpty),
-            Task(id: "weight", title: "Взвесься", hint: "Взвешивание утром натощак — самое точное.", done: store.db.weights.count >= 2 || store.db.weights.contains { Calendar.current.isDateInToday($0.date) }),
-            Task(id: "workout", title: "Заверши тренировку", hint: "Начни тренировку и отмечай подходы.", done: !store.db.workouts.isEmpty),
-            Task(id: "photo", title: "Добавь фото в журнал", hint: "Фото еды — в ленту Атлета.", done: !(store.db.posts ?? []).isEmpty)
+            Task(id: "coach", title: L("Создай тренировку с тренером"), hint: L("Напиши тренеру «составь тренировку на сегодня»."), done: store.hasFlag("coach")),
+            Task(id: "days", title: L("Выбери свои дни"), hint: L("Дни тренировок — в настройках Атлета."), done: !(store.db.profile.trainingDays ?? []).isEmpty),
+            Task(id: "food", title: L("Запиши первую еду"), hint: L("Скан штрих-кода, фото или вручную."), done: !store.db.foods.isEmpty),
+            Task(id: "weight", title: L("Взвесься"), hint: L("Взвешивание утром натощак — самое точное."), done: store.db.weights.count >= 2 || store.db.weights.contains { Calendar.current.isDateInToday($0.date) }),
+            Task(id: "workout", title: L("Заверши тренировку"), hint: L("Начни тренировку и отмечай подходы."), done: !store.db.workouts.isEmpty),
+            Task(id: "photo", title: L("Добавь фото в журнал"), hint: L("Фото еды — в ленту Атлета."), done: !(store.db.posts ?? []).isEmpty)
         ].map { t in Task(id: t.id, title: t.title, hint: t.hint, done: t.done || store.hasFlag("skip_" + t.id)) }
     }
 
@@ -233,14 +233,14 @@ struct TasksCard: View {
                 VStack(alignment: .leading, spacing: S.m) {
                     HStack(alignment: .top, spacing: 12) {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("Шаг \(doneCount + 1) из \(list.count)").font(F.caption).foregroundStyle(Theme.accent)
+                            Text(LF("Шаг {0} из {1}", "\(doneCount + 1)", "\(list.count)")).font(F.caption).foregroundStyle(Theme.accent)
                             Text(cur.title).font(F.headline).foregroundStyle(Theme.text)
                             Text(cur.hint).font(F.sub).foregroundStyle(Theme.text2)
                         }
                         Spacer()
                         Menu {
-                            Button("Пропустить шаг") { withAnimation { store.setFlag("skip_" + cur.id) } }
-                            Button("Скрыть подсказки") { store.setFlag("tasks_hidden") }
+                            Button(L("Пропустить шаг")) { withAnimation { store.setFlag("skip_" + cur.id) } }
+                            Button(L("Скрыть подсказки")) { store.setFlag("tasks_hidden") }
                         } label: {
                             Image(systemName: "ellipsis").font(.system(size: 15, weight: .semibold))
                                 .foregroundStyle(Theme.text3).frame(width: 32, height: 32)
@@ -253,7 +253,7 @@ struct TasksCard: View {
                     }
                     Button { go(cur.id) } label: {
                         HStack(spacing: 6) {
-                            Text("Перейти").font(F.sub.weight(.semibold))
+                            Text(L("Перейти")).font(F.sub.weight(.semibold))
                             Image(systemName: "arrow.right").font(.system(size: 12, weight: .bold))
                         }
                         .foregroundStyle(Theme.accent)
@@ -295,7 +295,7 @@ struct NextMealCard: View {
                 .frame(width: 32, height: 32)
                 .background(Circle().fill(MealType.byTime().color.opacity(0.14)))
             VStack(alignment: .leading, spacing: 3) {
-                Text("Дальше — \(MealType.byTime().title.lowercased())").font(F.sub.weight(.semibold)).foregroundStyle(Theme.text)
+                Text(LF("Дальше — {0}", "\(MealType.byTime().title.lowercased())")).font(F.sub.weight(.semibold)).foregroundStyle(Theme.text)
                 Text(tip(proteinLeft: proteinLeft)).font(F.sub).foregroundStyle(Theme.text2)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -306,8 +306,8 @@ struct NextMealCard: View {
     }
 
     private func tip(proteinLeft: Double) -> String {
-        if proteinLeft > 60 { return "Осталось \(fmt(proteinLeft)) г белка. Курица, творог, яйца или греческий йогурт закроют его быстрее всего." }
-        if proteinLeft > 20 { return "Добери \(fmt(proteinLeft)) г белка: стакан кефира или порция творога." }
-        return "Белок почти закрыт. Добавь овощей для клетчатки."
+        if proteinLeft > 60 { return LF("Осталось {0} г белка. Курица, творог, яйца или греческий йогурт закроют его быстрее всего.", "\(fmt(proteinLeft))") }
+        if proteinLeft > 20 { return LF("Добери {0} г белка: стакан кефира или порция творога.", "\(fmt(proteinLeft))") }
+        return L("Белок почти закрыт. Добавь овощей для клетчатки.")
     }
 }

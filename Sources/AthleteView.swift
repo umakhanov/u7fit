@@ -16,7 +16,7 @@ struct AthleteView: View {
         NavigationStack {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: S.l) {
-                    PageHeader(title: "Профиль", subtitle: "Прогресс и журнал") {
+                    PageHeader(title: L("Профиль"), subtitle: L("Прогресс и журнал")) {
                         HeaderButton(icon: "gearshape.fill") { showSettings = true }
                     }
                     header
@@ -68,13 +68,13 @@ struct AthleteView: View {
                     .buttonStyle(.plain)
 
                     HStack(spacing: 0) {
-                        stat("\(store.db.workouts.count)", "тренировок")
-                        stat("\((store.db.posts ?? []).count)", "записей")
-                        stat("\(store.workoutStreakDays)", "серия")
+                        stat("\(store.db.workouts.count)", L("тренировок"))
+                        stat("\((store.db.posts ?? []).count)", L("записей"))
+                        stat("\(store.workoutStreakDays)", L("серия"))
                     }
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(store.db.profile.name.isEmpty ? "Атлет" : store.db.profile.name)
+                    Text(store.db.profile.name.isEmpty ? L("Атлет") : store.db.profile.name)
                         .font(F.title).foregroundStyle(Theme.text)
                     HStack(spacing: 6) {
                         Text("@\(store.login)").foregroundStyle(Theme.text2)
@@ -87,7 +87,7 @@ struct AthleteView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
 
                 Button { haptic(.medium); showPost = true } label: {
-                    Label("Новая запись в журнал", systemImage: "square.and.pencil")
+                    Label(L("Новая запись в журнал"), systemImage: "square.and.pencil")
                         .font(F.headline)
                         .frame(maxWidth: .infinity, minHeight: 48)
                         .background(Capsule().fill(Theme.card2))
@@ -119,10 +119,10 @@ struct AthleteView: View {
         return Card {
             VStack(alignment: .leading, spacing: S.m) {
                 HStack {
-                    Text("Прогресс веса").font(F.headline).foregroundStyle(Theme.text)
+                    Text(L("Прогресс веса")).font(F.headline).foregroundStyle(Theme.text)
                     Spacer()
                     Button { showAddWeight = true } label: {
-                        Text("Взвеситься").font(F.sub.weight(.semibold)).foregroundStyle(Theme.accent)
+                        Text(L("Взвеситься")).font(F.sub.weight(.semibold)).foregroundStyle(Theme.accent)
                     }
                     .buttonStyle(.plain)
                 }
@@ -136,24 +136,24 @@ struct AthleteView: View {
                 }
                 .frame(height: 8)
                 HStack {
-                    Text("\(fmt(start, 1)) кг").foregroundStyle(Theme.text3)
+                    Text(LF("{0} кг", "\(fmt(start, 1))")).foregroundStyle(Theme.text3)
                     Spacer()
-                    Text("\(fmt(now, 1)) кг").font(F.number(20)).foregroundStyle(Theme.text)
+                    Text(LF("{0} кг", "\(fmt(now, 1))")).font(F.number(20)).foregroundStyle(Theme.text)
                     Spacer()
-                    Text("\(fmt(goal, 1)) кг").foregroundStyle(Theme.text3)
+                    Text(LF("{0} кг", "\(fmt(goal, 1))")).foregroundStyle(Theme.text3)
                 }
                 .font(F.sub)
                 VStack(spacing: 0) {
-                    infoRow(losing ? "Сброшено до сих пор" : "Набрано до сих пор",
-                            "\(fmt(abs(delta), 1)) кг")
+                    infoRow(losing ? L("Сброшено до сих пор") : L("Набрано до сих пор"),
+                            LF("{0} кг", "\(fmt(abs(delta), 1))"))
                     if let pace = store.weeklyPace {
-                        infoRow("Темп", "\(pace < 0 ? "−" : "+")\(fmt(abs(pace), 1)) кг за неделю")
+                        infoRow(L("Темп"), LF("{0}{1} кг за неделю", "\(pace < 0 ? "−" : "+")", "\(fmt(abs(pace), 1))"))
                     }
-                    infoRow("Ещё предстоит", abs(goal - now) < 0.1 ? "цель достигнута" : "\(fmt(abs(goal - now), 1)) кг")
+                    infoRow(L("Ещё предстоит"), abs(goal - now) < 0.1 ? L("цель достигнута") : LF("{0} кг", "\(fmt(abs(goal - now), 1))"))
                 }
                 Button { showWeight = true } label: {
                     HStack {
-                        Text("График и история").font(F.sub.weight(.medium))
+                        Text(L("График и история")).font(F.sub.weight(.medium))
                         Spacer()
                         Image(systemName: "chevron.right").font(.footnote.weight(.bold))
                     }
@@ -180,10 +180,10 @@ struct AthleteView: View {
     private var recordsCard: some View {
         Card {
             VStack(alignment: .leading, spacing: 12) {
-                Text("Рекорды").font(F.headline).foregroundStyle(Theme.text)
+                Text(L("Рекорды")).font(F.headline).foregroundStyle(Theme.text)
                 ForEach(Array(store.records.prefix(5).enumerated()), id: \.offset) { _, r in
                     HStack {
-                        Text(r.name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).lineLimit(1)
+                        Text(r.name.loc).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).lineLimit(1)
                         Spacer()
                         Text(r.text).font(.headline).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.8)
                     }
@@ -226,12 +226,12 @@ struct AthleteView: View {
     private var feed: some View {
         let items = Array(feedItems.prefix(feedLimit))
         return VStack(alignment: .leading, spacing: 12) {
-            SectionLabel(title: "Журнал")
+            SectionLabel(title: L("Журнал"))
             if items.isEmpty {
                 Card {
                     VStack(spacing: 8) {
                         Image(systemName: "book.closed.fill").font(.largeTitle).foregroundStyle(Theme.text3)
-                        Text("Здесь будут твои записи: фото еды, взвешивания и тренировки.")
+                        Text(L("Здесь будут твои записи: фото еды, взвешивания и тренировки."))
                             .font(.subheadline).foregroundStyle(Theme.text2).multilineTextAlignment(.center)
                     }
                     .frame(maxWidth: .infinity)
@@ -242,7 +242,7 @@ struct AthleteView: View {
             }
             if feedItems.count > feedLimit {
                 Button { withAnimation { feedLimit += 20 } } label: {
-                    Text("Показать ещё").font(F.headline)
+                    Text(L("Показать ещё")).font(F.headline)
                         .frame(maxWidth: .infinity, minHeight: 50)
                         .background(Capsule().fill(Theme.card2))
                         .foregroundStyle(Theme.text)
@@ -278,7 +278,7 @@ struct AthleteView: View {
                         if !p.text.isEmpty { Text(p.text).font(.subheadline).foregroundStyle(Theme.text) }
                         HStack(spacing: 8) {
                             if let m = p.meal { Label(m.title, systemImage: m.icon).foregroundStyle(m.color) }
-                            if let k = p.kcal, k > 0 { Text("\(fmt(k)) ккал").foregroundStyle(Theme.text2) }
+                            if let k = p.kcal, k > 0 { Text(LF("{0} ккал", "\(fmt(k))")).foregroundStyle(Theme.text2) }
                         }
                         .font(.caption.weight(.semibold))
                     }
@@ -286,11 +286,11 @@ struct AthleteView: View {
                 }
             case .weight(let w, let delta):
                 VStack(spacing: 6) {
-                    row("Показатель веса", "\(fmt(w.kg, 1)) кг")
+                    row(L("Показатель веса"), LF("{0} кг", "\(fmt(w.kg, 1))"))
                     if let delta {
-                        row(delta <= 0 ? "Сброшено до сих пор" : "Набрано до сих пор", "\(fmt(abs(delta), 1)) кг")
+                        row(delta <= 0 ? L("Сброшено до сих пор") : L("Набрано до сих пор"), LF("{0} кг", "\(fmt(abs(delta), 1))"))
                     }
-                    row("Ещё предстоит", "\(fmt(abs(store.db.profile.goalWeight - w.kg), 1)) кг", accent: true)
+                    row(L("Ещё предстоит"), LF("{0} кг", "\(fmt(abs(store.db.profile.goalWeight - w.kg), 1))"), accent: true)
                 }
                 .padding(.horizontal, 16).padding(.bottom, 14)
             case .workout(let w):
@@ -312,7 +312,7 @@ struct AthleteView: View {
         .overlay(RoundedRectangle(cornerRadius: S.radius, style: .continuous).stroke(Theme.stroke))
         .contextMenu {
             if case .post(let p) = item {
-                Button(role: .destructive) { store.deletePost(p.id) } label: { Label("Удалить запись", systemImage: "trash") }
+                Button(role: .destructive) { store.deletePost(p.id) } label: { Label(L("Удалить запись"), systemImage: "trash") }
             }
         }
     }
@@ -390,14 +390,14 @@ struct AvatarView: View {
 struct YearMonthsCard: View {
     var days: Set<Date>
     private let cal = Calendar.current
-    private let names = ["Янв.", "Февр.", "Март", "Апр.", "Май", "Июнь", "Июль", "Авг.", "Сент.", "Окт.", "Нояб.", "Дек."]
+    private let names = [L("Янв."), L("Февр."), L("Март"), L("Апр."), L("Май"), L("Июнь"), L("Июль"), L("Авг."), L("Сент."), L("Окт."), L("Нояб."), L("Дек.")]
 
     var body: some View {
         let year = cal.component(.year, from: Date())
         let count = days.filter { cal.component(.year, from: $0) == year }.count
         return Card {
             VStack(alignment: .leading, spacing: S.m) {
-                Text("Твой год").font(F.sub).foregroundStyle(Theme.text2)
+                Text(L("Твой год")).font(F.sub).foregroundStyle(Theme.text2)
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text("\(count)").font(F.number(34)).foregroundStyle(Theme.text)
                     Text(word(count)).font(F.headline).foregroundStyle(Theme.text2)
@@ -435,9 +435,9 @@ struct YearMonthsCard: View {
 
     private func word(_ n: Int) -> String {
         let m10 = n % 10, m100 = n % 100
-        if m10 == 1 && m100 != 11 { return "тренировка" }
-        if (2...4).contains(m10) && !(12...14).contains(m100) { return "тренировки" }
-        return "тренировок"
+        if m10 == 1 && m100 != 11 { return L("тренировка") }
+        if (2...4).contains(m10) && !(12...14).contains(m100) { return L("тренировки") }
+        return L("тренировок")
     }
 }
 
@@ -473,28 +473,28 @@ struct NewPostSheet: View {
                             }
                     } else {
                         HStack(spacing: 12) {
-                            Button { showCamera = true } label: { tile("camera.fill", "Камера") }
+                            Button { showCamera = true } label: { tile("camera.fill", L("Камера")) }
                                 .buttonStyle(.plain)
-                            PhotosPicker(selection: $pickerItem, matching: .images) { tile("photo.fill", "Галерея") }
+                            PhotosPicker(selection: $pickerItem, matching: .images) { tile("photo.fill", L("Галерея")) }
                                 .buttonStyle(.plain)
                         }
                         .listRowBackground(Color.clear)
                         .listRowInsets(EdgeInsets())
                     }
                 }
-                Section(header: FormHeader("Подпись")) {
-                    TextField("Что на фото, как прошёл день…", text: $text, axis: .vertical).lineLimit(2...5)
-                    Picker("Приём пищи", selection: $meal) {
+                Section(header: FormHeader(L("Подпись"))) {
+                    TextField(L("Что на фото, как прошёл день…"), text: $text, axis: .vertical).lineLimit(2...5)
+                    Picker(L("Приём пищи"), selection: $meal) {
                         ForEach(MealType.allCases) { Text($0.title).tag($0) }
                     }
-                    FieldRow(title: "Калории (если знаешь)", value: $kcal, unit: "ккал", integer: true)
+                    FieldRow(title: L("Калории (если знаешь)"), value: $kcal, unit: L("ккал"), integer: true)
                 }
                 .listRowBackground(Theme.card)
                 if let error {
                     Text(error).foregroundStyle(Theme.bad).listRowBackground(Color.clear)
                 }
                 Section {
-                    GradientButton(title: saving ? "Сохраняю…" : "Опубликовать в дневник", icon: "checkmark") { save() }
+                    GradientButton(title: saving ? L("Сохраняю…") : L("Опубликовать в дневник"), icon: "checkmark") { save() }
                         .disabled(saving || (image == nil && text.trimmingCharacters(in: .whitespaces).isEmpty))
                         .opacity(image == nil && text.isEmpty ? 0.5 : 1)
                         .listRowBackground(Color.clear)
@@ -503,9 +503,9 @@ struct NewPostSheet: View {
             }
             .darkForm()
             .keyboardDoneButton()
-            .navigationTitle("Запись в дневнике")
+            .navigationTitle(L("Запись в дневнике"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Отмена") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("Отмена")) { dismiss() } } }
             .fullScreenCover(isPresented: $showCamera) {
                 CameraPicker { img in if let img { image = img } }.ignoresSafeArea()
             }

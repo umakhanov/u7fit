@@ -76,13 +76,13 @@ struct StepsCard: View {
         return Card {
             HStack(spacing: S.m) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Шаги").font(F.sub).foregroundStyle(Theme.text2)
+                    Text(L("Шаги")).font(F.sub).foregroundStyle(Theme.text2)
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
                         Text(fmt(value)).font(F.number(28)).contentTransition(.numericText())
-                        Text("из \(fmt(goal))").font(F.sub).foregroundStyle(Theme.text3)
+                        Text(LF("из {0}", "\(fmt(goal))")).font(F.sub).foregroundStyle(Theme.text3)
                     }
-                    Text(steps.denied ? "Нет доступа к движению — открой настройки"
-                         : "\(fmt(steps.distanceKm, 1)) км · \(fmt(store.stepsKcal(on: Date()))) ккал")
+                    Text(steps.denied ? L("Нет доступа к движению — открой настройки")
+                         : LF("{0} км · {1} ккал", "\(fmt(steps.distanceKm, 1))", "\(fmt(store.stepsKcal(on: Date())))"))
                         .font(F.caption).foregroundStyle(steps.denied ? Theme.fat : Theme.text2)
                 }
                 Spacer(minLength: 0)
@@ -139,14 +139,14 @@ struct StepsView: View {
                                     Text(fmt(sel))
                                         .font(.system(size: 34, weight: .bold))
                                         .contentTransition(.numericText())
-                                    Text("из \(fmt(store.stepsGoal))").font(.caption).foregroundStyle(Theme.text2)
+                                    Text(LF("из {0}", "\(fmt(store.stepsGoal))")).font(.caption).foregroundStyle(Theme.text2)
                                 }
                             }
                             .frame(width: 170, height: 170)
                             HStack(spacing: 0) {
-                                stat(fmt(km, 1), "км")
-                                stat(fmt(kcal), "ккал")
-                                stat(sel >= store.stepsGoal ? "да" : "\(Int(min(sel / store.stepsGoal, 1) * 100))%", "цель")
+                                stat(fmt(km, 1), L("км"))
+                                stat(fmt(kcal), L("ккал"))
+                                stat(sel >= store.stepsGoal ? L("да") : "\(Int(min(sel / store.stepsGoal, 1) * 100))%", L("цель"))
                             }
                         }
                         .frame(maxWidth: .infinity)
@@ -155,23 +155,23 @@ struct StepsView: View {
                     Card {
                         VStack(alignment: .leading, spacing: 14) {
                             HStack {
-                                Text("История").font(.headline)
+                                Text(L("История")).font(.headline)
                                 Spacer()
                                 Picker("", selection: $range) {
-                                    Text("7 дней").tag(7)
-                                    Text("30 дней").tag(30)
+                                    Text(L("7 дней")).tag(7)
+                                    Text(L("30 дней")).tag(30)
                                 }
                                 .pickerStyle(.segmented)
                                 .frame(width: 170)
                             }
                             Chart {
                                 ForEach(days) { d in
-                                    BarMark(x: .value("День", d.date, unit: .day), y: .value("Шаги", d.steps))
+                                    BarMark(x: .value(L("День"), d.date, unit: .day), y: .value(L("Шаги"), d.steps))
                                         .foregroundStyle(d.date.isSameDay(selected) ? Theme.accent
                                                          : (d.steps >= store.stepsGoal ? Theme.carbs : Theme.water.opacity(0.75)))
                                         .cornerRadius(4)
                                 }
-                                RuleMark(y: .value("Цель", store.stepsGoal))
+                                RuleMark(y: .value(L("Цель"), store.stepsGoal))
                                     .foregroundStyle(Theme.ink.opacity(0.35))
                                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
                             }
@@ -200,7 +200,7 @@ struct StepsView: View {
                                 }
                             }
                             .frame(height: 180)
-                            Text("В среднем \(fmt(avg)) шагов в день").font(.caption).foregroundStyle(Theme.text2)
+                            Text(LF("В среднем {0} шагов в день", "\(fmt(avg))")).font(.caption).foregroundStyle(Theme.text2)
                         }
                     }
 
@@ -233,10 +233,10 @@ struct StepsView: View {
 
                     Card {
                         VStack(alignment: .leading, spacing: 10) {
-                            Toggle("Шаги идут в «Сожжено»", isOn: Binding(
+                            Toggle(L("Шаги идут в «Сожжено»"), isOn: Binding(
                                 get: { store.db.profile.countSteps != false },
                                 set: { store.db.profile.countSteps = $0 }))
-                            Text("Калории от шагов прибавляются к дневному лимиту еды. iPhone хранит шаги за последние 7 дней — более старые дни берутся из того, что приложение уже успело сохранить.")
+                            Text(L("Калории от шагов прибавляются к дневному лимиту еды. iPhone хранит шаги за последние 7 дней — более старые дни берутся из того, что приложение уже успело сохранить."))
                                 .font(.caption).foregroundStyle(Theme.text2)
                         }
                     }
@@ -244,25 +244,25 @@ struct StepsView: View {
                     if steps.denied {
                         Card {
                             VStack(alignment: .leading, spacing: 8) {
-                                Label("Нет доступа к «Движению и фитнесу»", systemImage: "exclamationmark.triangle.fill")
+                                Label(L("Нет доступа к «Движению и фитнесу»"), systemImage: "exclamationmark.triangle.fill")
                                     .font(.headline).foregroundStyle(Theme.fat)
-                                Text("Открой Настройки → Flante → включи «Движение и фитнес».").font(.subheadline)
-                                Button("Открыть настройки") {
+                                Text(L("Открой Настройки → Flante → включи «Движение и фитнес».")).font(.subheadline)
+                                Button(L("Открыть настройки")) {
                                     if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
                                 }
                             }
                         }
                     } else if !steps.available {
-                        Card { Text("Этот iPhone не умеет считать шаги.").font(.subheadline) }
+                        Card { Text(L("Этот iPhone не умеет считать шаги.")).font(.subheadline) }
                     }
                 }
                 .padding(20)
             }
             .background(Theme.bg.ignoresSafeArea())
-            .navigationTitle("Шаги")
+            .navigationTitle(L("Шаги"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Закрыть") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(L("Закрыть")) { dismiss() } }
             }
             .onAppear { steps.refresh(store: store) }
             .onChange(of: selected) { d in

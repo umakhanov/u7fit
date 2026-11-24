@@ -119,18 +119,18 @@ final class WorkoutSession: ObservableObject {
     }
 
     var nextText: String {
-        guard let ex = current, let set = currentSet else { return "Все подходы выполнены" }
+        guard let ex = current, let set = currentSet else { return L("Все подходы выполнены") }
         let what = SetFormat.line(set, SetMode.of(ex.name))
         if restEnd != nil {
-            return "Дальше: \(ex.name), подход \(setIndex + 1) — \(what)"
+            return LF("Дальше: {0}, подход {1} — {2}", "\(ex.name)", "\(setIndex + 1)", "\(what)")
         }
-        return "Сейчас подход \(setIndex + 1) — \(what)"
+        return LF("Сейчас подход {0} — {1}", "\(setIndex + 1)", "\(what)")
     }
 
     private func scheduleRestEndAlert() {
         guard let end = restEnd else { return }
         let content = UNMutableNotificationContent()
-        content.title = "Отдых закончился"
+        content.title = L("Отдых закончился")
         content.body = nextText
         content.sound = .default
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, end.timeIntervalSinceNow), repeats: false)
@@ -145,7 +145,7 @@ final class WorkoutSession: ObservableObject {
             exercise: current?.name ?? title,
             setIndex: min(setIndex + 1, max(current?.sets.count ?? 1, 1)),
             setCount: max(current?.sets.count ?? 1, 1),
-            nextText: finished ? "Все подходы выполнены — сохрани тренировку" : nextText,
+            nextText: finished ? L("Все подходы выполнены — сохрани тренировку") : nextText,
             restEnd: restEnd,
             startedAt: startedAt,
             finished: finished)
@@ -211,12 +211,12 @@ struct WorkoutSessionView: View {
                     Button { session.showScreen = false } label: { Image(systemName: "chevron.down").font(.headline) }
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("Завершить") { confirmFinish = true }.fontWeight(.semibold)
+                    Button(L("Завершить")) { confirmFinish = true }.fontWeight(.semibold)
                 }
             }
-            .confirmationDialog("Завершить тренировку?", isPresented: $confirmFinish, titleVisibility: .visible) {
-                Button("Сохранить и завершить") { session.finish(save: true) }
-                Button("Завершить без сохранения", role: .destructive) { session.finish(save: false) }
+            .confirmationDialog(L("Завершить тренировку?"), isPresented: $confirmFinish, titleVisibility: .visible) {
+                Button(L("Сохранить и завершить")) { session.finish(save: true) }
+                Button(L("Завершить без сохранения"), role: .destructive) { session.finish(save: false) }
             }
         }
         .preferredColorScheme(Theme.isDark ? .dark : .light)
@@ -231,7 +231,7 @@ struct WorkoutSessionView: View {
                     .monospacedDigit()
                     .foregroundStyle(Theme.text)
             }
-            Text("\(session.doneSets.count) из \(session.totalSets) подходов").font(.subheadline).foregroundStyle(Theme.text2)
+            Text(LF("{0} из {1} подходов", "\(session.doneSets.count)", "\(session.totalSets)")).font(.subheadline).foregroundStyle(Theme.text2)
             ProgressView(value: Double(session.doneSets.count), total: Double(max(session.totalSets, 1)))
                 .tint(Theme.accent)
                 .padding(.horizontal, 30)
@@ -244,8 +244,8 @@ struct WorkoutSessionView: View {
             VStack(spacing: 16) {
                 HStack {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(ex.name).font(.title2.weight(.heavy)).foregroundStyle(Theme.text)
-                        Text("Подход \(session.setIndex + 1) / \(ex.sets.count)").font(.subheadline).foregroundStyle(Theme.accent)
+                        Text(ex.name.loc).font(.title2.weight(.heavy)).foregroundStyle(Theme.text)
+                        Text(LF("Подход {0} / {1}", "\(session.setIndex + 1)", "\(ex.sets.count)")).font(.subheadline).foregroundStyle(Theme.accent)
                     }
                     Spacer()
                 }
@@ -254,16 +254,16 @@ struct WorkoutSessionView: View {
                 } else {
                     HStack(spacing: 12) {
                         let mode = SetMode.of(ex.name)
-                        valueStepper(mode == .hold ? "Секунды" : "Повторения", value: set.reps, step: mode == .hold ? 5 : 1, unit: mode == .hold ? "с" : "") { session.updateCurrentSet(reps: $0) }
-                        valueStepper(mode == .weighted ? "Вес" : "Доп. вес", value: set.weight, step: mode == .weighted ? 2.5 : 5, unit: "кг",
-                                     zeroText: mode == .weighted ? nil : "свой вес") { session.updateCurrentSet(weight: $0) }
+                        valueStepper(mode == .hold ? L("Секунды") : L("Повторения"), value: set.reps, step: mode == .hold ? 5 : 1, unit: mode == .hold ? L("с") : "") { session.updateCurrentSet(reps: $0) }
+                        valueStepper(mode == .weighted ? L("Вес") : L("Доп. вес"), value: set.weight, step: mode == .weighted ? 2.5 : 5, unit: L("кг"),
+                                     zeroText: mode == .weighted ? nil : L("свой вес")) { session.updateCurrentSet(weight: $0) }
                     }
                 }
                 Button {
                     haptic(.heavy)
                     withAnimation(.spring()) { session.completeSet() }
                 } label: {
-                    Text("Подход \(session.setIndex + 1) выполнен")
+                    Text(LF("Подход {0} выполнен", "\(session.setIndex + 1)"))
                         .font(.title3.weight(.bold))
                         .frame(maxWidth: .infinity, minHeight: 60)
                         .background(Capsule().fill(Theme.accentGradient))
@@ -283,13 +283,13 @@ struct WorkoutSessionView: View {
                     RingView(progress: left / max(session.restSeconds, 1), colors: [Theme.accent2, Theme.accent], lineWidth: 10)
                     VStack(spacing: 0) {
                         Text(Self.clock(left)).font(.system(size: 34, weight: .bold)).monospacedDigit()
-                        Text("отдых").font(.caption).foregroundStyle(Theme.text2)
+                        Text(L("отдых")).font(.caption).foregroundStyle(Theme.text2)
                     }
                 }
                 .frame(width: 150, height: 150)
                 HStack(spacing: 10) {
-                    Button("+30 сек") { session.addRest(30) }
-                    Button("Пропустить") { session.skipRest() }
+                    Button(L("+30 сек")) { session.addRest(30) }
+                    Button(L("Пропустить")) { session.skipRest() }
                 }
                 .font(.subheadline.weight(.semibold))
                 .buttonStyle(.bordered)
@@ -326,8 +326,8 @@ struct WorkoutSessionView: View {
         Card(padding: 22) {
             VStack(spacing: 14) {
                 Image(systemName: "checkmark.seal.fill").font(.system(size: 50)).foregroundStyle(Theme.accent)
-                Text("Все подходы выполнены!").font(.title2.weight(.heavy)).foregroundStyle(Theme.text)
-                GradientButton(title: "Сохранить тренировку", icon: "checkmark") { session.finish(save: true) }
+                Text(L("Все подходы выполнены!")).font(.title2.weight(.heavy)).foregroundStyle(Theme.text)
+                GradientButton(title: L("Сохранить тренировку"), icon: "checkmark") { session.finish(save: true) }
             }
             .frame(maxWidth: .infinity)
         }
@@ -335,7 +335,7 @@ struct WorkoutSessionView: View {
 
     private var exerciseList: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("План").font(.headline).foregroundStyle(Theme.text)
+            Text(L("План")).font(.headline).foregroundStyle(Theme.text)
             ForEach(Array(session.exercises.enumerated()), id: \.element.id) { i, ex in
                 let done = ex.sets.filter { session.doneSets.contains($0.id) }.count
                 Button { session.select(exercise: i) } label: {
@@ -350,8 +350,8 @@ struct WorkoutSessionView: View {
                             }
                         }
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(ex.name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                            Text("\(done) / \(ex.sets.count) подходов").font(.caption).foregroundStyle(Theme.text2)
+                            Text(ex.name.loc).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                            Text(LF("{0} / {1} подходов", "\(done)", "\(ex.sets.count)")).font(.caption).foregroundStyle(Theme.text2)
                         }
                         Spacer()
                     }
@@ -421,8 +421,8 @@ enum Reminders {
             comps.hour = hour
             comps.minute = minute
             let content = UNMutableNotificationContent()
-            content.title = "Время тренировки"
-            content.body = profile.name.isEmpty ? "По плану тренировка. Открой Flante — тренер уже готов." : "\(profile.name), по плану тренировка. Открой Flante — тренер уже готов."
+            content.title = L("Время тренировки")
+            content.body = profile.name.isEmpty ? L("По плану тренировка. Открой Flante — тренер уже готов.") : LF("{0}, по плану тренировка. Открой Flante — тренер уже готов.", "\(profile.name)")
             content.sound = .default
             let trigger = UNCalendarNotificationTrigger(dateMatching: comps, repeats: true)
             center.add(UNNotificationRequest(identifier: "flante.train.\(d)", content: content, trigger: trigger))

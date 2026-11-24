@@ -20,7 +20,7 @@ extension Color {
 enum AppearanceMode: String, CaseIterable, Identifiable {
     case dark, light
     var id: String { rawValue }
-    var title: String { self == .dark ? "Тёмная" : "Светлая" }
+    var title: String { self == .dark ? L("Тёмная") : L("Светлая") }
 }
 
 enum AccentChoice: String, CaseIterable, Identifiable {
@@ -28,9 +28,9 @@ enum AccentChoice: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .green: return "Лайм"
-        case .blue: return "Синий"
-        case .red: return "Красный"
+        case .green: return L("Лайм")
+        case .blue: return L("Синий")
+        case .red: return L("Красный")
         }
     }
     var color: Color {
@@ -51,6 +51,7 @@ final class ThemeSettings: ObservableObject {
     @Published var accent: AccentChoice {
         didSet { UserDefaults.standard.set(accent.rawValue, forKey: "flante.accent.v3") }
     }
+    @Published var lang: String = Lang.code
     var lastTab = 0
 
     private init() {
@@ -58,7 +59,7 @@ final class ThemeSettings: ObservableObject {
         accent = AccentChoice(rawValue: UserDefaults.standard.string(forKey: "flante.accent.v3") ?? "") ?? .green
     }
 
-    var key: String { mode.rawValue + accent.rawValue }
+    var key: String { mode.rawValue + accent.rawValue + lang }
 }
 
 // MARK: Colour tokens
@@ -478,24 +479,31 @@ struct Toast: View {
 // MARK: - Helpers
 
 enum DF {
-    static let ru = Locale(identifier: "ru_RU")
+    static var ru: Locale { Lang.locale }
     static func string(_ d: Date, _ template: String) -> String {
         let f = DateFormatter()
         f.locale = ru
         f.setLocalizedDateFormatFromTemplate(template)
         return f.string(from: d)
     }
+    /// Mon…Sun as single letters in the app language.
+    static var weekLetters: [String] {
+        if Lang.isRu { return ["П", "В", "С", "Ч", "П", "С", "В"] }
+        var cal = Calendar(identifier: .gregorian); cal.locale = Lang.locale
+        let s = cal.veryShortStandaloneWeekdaySymbols   // starts with Sunday
+        return Array(s[1...]) + [s[0]]
+    }
     static func dayTitle(_ d: Date) -> String {
         let cal = Calendar.current
-        if cal.isDateInToday(d) { return "Сегодня" }
-        if cal.isDateInYesterday(d) { return "Вчера" }
+        if cal.isDateInToday(d) { return L("Сегодня") }
+        if cal.isDateInYesterday(d) { return L("Вчера") }
         return string(d, "d MMMM")
     }
 }
 
 private let numberFormatter: NumberFormatter = {
     let f = NumberFormatter()
-    f.locale = DF.ru
+    f.locale = Locale(identifier: "ru_RU")   // digit grouping with a space in every language
     f.numberStyle = .decimal
     f.minimumFractionDigits = 0
     return f
@@ -530,7 +538,7 @@ extension View {
         toolbar {
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
-                Button("Готово") { hideKeyboard() }.fontWeight(.semibold)
+                Button(L("Готово")) { hideKeyboard() }.fontWeight(.semibold)
             }
         }
     }
@@ -547,12 +555,12 @@ extension View {
 /// − [count] + with quick ½ / 1 / 2 / 3 chips.
 struct QuantityStepper: View {
     @Binding var count: Double
-    var unitName: String = "шт."
+    var unitName: String = L("шт.")
 
     var body: some View {
         VStack(spacing: 10) {
             HStack {
-                Text("Количество").font(.subheadline)
+                Text(L("Количество")).font(.subheadline)
                 Spacer()
                 HStack(spacing: 0) {
                     stepButton("minus") { count = max(0.5, count >= 1.5 ? count - 1 : 0.5) }

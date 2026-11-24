@@ -84,10 +84,10 @@ final class Store: ObservableObject {
         let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
         if code == 401 && path != "login" {
             await MainActor.run { self.token = nil }
-            throw APIError(message: "Сессия истекла, войди снова")
+            throw APIError(message: L("Сессия истекла, войди снова"))
         }
         guard (200..<300).contains(code) else {
-            throw APIError(message: json["error"] as? String ?? "Ошибка сервера (\(code))")
+            throw APIError(message: json["error"] as? String ?? LF("Ошибка сервера ({0})", "\(code)"))
         }
         return json
     }
@@ -101,9 +101,9 @@ final class Store: ObservableObject {
         } catch let e as APIError {
             throw e
         } catch {
-            throw APIError(message: "Нет связи с сервером")
+            throw APIError(message: L("Нет связи с сервером"))
         }
-        guard let t = json["token"] as? String else { throw APIError(message: "Ошибка входа") }
+        guard let t = json["token"] as? String else { throw APIError(message: L("Ошибка входа")) }
         token = t
         self.login = json["login"] as? String ?? login
         lastServerUpdated = 0
@@ -186,7 +186,7 @@ final class Store: ObservableObject {
             syncStatus = .ok(Date())
             migrateKcalIfNeeded()   // local data is now the latest; recount once if it never was
         } catch {
-            syncStatus = .error((error as? APIError)?.message ?? "Нет сети — сохраню позже")
+            syncStatus = .error((error as? APIError)?.message ?? L("Нет сети — сохраню позже"))
         }
     }
 
@@ -210,7 +210,7 @@ final class Store: ObservableObject {
                 await push()
             }
         } catch {
-            syncStatus = .error((error as? APIError)?.message ?? "Нет сети")
+            syncStatus = .error((error as? APIError)?.message ?? L("Нет сети"))
         }
     }
 
@@ -350,10 +350,10 @@ final class Store: ObservableObject {
 
     var bmiCategory: (String, Color) {
         switch bmi {
-        case ..<18.5: return ("Недовес", Theme.water)
-        case 18.5..<25: return ("Норма", Theme.good)
-        case 25..<30: return ("Избыточный", Theme.fat)
-        default: return ("Ожирение", Theme.bad)
+        case ..<18.5: return (L("Недовес"), Theme.water)
+        case 18.5..<25: return (L("Норма"), Theme.good)
+        case 25..<30: return (L("Избыточный"), Theme.fat)
+        default: return (L("Ожирение"), Theme.bad)
         }
     }
 
@@ -433,8 +433,8 @@ final class Store: ObservableObject {
     @MainActor
     func lookupBarcode(_ code: String) async throws -> BarcodeLookup {
         // old AI guesses for packaged goods are not trusted any more
-        if let list = db.scans, list.contains(where: { ($0.source ?? "").contains("оценке ИИ") }) {
-            db.scans = list.filter { !($0.source ?? "").contains("оценке ИИ") }
+        if let list = db.scans, list.contains(where: { ($0.source ?? "").contains(L("оценке ИИ")) }) {
+            db.scans = list.filter { !($0.source ?? "").contains(L("оценке ИИ")) }
         }
         if let local = db.scans?.first(where: { $0.code == code }), local.complete == true {
             rememberScan(local)
@@ -446,7 +446,7 @@ final class Store: ObservableObject {
         } catch let e as APIError {
             throw e
         } catch {
-            throw APIError(message: "Нет интернета — проверь связь и попробуй снова")
+            throw APIError(message: L("Нет интернета — проверь связь и попробуй снова"))
         }
         if json["found"] as? Bool == true, let p = json["product"],
            let data = try? JSONSerialization.data(withJSONObject: p),
@@ -511,9 +511,9 @@ final class Store: ObservableObject {
         } catch let e as APIError {
             throw e
         } catch {
-            throw APIError(message: "Не удалось загрузить фото")
+            throw APIError(message: L("Не удалось загрузить фото"))
         }
-        guard let url = json["url"] as? String else { throw APIError(message: "Не удалось загрузить фото") }
+        guard let url = json["url"] as? String else { throw APIError(message: L("Не удалось загрузить фото")) }
         return url
     }
 
@@ -525,9 +525,9 @@ final class Store: ObservableObject {
     struct Record { var name: String; var weight: Double; var reps: Double; var date: Date; var mode: SetMode
         var text: String {
             switch mode {
-            case .weighted: return "\(fmt(weight, 1)) кг × \(fmt(reps))"
-            case .bodyweight: return weight > 0 ? "+\(fmt(weight, 1)) кг × \(fmt(reps))" : "\(fmt(reps)) раз"
-            case .hold: return weight > 0 ? "\(fmt(reps)) сек · +\(fmt(weight, 1)) кг" : "\(fmt(reps)) сек"
+            case .weighted: return LF("{0} кг × {1}", "\(fmt(weight, 1))", "\(fmt(reps))")
+            case .bodyweight: return weight > 0 ? LF("+{0} кг × {1}", "\(fmt(weight, 1))", "\(fmt(reps))") : LF("{0} раз", "\(fmt(reps))")
+            case .hold: return weight > 0 ? LF("{0} сек · +{1} кг", "\(fmt(reps))", "\(fmt(weight, 1))") : LF("{0} сек", "\(fmt(reps))")
             }
         }
     }
@@ -579,35 +579,35 @@ final class Store: ObservableObject {
     func askCoach(_ history: [CoachMessage]) async throws -> CoachResponseDTO {
         let msgs = history.suffix(14).map { m -> [String: String] in
             var text = m.text
-            if let plan = m.plan { text += "\n[План: " + plan.asText + "]" }
+            if let plan = m.plan { text += L("\n[План: ") + plan.asText + "]" }
             if let w = m.workout {   // give the model the parsed workout so it can extend it
-                let ex = w.exercises.map { e in "\(e.name): " + e.sets.map { "\(fmtPlain($0.reps))×\(fmtPlain($0.weight))кг" }.joined(separator: ", ") }
-                text += "\n[Разобрано: \(w.type.rawValue), \(fmtPlain(w.durationMin)) мин, \(fmtPlain(w.calories)) ккал; " + ex.joined(separator: "; ") + "]"
+                let ex = w.exercises.map { e in "\(e.name): " + e.sets.map { LF("{0}×{1}кг", "\(fmtPlain($0.reps))", "\(fmtPlain($0.weight))") }.joined(separator: ", ") }
+                text += LF("\n[Разобрано: {0}, {1} мин, {2} ккал; ", "\(w.type.rawValue)", "\(fmtPlain(w.durationMin))", "\(fmtPlain(w.calories))") + ex.joined(separator: "; ") + "]"
             }
             return ["role": m.role, "content": text]
         }
         let p = db.profile
         let profile: [String: Any] = ["weight": currentWeight, "height": p.heightCm, "age": age,
                                       "sex": p.sex.rawValue, "goal": p.goal.rawValue]
-        let body = try JSONSerialization.data(withJSONObject: ["messages": msgs, "profile": profile])
+        let body = try JSONSerialization.data(withJSONObject: ["messages": msgs, "profile": profile, "lang": Lang.aiName])
         let json: [String: Any]
         do {
             json = try await request("ai/coach", method: "POST", body: body, timeout: 170)
         } catch let e as APIError {
             throw e
         } catch {
-            throw APIError(message: "Нет связи с сервером — попробуй ещё раз")
+            throw APIError(message: L("Нет связи с сервером — попробуй ещё раз"))
         }
         let data = try JSONSerialization.data(withJSONObject: json)
         guard let dto = try? JSONDecoder().decode(CoachResponseDTO.self, from: data) else {
-            throw APIError(message: "Не получилось разобрать ответ тренера")
+            throw APIError(message: L("Не получилось разобрать ответ тренера"))
         }
         return dto
     }
 
     @MainActor
     func recognizeFood(text: String, imageJPEG: Data?) async throws -> AIResult {
-        var payload: [String: Any] = ["text": text]
+        var payload: [String: Any] = ["text": text, "lang": Lang.aiName]
         if let imageJPEG { payload["image"] = imageJPEG.base64EncodedString() }
         let body = try JSONSerialization.data(withJSONObject: payload)
         let json: [String: Any]
@@ -616,11 +616,11 @@ final class Store: ObservableObject {
         } catch let e as APIError {
             throw e
         } catch {
-            throw APIError(message: "Нет связи с сервером — попробуй ещё раз")
+            throw APIError(message: L("Нет связи с сервером — попробуй ещё раз"))
         }
         let data = try JSONSerialization.data(withJSONObject: json)
         guard let dto = try? JSONDecoder().decode(AIResultDTO.self, from: data) else {
-            throw APIError(message: "Не получилось разобрать ответ ИИ")
+            throw APIError(message: L("Не получилось разобрать ответ ИИ"))
         }
         return AIResult(items: dto.items.map { AIItem(dto: $0) }, note: dto.note ?? "")
     }
@@ -637,7 +637,7 @@ final class Store: ObservableObject {
         } catch let e as APIError {
             throw e
         } catch {
-            throw APIError(message: "Нет связи с сервером — попробуй ещё раз")
+            throw APIError(message: L("Нет связи с сервером — попробуй ещё раз"))
         }
         func d(_ k: String) -> Double { (json[k] as? NSNumber)?.doubleValue ?? 0 }
         return LabelData(name: json["name"] as? String ?? "", brand: json["brand"] as? String ?? "",
@@ -650,7 +650,7 @@ final class Store: ObservableObject {
     func saveBarcodeProduct(_ p: ScannedProduct) async {
         var product = p
         product.complete = true
-        if product.source == nil || product.source == "UPCitemdb" { product.source = "Моя база" }
+        if product.source == nil || product.source == "UPCitemdb" { product.source = L("Моя база") }
         rememberScan(product)
         if let data = try? JSONEncoder().encode(product) {
             _ = try? await request("barcode", method: "POST", body: data)
@@ -714,12 +714,12 @@ final class Store: ObservableObject {
         var parts: [String] = []
         let b = burned(on: day)
         if b > 0 {
-            parts.append("Сожжено сверх обычного дня: \(fmt(b)) ккал, к норме добавлено \(fmt(bonus(on: day))) — расход всегда считается с запасом, поэтому не всё.")
+            parts.append(LF("Сожжено сверх обычного дня: {0} ккал, к норме добавлено {1} — расход всегда считается с запасом, поэтому не всё.", "\(fmt(b))", "\(fmt(bonus(on: day)))"))
         }
         if db.profile.countSteps != false, hrActiveKcal(on: day) == nil {
             let st = steps(on: day), base = db.profile.activity.baseSteps
             if st > 0 && st < base {
-                parts.append("Шаги: \(fmt(st)) из \(fmt(base)) обычных — они уже учтены в норме. Сверх этого каждая тысяча шагов добавит ≈\(fmt(currentWeight * 0.4)) ккал.")
+                parts.append(LF("Шаги: {0} из {1} обычных — они уже учтены в норме. Сверх этого каждая тысяча шагов добавит ≈{2} ккал.", "\(fmt(st))", "\(fmt(base))", "\(fmt(currentWeight * 0.4))"))
             }
         }
         return parts.isEmpty ? nil : parts.joined(separator: " ")
@@ -844,8 +844,8 @@ final class Store: ObservableObject {
     /// How far the weight travels compared with a typical lift.
     static func rangeFactor(_ name: String) -> Double {
         let n = name.lowercased()
-        if ["носк", "шраг", "запяст", "удержан"].contains(where: { n.contains($0) }) { return 0.3 }
-        if ["присед", "станов", "жим ног", "выпад", "румын", "трастер", "мах гир", "махи гир", "выход", "прыж", "берпи"].contains(where: { n.contains($0) }) { return 1.2 }
+        if [L("носк"), L("шраг"), L("запяст"), L("удержан")].contains(where: { n.contains($0) }) { return 0.3 }
+        if [L("присед"), L("станов"), L("жим ног"), L("выпад"), L("румын"), L("трастер"), L("мах гир"), L("махи гир"), L("выход"), L("прыж"), L("берпи")].contains(where: { n.contains($0) }) { return 1.2 }
         return 1.0
     }
 
@@ -853,21 +853,21 @@ final class Store: ObservableObject {
     static func bodyShare(_ name: String) -> Double {
         let n = name.lowercased()
         func has(_ k: [String]) -> Bool { k.contains { n.contains($0) } }
-        if has(["подъём ног", "подъем ног", "колен", "скруч", "пресс", "ножниц", "велосипед", "складной", "дворник", "уголок", "мёртв", "мертв", "подъём корпуса", "подъем корпуса", "супермен"]) { return 0.3 }
-        if has(["отжим"]) {
-            if has(["колен", "упором на скамью", "от скамьи"]) { return 0.5 }
-            if has(["стойке", "стойка"]) { return 0.95 }
-            if has(["брусь", "турник", "корейск"]) { return 0.9 }
-            if has(["возвыш"]) { return 0.75 }
+        if has([L("подъём ног"), L("подъем ног"), L("колен"), L("скруч"), L("пресс"), L("ножниц"), L("велосипед"), L("складной"), L("дворник"), L("уголок"), L("мёртв"), L("мертв"), L("подъём корпуса"), L("подъем корпуса"), L("супермен")]) { return 0.3 }
+        if has([L("отжим")]) {
+            if has([L("колен"), L("упором на скамью"), L("от скамьи")]) { return 0.5 }
+            if has([L("стойке"), L("стойка")]) { return 0.95 }
+            if has([L("брусь"), L("турник"), L("корейск")]) { return 0.9 }
+            if has([L("возвыш")]) { return 0.75 }
             return 0.65
         }
-        if has(["подтяг"]) { return has(["австрал", "резинк", "негатив", "гравитрон"]) ? 0.6 : 0.95 }
-        if has(["выход", "переворот", "разгибом", "солнышко", "лазан"]) { return 1.0 }
-        if has(["брусья"]) { return 0.9 }
-        if has(["присед", "выпад", "пистолет", "зашаг", "сплит"]) { return 0.75 }
-        if has(["мост", "подъём таза", "подъем таза", "гидрант", "махи ног"]) { return 0.5 }
-        if has(["носк"]) { return 0.9 }
-        if has(["прыж", "берпи", "выпрыг", "скалолаз", "джампинг", "звёздн", "звездн"]) { return 0.8 }
+        if has([L("подтяг")]) { return has([L("австрал"), L("резинк"), L("негатив"), L("гравитрон")]) ? 0.6 : 0.95 }
+        if has([L("выход"), L("переворот"), L("разгибом"), L("солнышко"), L("лазан")]) { return 1.0 }
+        if has([L("брусья")]) { return 0.9 }
+        if has([L("присед"), L("выпад"), L("пистолет"), L("зашаг"), L("сплит")]) { return 0.75 }
+        if has([L("мост"), L("подъём таза"), L("подъем таза"), L("гидрант"), L("махи ног")]) { return 0.5 }
+        if has([L("носк")]) { return 0.9 }
+        if has([L("прыж"), L("берпи"), L("выпрыг"), L("скалолаз"), L("джампинг"), L("звёздн"), L("звездн")]) { return 0.8 }
         return 0.5
     }
 

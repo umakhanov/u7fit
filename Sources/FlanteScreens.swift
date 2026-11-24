@@ -65,7 +65,7 @@ struct SplashView: View {
                         .font(.system(size: 34, weight: .heavy).width(.condensed))
                         .tracking(word ? 9 : 3)
                         .foregroundStyle(Theme.text)
-                    Text("ПИТАНИЕ · ТРЕНИРОВКИ · ТЕЛО")
+                    Text(L("ПИТАНИЕ · ТРЕНИРОВКИ · ТЕЛО"))
                         .font(F.eyebrow).tracking(2)
                         .foregroundStyle(Theme.text3)
                 }
@@ -123,11 +123,11 @@ struct WelcomeView: View {
 
                 Spacer(minLength: 0)
 
-                Text("Ешь, тренируйся,\nрасти.")
+                Text(L("Ешь, тренируйся,\nрасти."))
                     .font(.system(size: 40, weight: .bold))
                     .foregroundStyle(Theme.text)
                     .lineSpacing(-2)
-                Text("Питание, тренировки и вес в одном спокойном ритме. Без лишнего.")
+                Text(L("Питание, тренировки и вес в одном спокойном ритме. Без лишнего."))
                     .font(.body).foregroundStyle(Theme.text2)
                     .padding(.top, 10)
 
@@ -135,7 +135,7 @@ struct WelcomeView: View {
                     haptic(.medium)
                     showLogin = true
                 } label: {
-                    Text("Войти")
+                    Text(L("Войти"))
                         .font(.headline)
                         .frame(maxWidth: .infinity, minHeight: 58)
                         .background(Capsule().fill(Theme.accent))
@@ -175,8 +175,8 @@ private struct PreviewToday: View {
                 }
                 .frame(width: 68, height: 68)
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Сегодня").font(.caption).foregroundStyle(Theme.text2)
-                    Text("1 240 / 1 880 ккал").font(.subheadline.weight(.bold)).foregroundStyle(Theme.text)
+                    Text(L("Сегодня")).font(.caption).foregroundStyle(Theme.text2)
+                    Text(L("1 240 / 1 880 ккал")).font(.subheadline.weight(.bold)).foregroundStyle(Theme.text)
                     HStack(spacing: 4) {
                         Capsule().fill(Theme.protein).frame(width: 34, height: 5)
                         Capsule().fill(Theme.fat).frame(width: 22, height: 5)
@@ -193,10 +193,10 @@ private struct PreviewWeight: View {
     var body: some View {
         PreviewCard {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Вес").font(.caption).foregroundStyle(Theme.text2)
+                Text(L("Вес")).font(.caption).foregroundStyle(Theme.text2)
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     Text("−2,4").font(.system(size: 26, weight: .bold)).foregroundStyle(Theme.good)
-                    Text("кг за месяц").font(.caption).foregroundStyle(Theme.text2)
+                    Text(L("кг за месяц")).font(.caption).foregroundStyle(Theme.text2)
                 }
                 Path { p in
                     let pts: [CGFloat] = [0.2, 0.32, 0.28, 0.45, 0.5, 0.62, 0.7, 0.82]
@@ -218,9 +218,9 @@ private struct PreviewWorkout: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 8) {
                     Image(systemName: "dumbbell.fill").foregroundStyle(Theme.accent)
-                    Text("Грудь и трицепс").font(.subheadline.weight(.bold)).foregroundStyle(Theme.text)
+                    Text(L("Грудь и трицепс")).font(.subheadline.weight(.bold)).foregroundStyle(Theme.text)
                 }
-                ForEach(["Жим лёжа · 4×8 · 80 кг", "Брусья · 3×12", "Французский жим · 3×10"], id: \.self) { line in
+                ForEach([L("Жим лёжа · 4×8 · 80 кг"), L("Брусья · 3×12"), L("Французский жим · 3×10")], id: \.self) { line in
                     Text(line).font(.caption).foregroundStyle(Theme.text2)
                 }
                 HStack(spacing: 4) {
@@ -255,14 +255,14 @@ struct LoginView: View {
                         .frame(width: 44, height: 44)
                 }
                 Spacer().frame(height: 50)
-                Text("С возвращением.").font(.system(size: 38, weight: .bold)).foregroundStyle(Theme.text)
-                Text("Войди, чтобы вернуть свой коучинг и свой прогресс.")
+                Text(L("С возвращением.")).font(.system(size: 38, weight: .bold)).foregroundStyle(Theme.text)
+                Text(L("Войди, чтобы вернуть свой коучинг и свой прогресс."))
                     .font(.title3).foregroundStyle(Theme.text2)
                     .padding(.top, 10)
 
                 VStack(spacing: 12) {
                     field(icon: "person.fill") {
-                        TextField("Логин", text: $login)
+                        TextField(L("Логин"), text: $login)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
                             .textContentType(.username)
@@ -271,7 +271,7 @@ struct LoginView: View {
                             .onSubmit { focus = 1 }
                     }
                     field(icon: "lock.fill") {
-                        SecureField("Пароль", text: $password)
+                        SecureField(L("Пароль"), text: $password)
                             .textContentType(.password)
                             .focused($focus, equals: 1)
                             .submitLabel(.go)
@@ -283,7 +283,7 @@ struct LoginView: View {
                     }
                     Button(action: submit) {
                         ZStack {
-                            if loading { ProgressView().tint(Theme.onAccent) } else { Text("Войти").font(.title3.weight(.bold)) }
+                            if loading { ProgressView().tint(Theme.onAccent) } else { Text(L("Войти")).font(.title3.weight(.bold)) }
                         }
                         .frame(maxWidth: .infinity, minHeight: 60)
                         .background(Capsule().fill(Theme.accent))
@@ -297,7 +297,7 @@ struct LoginView: View {
                 .padding(.top, 60)
 
                 Spacer()
-                Text("Аккаунт сохраняет твой прогресс и дневник. Без спама.")
+                Text(L("Аккаунт сохраняет твой прогресс и дневник. Без спама."))
                     .font(.footnote).foregroundStyle(Theme.text3)
                     .frame(maxWidth: .infinity)
                     .multilineTextAlignment(.center)
@@ -359,11 +359,11 @@ struct OnboardingFlow: View {
     @State private var timeChoice = 4    // 0..3 fixed times, 4 = "по-разному" (22:00)
 
     private let total = 11
-    private let times: [(String, String, Int, Int)] = [("Утром, около 7:00", "sunrise.fill", 7, 0),
-                                                        ("Днём, около 12:30", "sun.max.fill", 12, 30),
-                                                        ("В конце дня, около 18:00", "sunset.fill", 18, 0),
-                                                        ("Вечером, около 20:00", "moon.fill", 20, 0),
-                                                        ("По-разному (напомню в 22:00)", "shuffle", 22, 0)]
+    private let times: [(String, String, Int, Int)] = [(L("Утром, около 7:00"), "sunrise.fill", 7, 0),
+                                                        (L("Днём, около 12:30"), "sun.max.fill", 12, 30),
+                                                        (L("В конце дня, около 18:00"), "sunset.fill", 18, 0),
+                                                        (L("Вечером, около 20:00"), "moon.fill", 20, 0),
+                                                        (L("По-разному (напомню в 22:00)"), "shuffle", 22, 0)]
 
     var body: some View {
         ZStack {
@@ -420,10 +420,10 @@ struct OnboardingFlow: View {
         switch step {
         case 0: intro
         case 1:
-            StepPage(title: "Как к тебе обращаться?", subtitle: "Это имя появится в твоём профиле Flante.") {
+            StepPage(title: L("Как к тебе обращаться?"), subtitle: L("Это имя появится в твоём профиле Flante.")) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("ИМЯ").font(.caption.weight(.semibold)).foregroundStyle(Theme.text3)
-                    TextField("Твоё имя", text: $name)
+                    Text(L("ИМЯ")).font(.caption.weight(.semibold)).foregroundStyle(Theme.text3)
+                    TextField(L("Твоё имя"), text: $name)
                         .font(.system(size: 28, weight: .bold))
                         .foregroundStyle(Theme.text)
                 }
@@ -432,25 +432,25 @@ struct OnboardingFlow: View {
                 .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Theme.card))
             }
         case 2:
-            StepPage(title: "Что привело тебя сюда?", subtitle: "От этого зависит твой план.",
-                     kicker: name.isEmpty ? nil : "Привет, \(name)") {
+            StepPage(title: L("Что привело тебя сюда?"), subtitle: L("От этого зависит твой план."),
+                     kicker: name.isEmpty ? nil : LF("Привет, {0}", "\(name)")) {
                 VStack(spacing: 12) {
-                    option("Результаты в спорте", icon: "trophy.fill", selected: reason == "sport") { reason = "sport" }
-                    option("Улучшить фигуру", icon: "figure.arms.open", selected: reason == "shape") { reason = "shape" }
-                    option("Двигаться без травм", icon: "heart.fill", selected: reason == "health") { reason = "health" }
-                    option("Другое", icon: "ellipsis.circle.fill", selected: reason == "other") { reason = "other" }
+                    option(L("Результаты в спорте"), icon: "trophy.fill", selected: reason == "sport") { reason = "sport" }
+                    option(L("Улучшить фигуру"), icon: "figure.arms.open", selected: reason == "shape") { reason = "shape" }
+                    option(L("Двигаться без травм"), icon: "heart.fill", selected: reason == "health") { reason = "health" }
+                    option(L("Другое"), icon: "ellipsis.circle.fill", selected: reason == "other") { reason = "other" }
                 }
             }
         case 3:
-            StepPage(title: "Какая у тебя цель?", subtitle: "Под неё посчитаю калории и БЖУ.") {
+            StepPage(title: L("Какая у тебя цель?"), subtitle: L("Под неё посчитаю калории и БЖУ.")) {
                 VStack(spacing: 12) {
-                    option("Набор массы", icon: "dumbbell.fill", selected: goal == .gain) { goal = .gain }
-                    option("Похудеть", icon: "chart.line.downtrend.xyaxis", selected: goal == .lose) { goal = .lose }
-                    option("Держать форму", icon: "figure.arms.open", selected: goal == .maintain) { goal = .maintain }
+                    option(L("Набор массы"), icon: "dumbbell.fill", selected: goal == .gain) { goal = .gain }
+                    option(L("Похудеть"), icon: "chart.line.downtrend.xyaxis", selected: goal == .lose) { goal = .lose }
+                    option(L("Держать форму"), icon: "figure.arms.open", selected: goal == .maintain) { goal = .maintain }
                 }
             }
         case 4:
-            StepPage(title: "На каком ты уровне?", subtitle: "Будь честен, от этого зависит твой коучинг.") {
+            StepPage(title: L("На каком ты уровне?"), subtitle: L("Будь честен, от этого зависит твой коучинг.")) {
                 VStack(spacing: 12) {
                     ForEach(TrainingLevel.allCases) { l in
                         option(l.title, subtitle: l.subtitle, icon: l.icon, selected: level == l) { level = l }
@@ -459,23 +459,23 @@ struct OnboardingFlow: View {
             }
         case 5: daysStep
         case 6:
-            StepPage(title: "Где ты тренируешься?", subtitle: "Выбери, где занимаешься чаще всего.") {
+            StepPage(title: L("Где ты тренируешься?"), subtitle: L("Выбери, где занимаешься чаще всего.")) {
                 VStack(spacing: 12) {
-                    option("Зал", subtitle: "Тренажёры, большие веса", icon: "dumbbell.fill", selected: place == "gym") { place = "gym" }
-                    option("Street workout", subtitle: "Турники, брусья, калистеника", icon: "figure.climbing", selected: place == "street") { place = "street" }
-                    option("Дома", subtitle: "Свой вес, гантели, резинки", icon: "house.fill", selected: place == "home") { place = "home" }
+                    option(L("Зал"), subtitle: L("Тренажёры, большие веса"), icon: "dumbbell.fill", selected: place == "gym") { place = "gym" }
+                    option("Street workout", subtitle: L("Турники, брусья, калистеника"), icon: "figure.climbing", selected: place == "street") { place = "street" }
+                    option(L("Дома"), subtitle: L("Свой вес, гантели, резинки"), icon: "house.fill", selected: place == "home") { place = "home" }
                 }
             }
         case 7:
-            StepPage(title: "Биологический пол", subtitle: "Тренер учитывает это, чтобы подобрать калории и веса.") {
+            StepPage(title: L("Биологический пол"), subtitle: L("Тренер учитывает это, чтобы подобрать калории и веса.")) {
                 VStack(spacing: 12) {
-                    option("Мужской", icon: "figure.stand", selected: sex == .male) { sex = .male }
-                    option("Женский", icon: "figure.stand.dress", selected: sex == .female) { sex = .female }
+                    option(L("Мужской"), icon: "figure.stand", selected: sex == .male) { sex = .male }
+                    option(L("Женский"), icon: "figure.stand.dress", selected: sex == .female) { sex = .female }
                 }
             }
         case 8:
-            StepPage(title: "Год рождения", subtitle: "Нужен для расчёта обмена веществ.") {
-                Picker("Год", selection: $birthYear) {
+            StepPage(title: L("Год рождения"), subtitle: L("Нужен для расчёта обмена веществ.")) {
+                Picker(L("Год"), selection: $birthYear) {
                     ForEach((1950...2015).reversed(), id: \.self) { Text(String($0)).tag($0) }
                 }
                 .pickerStyle(.wheel)
@@ -483,24 +483,24 @@ struct OnboardingFlow: View {
                 .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Theme.card))
             }
         case 9:
-            StepPage(title: "Твои параметры", subtitle: "Рост, текущий вес и цель по весу.") {
+            StepPage(title: L("Твои параметры"), subtitle: L("Рост, текущий вес и цель по весу.")) {
                 VStack(spacing: 12) {
-                    NumberStepperRow(title: "Рост", value: $height, unit: "см", step: 1, range: 120...230)
-                    NumberStepperRow(title: "Вес сейчас", value: $weight, unit: "кг", step: 0.5, range: 30...250)
-                    NumberStepperRow(title: "Цель", value: $goalWeight, unit: "кг", step: 0.5, range: 30...250)
+                    NumberStepperRow(title: L("Рост"), value: $height, unit: L("см"), step: 1, range: 120...230)
+                    NumberStepperRow(title: L("Вес сейчас"), value: $weight, unit: L("кг"), step: 0.5, range: 30...250)
+                    NumberStepperRow(title: L("Цель"), value: $goalWeight, unit: L("кг"), step: 0.5, range: 30...250)
                 }
             }
         case 10:
-            StepPage(title: "Активность вне тренировок", subtitle: "Только обычный день — тренировки считаю отдельно, когда ты их записываешь.") {
+            StepPage(title: L("Активность вне тренировок"), subtitle: L("Только обычный день — тренировки считаю отдельно, когда ты их записываешь.")) {
                 VStack(spacing: 12) {
-                    option("Сидячий", subtitle: "Офис, учёба, мало хожу", icon: "desktopcomputer", selected: activity == .minimal) { activity = .minimal }
-                    option("Немного хожу", subtitle: "Прогулки, дорога пешком", icon: "figure.walk", selected: activity == .light) { activity = .light }
-                    option("На ногах полдня", subtitle: "Много хожу, стою", icon: "figure.walk.motion", selected: activity == .moderate) { activity = .moderate }
-                    option("Физическая работа", subtitle: "Весь день в движении", icon: "hammer.fill", selected: activity == .high) { activity = .high }
+                    option(L("Сидячий"), subtitle: L("Офис, учёба, мало хожу"), icon: "desktopcomputer", selected: activity == .minimal) { activity = .minimal }
+                    option(L("Немного хожу"), subtitle: L("Прогулки, дорога пешком"), icon: "figure.walk", selected: activity == .light) { activity = .light }
+                    option(L("На ногах полдня"), subtitle: L("Много хожу, стою"), icon: "figure.walk.motion", selected: activity == .moderate) { activity = .moderate }
+                    option(L("Физическая работа"), subtitle: L("Весь день в движении"), icon: "hammer.fill", selected: activity == .high) { activity = .high }
                 }
             }
         case 11:
-            StepPage(title: "Во сколько ты обычно тренируешься?", subtitle: "Напомню о тренировке в твои дни. Время — по часам твоего телефона.") {
+            StepPage(title: L("Во сколько ты обычно тренируешься?"), subtitle: L("Напомню о тренировке в твои дни. Время — по часам твоего телефона.")) {
                 VStack(spacing: 12) {
                     ForEach(times.indices, id: \.self) { i in
                         option(times[i].0, icon: times[i].1, selected: timeChoice == i) { timeChoice = i }
@@ -516,11 +516,11 @@ struct OnboardingFlow: View {
         VStack(spacing: 26) {
             Spacer()
             FlanteLogo(size: 110)
-            Text("Давай поговорим\nо тебе.")
+            Text(L("Давай поговорим\nо тебе."))
                 .font(.system(size: 36, weight: .semibold))
                 .multilineTextAlignment(.center)
                 .foregroundStyle(Theme.text)
-            Text("Твоему ИИ-тренеру нужно узнать тебя. По твоим ответам он рассчитает питание и подстроит тренировки.")
+            Text(L("Твоему ИИ-тренеру нужно узнать тебя. По твоим ответам он рассчитает питание и подстроит тренировки."))
                 .font(.title3)
                 .multilineTextAlignment(.center)
                 .foregroundStyle(Theme.text2)
@@ -531,16 +531,16 @@ struct OnboardingFlow: View {
 
     private var daysStep: some View {
         VStack(spacing: 18) {
-            Text("Сколько дней\nв неделю?").font(.system(size: 34, weight: .bold)).multilineTextAlignment(.center).foregroundStyle(Theme.text)
-            Text("Тренер подстраивается под твой ритм.").font(.title3).foregroundStyle(Theme.text2).multilineTextAlignment(.center)
+            Text(L("Сколько дней\nв неделю?")).font(.system(size: 34, weight: .bold)).multilineTextAlignment(.center).foregroundStyle(Theme.text)
+            Text(L("Тренер подстраивается под твой ритм.")).font(.title3).foregroundStyle(Theme.text2).multilineTextAlignment(.center)
             Text("\(days.count)").font(.system(size: 110, weight: .bold)).foregroundStyle(Theme.text)
                 .contentTransition(.numericText())
                 .padding(.top, 14)
-            Text(daysWord(days.count) + " в неделю").font(.title3).foregroundStyle(Theme.text2)
+            Text(daysWord(days.count) + L(" в неделю")).font(.title3).foregroundStyle(Theme.text2)
             HStack(spacing: 8) {
                 ForEach(0..<7, id: \.self) { d in
                     VStack(spacing: 8) {
-                        Text(["П", "В", "С", "Ч", "П", "С", "В"][d]).font(.headline).foregroundStyle(Theme.text)
+                        Text(DF.weekLetters[d]).font(.headline).foregroundStyle(Theme.text)
                         Button {
                             haptic()
                             withAnimation(.spring(response: 0.3)) {
@@ -560,7 +560,7 @@ struct OnboardingFlow: View {
                 }
             }
             .padding(.top, 20)
-            Text("Один квадрат = один тренировочный день.\nНажми, чтобы добавить или убрать день.")
+            Text(L("Один квадрат = один тренировочный день.\nНажми, чтобы добавить или убрать день."))
                 .font(.subheadline).foregroundStyle(Theme.text2).multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
@@ -569,14 +569,14 @@ struct OnboardingFlow: View {
     private var rhythm: some View {
         VStack(spacing: 22) {
             Spacer()
-            Text("Твой ритм оживает.").font(.system(size: 30, weight: .bold)).foregroundStyle(Theme.text)
+            Text(L("Твой ритм оживает.")).font(.system(size: 30, weight: .bold)).foregroundStyle(Theme.text)
             Text(String(Calendar.current.component(.year, from: Date())))
                 .font(.system(size: 84, weight: .bold)).foregroundStyle(Theme.text)
             RhythmGrid(days: days)
                 .frame(height: 120)
-            Text("Прогноз твоего ритма на год").font(.subheadline).foregroundStyle(Theme.text2)
-            Text("Каждая тренировка на счету.").font(.title2.weight(.heavy)).foregroundStyle(Theme.text).padding(.top, 20)
-            Text("Тренер помогает двигаться вперёд неделя за неделей. Тренировки вписываются в твою жизнь.")
+            Text(L("Прогноз твоего ритма на год")).font(.subheadline).foregroundStyle(Theme.text2)
+            Text(L("Каждая тренировка на счету.")).font(.title2.weight(.heavy)).foregroundStyle(Theme.text).padding(.top, 20)
+            Text(L("Тренер помогает двигаться вперёд неделя за неделей. Тренировки вписываются в твою жизнь."))
                 .font(.body).multilineTextAlignment(.center).foregroundStyle(Theme.text2)
             Spacer()
         }
@@ -591,15 +591,15 @@ struct OnboardingFlow: View {
         return VStack(spacing: 16) {
             Spacer()
             FlanteLogo(size: 70)
-            Text("\(name.isEmpty ? "Атлет" : name), твоя программа готова.")
+            Text(LF("{0}, твоя программа готова.", "\(name.isEmpty ? L("Атлет") : name)"))
                 .font(.system(size: 30, weight: .bold)).multilineTextAlignment(.center).foregroundStyle(Theme.text)
-            Text("\(p.goal.title) · \(days.count) \(daysWord(days.count).replacingOccurrences(of: "дня", with: "трен.").replacingOccurrences(of: "дней", with: "трен.").replacingOccurrences(of: "день", with: "трен.")) в неделю")
+            Text(LF("{0} · {1} {2} в неделю", "\(p.goal.title)", "\(days.count)", "\(daysWord(days.count).replacingOccurrences(of: L("дня"), with: L("трен.")).replacingOccurrences(of: L("дней"), with: L("трен.")).replacingOccurrences(of: L("день"), with: L("трен.")))"))
                 .font(.headline).foregroundStyle(Theme.accent)
             VStack(spacing: 0) {
-                readyRow("flame.fill", "Калории в день", "\(fmt(kcal)) ккал")
-                readyRow("fork.knife", "Белок", "\(fmt(protein)) г")
-                readyRow("scalemass.fill", "Путь", "\(fmt(w, 1)) → \(fmt(goalWeight, 1)) кг")
-                readyRow("calendar", "Тренировки", days.sorted().map { ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"][$0] }.joined(separator: ", "))
+                readyRow("flame.fill", L("Калории в день"), LF("{0} ккал", "\(fmt(kcal))"))
+                readyRow("fork.knife", L("Белок"), LF("{0} г", "\(fmt(protein))"))
+                readyRow("scalemass.fill", L("Путь"), LF("{0} → {1} кг", "\(fmt(w, 1))", "\(fmt(goalWeight, 1))"))
+                readyRow("calendar", L("Тренировки"), days.sorted().map { [L("Пн"), L("Вт"), L("Ср"), L("Чт"), L("Пт"), L("Сб"), L("Вс")][$0] }.joined(separator: ", "))
             }
             .padding(.vertical, 6)
             .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Theme.card))
@@ -659,7 +659,7 @@ struct OnboardingFlow: View {
         } label: {
             HStack(spacing: 10) {
                 if step > 0 && step <= total { Image(systemName: "arrow.right") }
-                Text(step >= total + 2 ? "Поехали" : "Продолжить")
+                Text(step >= total + 2 ? L("Поехали") : L("Продолжить"))
             }
             .font(.title3.weight(.bold))
             .frame(maxWidth: .infinity, minHeight: 60)
@@ -693,9 +693,9 @@ struct OnboardingFlow: View {
 
     private func daysWord(_ n: Int) -> String {
         let m10 = n % 10, m100 = n % 100
-        if m10 == 1 && m100 != 11 { return "день" }
-        if (2...4).contains(m10) && !(12...14).contains(m100) { return "дня" }
-        return "дней"
+        if m10 == 1 && m100 != 11 { return L("день") }
+        if (2...4).contains(m10) && !(12...14).contains(m100) { return L("дня") }
+        return L("дней")
     }
 }
 
@@ -839,11 +839,11 @@ struct FlanteTabBar: View {
     @Namespace private var pill
 
     private var items: [(Int, String, String)] {
-        var list = [(0, "Сегодня", "circle.grid.2x2.fill"),
-                    (1, "Питание", "fork.knife"),
-                    (2, "Тренировки", "figure.strengthtraining.traditional")]
-        if showBody { list.append((4, "Тело", "heart.fill")) }
-        list.append((3, "Профиль", "person.fill"))
+        var list = [(0, L("Сегодня"), "circle.grid.2x2.fill"),
+                    (1, L("Питание"), "fork.knife"),
+                    (2, L("Тренировки"), "figure.strengthtraining.traditional")]
+        if showBody { list.append((4, L("Тело"), "heart.fill")) }
+        list.append((3, L("Профиль"), "person.fill"))
         return list
     }
 
@@ -895,7 +895,7 @@ struct AppearancePicker: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Оформление").font(F.headline).foregroundStyle(Theme.text)
+            Text(L("Оформление")).font(F.headline).foregroundStyle(Theme.text)
             HStack(spacing: 10) {
                 ForEach(AppearanceMode.allCases) { m in
                     Button {

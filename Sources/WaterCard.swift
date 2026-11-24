@@ -26,8 +26,8 @@ struct WaterCard: View {
                         .frame(width: 40, height: 40)
                         .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(Theme.water.opacity(0.14)))
                     VStack(alignment: .leading, spacing: 1) {
-                        Text("Вода").font(F.headline).foregroundStyle(Theme.text)
-                        Text("\(liters(ml)) из \(liters(goal)) л").font(F.sub).foregroundStyle(Theme.text2)
+                        Text(L("Вода")).font(F.headline).foregroundStyle(Theme.text)
+                        Text(LF("{0} из {1} л", "\(liters(ml))", "\(liters(goal))")).font(F.sub).foregroundStyle(Theme.text2)
                             .contentTransition(.numericText())
                     }
                     Spacer(minLength: 0)
@@ -67,32 +67,32 @@ struct WaterCard: View {
                 .animation(.spring(response: 0.5), value: ml)
 
                 HStack {
-                    Text("Стакан \(Int(store.glassMl)) мл").font(F.caption).foregroundStyle(Theme.text3)
+                    Text(LF("Стакан {0} мл", "\(Int(store.glassMl))")).font(F.caption).foregroundStyle(Theme.text3)
                     Spacer()
                     if ml > 0 {
                         Button {
                             haptic()
                             withAnimation(.spring(response: 0.35)) { store.addWater(-store.glassMl, day: date) }
                         } label: {
-                            Text("− убрать стакан").font(.caption.weight(.semibold)).foregroundStyle(Theme.text2)
+                            Text(L("− убрать стакан")).font(.caption.weight(.semibold)).foregroundStyle(Theme.text2)
                         }
                         .buttonStyle(.plain)
                     }
                 }
             }
         }
-        .confirmationDialog("Вода", isPresented: $showMenu, titleVisibility: .hidden) {
-            Button("Объём стакана (\(Int(store.glassMl)) мл)") { open(.glass) }
-            Button("Цель по воде (\(liters(goal)) л)") { open(.goal) }
-            Button("Изменить выпитое за день") { open(.total) }
-            Button("Отмена", role: .cancel) {}
+        .confirmationDialog(L("Вода"), isPresented: $showMenu, titleVisibility: .hidden) {
+            Button(LF("Объём стакана ({0} мл)", "\(Int(store.glassMl))")) { open(.glass) }
+            Button(LF("Цель по воде ({0} л)", "\(liters(goal))")) { open(.goal) }
+            Button(L("Изменить выпитое за день")) { open(.total) }
+            Button(L("Отмена"), role: .cancel) {}
         }
         .alert(title(for: editKind), isPresented: Binding(get: { editKind != nil }, set: { if !$0 { editKind = nil } })) {
-            TextField("мл", text: $input).keyboardType(.numberPad)
-            Button("Сохранить") { apply() }
-            Button("Отмена", role: .cancel) { editKind = nil }
+            TextField(L("мл"), text: $input).keyboardType(.numberPad)
+            Button(L("Сохранить")) { apply() }
+            Button(L("Отмена"), role: .cancel) { editKind = nil }
         } message: {
-            Text("Введи значение в миллилитрах")
+            Text(L("Введи значение в миллилитрах"))
         }
     }
 
@@ -107,9 +107,9 @@ struct WaterCard: View {
 
     private func title(for k: EditKind?) -> String {
         switch k {
-        case .glass: return "Объём стакана"
-        case .goal: return "Цель по воде"
-        case .total: return "Выпито за день"
+        case .glass: return L("Объём стакана")
+        case .goal: return L("Цель по воде")
+        case .total: return L("Выпито за день")
         case nil: return ""
         }
     }

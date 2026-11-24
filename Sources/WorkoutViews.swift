@@ -19,7 +19,7 @@ struct WorkoutsView: View {
         NavigationStack {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: S.l) {
-                    PageHeader(title: "Тренировки", subtitle: "Неделя \(weekNumber)") {
+                    PageHeader(title: L("Тренировки"), subtitle: LF("Неделя {0}", "\(weekNumber)")) {
                         HeaderButton(icon: "plus", filled: true) { showAdd = true }
                     }
                     coachCard
@@ -41,7 +41,7 @@ struct WorkoutsView: View {
             .sheet(isPresented: $showAdd) { EditWorkoutSheet(workout: nil).environmentObject(store) }
             .overlay(alignment: .bottom) {
                 if let d = deleted {
-                    Toast(text: "«\(d.displayTitle)» удалена", action: "Вернуть") {
+                    Toast(text: LF("«{0}» удалена", "\(d.displayTitle)"), action: L("Вернуть")) {
                         haptic()
                         withAnimation(.spring(response: 0.35)) { store.upsertWorkout(d); deleted = nil }
                     }
@@ -76,8 +76,8 @@ struct WorkoutsView: View {
                     Image(systemName: "arrow.up.right").font(.system(size: 15, weight: .semibold))
                 }
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Спросить тренера").font(F.title)
-                    Text("Составит план, разберёт технику или запишет подходы из обычного текста.")
+                    Text(L("Спросить тренера")).font(F.title)
+                    Text(L("Составит план, разберёт технику или запишет подходы из обычного текста."))
                         .font(F.sub).opacity(0.75)
                         .fixedSize(horizontal: false, vertical: true)
                         .multilineTextAlignment(.leading)
@@ -93,24 +93,24 @@ struct WorkoutsView: View {
 
     private var logHowTo: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Сделал тренировку? Запиши одним из способов")
+            Text(L("Сделал тренировку? Запиши одним из способов"))
                 .font(F.sub.weight(.semibold)).foregroundStyle(Theme.text2)
                 .padding(.horizontal, S.m).padding(.top, 14).padding(.bottom, 6)
             Button {
                 haptic()
-                AppNav.shared.coachPrefill = "Сделал: "
+                AppNav.shared.coachPrefill = L("Сделал: ")
                 AppNav.shared.showCoach = true
             } label: {
-                ListRow(icon: "text.bubble", tint: Theme.accent, title: "Написать словами",
-                        subtitle: "«Жим лёжа 3 по 10 на 60 кг, подтягивания 4 по 8» — тренер сам разберёт и сохранит") {
+                ListRow(icon: "text.bubble", tint: Theme.accent, title: L("Написать словами"),
+                        subtitle: L("«Жим лёжа 3 по 10 на 60 кг, подтягивания 4 по 8» — тренер сам разберёт и сохранит")) {
                     Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.text3)
                 }
             }
             .buttonStyle(.plain)
             RowDivider(inset: 66)
             Button { haptic(); showAdd = true } label: {
-                ListRow(icon: "photo.on.rectangle", tint: Theme.accent, title: "Выбрать упражнения",
-                        subtitle: "Каталог с фото: отмечаешь, что делал, и вписываешь подходы") {
+                ListRow(icon: "photo.on.rectangle", tint: Theme.accent, title: L("Выбрать упражнения"),
+                        subtitle: L("Каталог с фото: отмечаешь, что делал, и вписываешь подходы")) {
                     Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.text3)
                 }
             }
@@ -135,15 +135,15 @@ struct WorkoutsView: View {
         let hasData = days.contains { $0.minutes > 0 }
         return Card {
             VStack(alignment: .leading, spacing: S.m) {
-                Text("Последние 7 дней").font(F.headline)
+                Text(L("Последние 7 дней")).font(F.headline)
                 HStack(spacing: 0) {
-                    stat("\(week.count)", "тренировок")
-                    stat(fmt(week.reduce(0) { $0 + $1.durationMin }), "минут")
-                    stat(fmt(week.reduce(0) { $0 + $1.calories }), "ккал")
-                    stat("\(store.workoutStreakDays)", "дней подряд")
+                    stat("\(week.count)", L("тренировок"))
+                    stat(fmt(week.reduce(0) { $0 + $1.durationMin }), L("минут"))
+                    stat(fmt(week.reduce(0) { $0 + $1.calories }), L("ккал"))
+                    stat("\(store.workoutStreakDays)", L("дней подряд"))
                 }
                 Chart(days) { d in
-                    BarMark(x: .value("День", d.date, unit: .day), y: .value("мин", max(d.minutes, hasData ? 0 : 1)), width: .ratio(0.5))
+                    BarMark(x: .value(L("День"), d.date, unit: .day), y: .value(L("мин"), max(d.minutes, hasData ? 0 : 1)), width: .ratio(0.5))
                         .foregroundStyle(d.minutes > 0 ? Theme.accent : Theme.card2)
                         .cornerRadius(4)
                 }
@@ -168,14 +168,14 @@ struct WorkoutsView: View {
 
     @ViewBuilder
     private var history: some View {
-        SectionLabel(title: "История", trailing: store.db.workouts.isEmpty ? nil : "\(store.db.workouts.count)")
+        SectionLabel(title: L("История"), trailing: store.db.workouts.isEmpty ? nil : "\(store.db.workouts.count)")
         if store.db.workouts.isEmpty {
             Card(padding: S.l) {
                 VStack(alignment: .leading, spacing: S.m) {
-                    Text("Пока пусто").font(F.headline)
-                    Text("Нажми «+» или напиши тренеру — упражнения, подходы и вес запишутся сами.")
+                    Text(L("Пока пусто")).font(F.headline)
+                    Text(L("Нажми «+» или напиши тренеру — упражнения, подходы и вес запишутся сами."))
                         .font(F.sub).foregroundStyle(Theme.text2)
-                    PrimaryButton(title: "Записать тренировку", icon: "plus") { showAdd = true }
+                    PrimaryButton(title: L("Записать тренировку"), icon: "plus") { showAdd = true }
                 }
             }
         } else {
@@ -197,8 +197,8 @@ struct WorkoutsView: View {
                                 .onTapGesture { openID = w.id }
                             }
                             .contextMenu {
-                                Button { WorkoutSession.shared.start(w, store: store) } label: { Label("Начать снова", systemImage: "play.fill") }
-                                Button(role: .destructive) { delete(w) } label: { Label("Удалить", systemImage: "trash") }
+                                Button { WorkoutSession.shared.start(w, store: store) } label: { Label(L("Начать снова"), systemImage: "play.fill") }
+                                Button(role: .destructive) { delete(w) } label: { Label(L("Удалить"), systemImage: "trash") }
                             }
                         }
                     }
@@ -207,10 +207,10 @@ struct WorkoutsView: View {
                     .overlay(RoundedRectangle(cornerRadius: S.radius, style: .continuous).stroke(Theme.stroke))
                 }
             }
-            Text("Смахни тренировку влево, чтобы удалить").font(F.caption).foregroundStyle(Theme.text3)
+            Text(L("Смахни тренировку влево, чтобы удалить")).font(F.caption).foregroundStyle(Theme.text3)
                 .frame(maxWidth: .infinity)
             if grouped.count > limit {
-                SecondaryButton(title: "Показать ещё") { withAnimation { limit += 15 } }
+                SecondaryButton(title: L("Показать ещё")) { withAnimation { limit += 15 } }
             }
         }
     }
@@ -268,12 +268,12 @@ struct WorkoutDetailView: View {
                             Text(DF.string(w.date, "EEEE, d MMMM, HH:mm")).font(.subheadline).foregroundStyle(Theme.text2)
                             HStack(spacing: 0) {
                                 if w.isSetBased {
-                                    bigStat("\(w.setsCount)", Workout.word(w.setsCount, "подход", "подхода", "подходов"))
-                                    bigStat(fmt(w.durationMin), "мин")
-                                    bigStat(fmt(w.calories), "ккал")
+                                    bigStat("\(w.setsCount)", Workout.word(w.setsCount, L("подход"), L("подхода"), L("подходов")))
+                                    bigStat(fmt(w.durationMin), L("мин"))
+                                    bigStat(fmt(w.calories), L("ккал"))
                                 } else {
-                                    bigStat(fmt(w.durationMin), "минут")
-                                    bigStat(fmt(w.calories), "ккал")
+                                    bigStat(fmt(w.durationMin), L("минут"))
+                                    bigStat(fmt(w.calories), L("ккал"))
                                 }
                             }
                             .padding(.top, 4)
@@ -293,8 +293,8 @@ struct WorkoutDetailView: View {
                             HStack(alignment: .top, spacing: 12) {
                                 Image(systemName: "wand.and.stars").foregroundStyle(Theme.accent)
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text("Пересчитать по подходам").font(F.headline).foregroundStyle(Theme.text)
-                                    Text("\(w.setsCount) подходов — это примерно \(fmt(store.estimateMinutes(w.exercises))) мин и \(fmt(store.estimateCalories(type: w.type, minutes: store.estimateMinutes(w.exercises), exercises: w.exercises))) ккал, а не \(fmt(w.durationMin)) мин")
+                                    Text(L("Пересчитать по подходам")).font(F.headline).foregroundStyle(Theme.text)
+                                    Text(LF("{0} подходов — это примерно {1} мин и {2} ккал, а не {3} мин", "\(w.setsCount)", "\(fmt(store.estimateMinutes(w.exercises)))", "\(fmt(store.estimateCalories(type: w.type, minutes: store.estimateMinutes(w.exercises), exercises: w.exercises)))", "\(fmt(w.durationMin))"))
                                         .font(F.sub).foregroundStyle(Theme.text2).multilineTextAlignment(.leading)
                                 }
                                 Spacer(minLength: 0)
@@ -310,7 +310,7 @@ struct WorkoutDetailView: View {
                             VStack(alignment: .leading, spacing: 10) {
                                 HStack(spacing: 12) {
                                     ExerciseVisual(name: ex.name, size: 46, corner: 11)
-                                    Text(ex.name).font(.headline)
+                                    Text(ex.name.loc).font(.headline)
                                     Spacer()
                                     let mode = SetMode.of(ex.name, custom: store.db.customExercises ?? [])
                                     if let t = SetFormat.total(ex.sets, mode) {
@@ -324,17 +324,17 @@ struct WorkoutDetailView: View {
                                             .font(.caption.weight(.bold))
                                             .frame(width: 24, height: 24)
                                             .background(Circle().fill(Theme.card2))
-                                        Text(mode == .hold ? "\(fmt(s.reps)) сек" : mode == .bodyweight ? "\(fmt(s.reps)) раз" : "\(fmt(s.reps)) повт.")
+                                        Text(mode == .hold ? LF("{0} сек", "\(fmt(s.reps))") : mode == .bodyweight ? LF("{0} раз", "\(fmt(s.reps))") : LF("{0} повт.", "\(fmt(s.reps))"))
                                             .font(.subheadline)
                                         Spacer()
                                         if s.weight > 0 {
-                                            Text(mode == .weighted ? "\(fmt(s.weight, 1)) кг" : "+\(fmt(s.weight, 1)) кг")
+                                            Text(mode == .weighted ? LF("{0} кг", "\(fmt(s.weight, 1))") : LF("+{0} кг", "\(fmt(s.weight, 1))"))
                                                 .font(.subheadline.weight(.semibold))
                                             if mode == .bodyweight && SetMode.liftsWholeBody(ex.name) {
                                                 Text("= \(fmt(store.currentWeight + s.weight, 1))").font(.caption).foregroundStyle(Theme.text3)
                                             }
                                         } else if mode == .bodyweight {
-                                            Text("свой вес").font(.subheadline).foregroundStyle(Theme.text3)
+                                            Text(L("свой вес")).font(.subheadline).foregroundStyle(Theme.text3)
                                         }
                                     }
                                 }
@@ -345,7 +345,7 @@ struct WorkoutDetailView: View {
                     if !w.note.isEmpty {
                         Card {
                             VStack(alignment: .leading, spacing: 6) {
-                                Text("Заметка").font(.caption).foregroundStyle(Theme.text2)
+                                Text(L("Заметка")).font(.caption).foregroundStyle(Theme.text2)
                                 Text(w.note)
                             }
                         }
@@ -354,14 +354,14 @@ struct WorkoutDetailView: View {
                     Button {
                         haptic()
                         AppNav.shared.coachWorkoutID = w.id
-                        AppNav.shared.coachPrefill = "Ещё сделал: "
+                        AppNav.shared.coachPrefill = L("Ещё сделал: ")
                         AppNav.shared.showCoach = true
                     } label: {
                         HStack(spacing: 12) {
                             Image(systemName: "text.bubble").font(.system(size: 17, weight: .semibold)).foregroundStyle(Theme.accent)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("Дописать через тренера").font(F.headline).foregroundStyle(Theme.text)
-                                Text("Напиши «ещё жим 3 по 10 на 50» — добавится сюда, время и калории пересчитаются")
+                                Text(L("Дописать через тренера")).font(F.headline).foregroundStyle(Theme.text)
+                                Text(L("Напиши «ещё жим 3 по 10 на 50» — добавится сюда, время и калории пересчитаются"))
                                     .font(F.sub).foregroundStyle(Theme.text2).multilineTextAlignment(.leading)
                             }
                             Spacer(minLength: 0)
@@ -374,13 +374,13 @@ struct WorkoutDetailView: View {
                     .buttonStyle(PressStyle())
 
                     if !w.exercises.isEmpty {
-                        GradientButton(title: "Начать эту тренировку", icon: "play.fill") {
+                        GradientButton(title: L("Начать эту тренировку"), icon: "play.fill") {
                             WorkoutSession.shared.start(w, store: store)
                         }
                     }
 
                     if !w.exercises.isEmpty && !Calendar.current.isDateInToday(w.date) {
-                        SecondaryButton(title: "Повторить сегодня", icon: "arrow.uturn.forward") {
+                        SecondaryButton(title: L("Повторить сегодня"), icon: "arrow.uturn.forward") {
                             var copy = w
                             copy.id = UUID()
                             copy.date = Date()
@@ -397,7 +397,7 @@ struct WorkoutDetailView: View {
                     }
 
                     Button(role: .destructive) { confirmDelete = true } label: {
-                        Label("Удалить тренировку", systemImage: "trash")
+                        Label(L("Удалить тренировку"), systemImage: "trash")
                             .frame(maxWidth: .infinity).padding(.vertical, 14)
                             .background(RoundedRectangle(cornerRadius: 16).fill(Theme.bad.opacity(0.12)))
                     }
@@ -406,30 +406,30 @@ struct WorkoutDetailView: View {
                 .padding(16)
             }
             .background(Theme.bg.ignoresSafeArea())
-            .navigationTitle("Тренировка")
+            .navigationTitle(L("Тренировка"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("Изменить") { editing = true }.fontWeight(.semibold)
+                    Button(L("Изменить")) { editing = true }.fontWeight(.semibold)
                 }
             }
             .sheet(isPresented: $editing) { EditWorkoutSheet(workout: w).environmentObject(store) }
-            .confirmationDialog("Удалить тренировку?", isPresented: $confirmDelete, titleVisibility: .visible) {
-                Button("Удалить", role: .destructive) {
+            .confirmationDialog(L("Удалить тренировку?"), isPresented: $confirmDelete, titleVisibility: .visible) {
+                Button(L("Удалить"), role: .destructive) {
                     dismiss()
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { store.deleteWorkout(id) }
                 }
             }
         } else {
-            Text("Тренировка удалена").foregroundStyle(Theme.text2)
+            Text(L("Тренировка удалена")).foregroundStyle(Theme.text2)
         }
     }
 
     private func calcNote(_ w: Workout) -> String {
-        if w.manual == true { return "Время и калории указаны вручную" }
-        if w.timed == true { return "Время по таймеру · калории по весу \(fmt(store.currentWeight, 1)) кг" }
-        if w.isSetBased { return "≈ \(fmt(w.durationMin)) мин с отдыхом · калории по весу \(fmt(store.currentWeight, 1)) кг — считается само" }
-        return "Калории ≈ интенсивность × твой вес \(fmt(store.currentWeight, 1)) кг × время"
+        if w.manual == true { return L("Время и калории указаны вручную") }
+        if w.timed == true { return LF("Время по таймеру · калории по весу {0} кг", "\(fmt(store.currentWeight, 1))") }
+        if w.isSetBased { return LF("≈ {0} мин с отдыхом · калории по весу {1} кг — считается само", "\(fmt(w.durationMin))", "\(fmt(store.currentWeight, 1))") }
+        return LF("Калории ≈ интенсивность × твой вес {0} кг × время", "\(fmt(store.currentWeight, 1))")
     }
 
     private func bigStat(_ v: String, _ t: String) -> some View {
@@ -496,8 +496,8 @@ struct EditWorkoutSheet: View {
                 }
 
                 Section {
-                    TextField("Название (необязательно)", text: $title)
-                    DatePicker("Когда", selection: $date, in: ...Date().addingTimeInterval(86400))
+                    TextField(L("Название (необязательно)"), text: $title)
+                    DatePicker(L("Когда"), selection: $date, in: ...Date().addingTimeInterval(86400))
                 }
                 .listRowBackground(Theme.card)
 
@@ -506,7 +506,7 @@ struct EditWorkoutSheet: View {
                         HStack(spacing: 12) {
                             ExerciseVisual(name: ex.name, size: 46, corner: 11)
                                 .onTapGesture { if !ex.name.isEmpty { infoName = ex.name } }
-                            TextField("Упражнение", text: $ex.name).font(.headline)
+                            TextField(L("Упражнение"), text: $ex.name).font(.headline)
                         }
                         let mode = SetMode.of(ex.name, custom: store.db.customExercises ?? [])
                         SetColumns(mode: mode)
@@ -531,7 +531,7 @@ struct EditWorkoutSheet: View {
                                 let last = ex.sets.last ?? WorkoutSet()
                                 ex.sets.append(WorkoutSet(reps: last.reps, weight: last.weight))
                             } label: {
-                                Label("Подход", systemImage: "plus")
+                                Label(L("Подход"), systemImage: "plus")
                             }
                             .buttonStyle(.borderless)
                             Spacer()
@@ -556,14 +556,14 @@ struct EditWorkoutSheet: View {
                                 .frame(width: 60, height: 60)
                                 .background(Circle().fill(Theme.accent.opacity(0.14)))
                             VStack(spacing: 5) {
-                                Text("Упражнений пока нет").font(F.headline).foregroundStyle(Theme.text)
-                                Text("Выбери из базы с фото, что делал. Подходы и вес впишешь сразу после.")
+                                Text(L("Упражнений пока нет")).font(F.headline).foregroundStyle(Theme.text)
+                                Text(L("Выбери из базы с фото, что делал. Подходы и вес впишешь сразу после."))
                                     .font(F.sub).foregroundStyle(Theme.text2)
                                     .multilineTextAlignment(.center)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
-                            GradientButton(title: "Добавить упражнения", icon: "plus") { haptic(); showPicker = true }
-                            Text("Или напиши тренеру словами: «жим лёжа 3 по 10 на 60» — он запишет сам.")
+                            GradientButton(title: L("Добавить упражнения"), icon: "plus") { haptic(); showPicker = true }
+                            Text(L("Или напиши тренеру словами: «жим лёжа 3 по 10 на 60» — он запишет сам."))
                                 .font(F.caption).foregroundStyle(Theme.text3)
                                 .multilineTextAlignment(.center)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -571,7 +571,7 @@ struct EditWorkoutSheet: View {
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)
                     } header: {
-                        FormHeader("Упражнения")
+                        FormHeader(L("Упражнения"))
                     }
                     .listRowBackground(Theme.card)
                 } else {
@@ -579,7 +579,7 @@ struct EditWorkoutSheet: View {
                         Button { haptic(); showPicker = true } label: {
                             HStack(spacing: 10) {
                                 Image(systemName: "plus").font(.system(size: 16, weight: .heavy))
-                                Text(exercises.isEmpty ? "Добавить упражнения" : "Добавить ещё упражнение")
+                                Text(exercises.isEmpty ? L("Добавить упражнения") : L("Добавить ещё упражнение"))
                                     .font(F.headline)
                             }
                             .foregroundStyle(Theme.accent)
@@ -597,49 +597,49 @@ struct EditWorkoutSheet: View {
 
                 Section {
                     if manual {
-                        FieldRow(title: "Время", value: $duration, unit: "мин", integer: true)
-                        FieldRow(title: "Сожжено", value: $calories, unit: "ккал", integer: true)
-                        Button("Считать само") { withAnimation { manual = false } }
+                        FieldRow(title: L("Время"), value: $duration, unit: L("мин"), integer: true)
+                        FieldRow(title: L("Сожжено"), value: $calories, unit: L("ккал"), integer: true)
+                        Button(L("Считать само")) { withAnimation { manual = false } }
                             .font(F.sub.weight(.semibold))
                     } else if setBased {
-                        summaryRow(left: timed ? "По таймеру" : "Посчитано само",
-                                   value: "≈ \(fmt(minutes)) мин · \(fmt(estimated)) ккал")
-                        Button("Указать время и калории вручную") {
+                        summaryRow(left: timed ? L("По таймеру") : L("Посчитано само"),
+                                   value: LF("≈ {0} мин · {1} ккал", "\(fmt(minutes))", "\(fmt(estimated))"))
+                        Button(L("Указать время и калории вручную")) {
                             duration = minutes; calories = estimated
                             withAnimation { manual = true }
                         }
                         .font(F.sub.weight(.semibold))
                     } else {
-                        FieldRow(title: "Время", value: $duration, unit: "мин", integer: true)
-                        summaryRow(left: "Сожжено ≈", value: "\(fmt(estimated)) ккал")
-                        Button("Указать калории вручную") { calories = estimated; withAnimation { manual = true } }
+                        FieldRow(title: L("Время"), value: $duration, unit: L("мин"), integer: true)
+                        summaryRow(left: L("Сожжено ≈"), value: LF("{0} ккал", "\(fmt(estimated))"))
+                        Button(L("Указать калории вручную")) { calories = estimated; withAnimation { manual = true } }
                             .font(F.sub.weight(.semibold))
                     }
                 } footer: {
                     Text(setBased && !manual && !timed
-                         ? "Для силовых время не нужно: \(setsCount) \(Workout.word(setsCount, "подход", "подхода", "подходов")) × ~2 мин с отдыхом + 5 мин разминки. Калории — по поднятым килограммам и твоему весу \(fmt(store.currentWeight, 1)) кг: чем тяжелее и больше повторов, тем больше."
-                         : "Калории считаются по типу тренировки, времени и твоему весу \(fmt(store.currentWeight, 1)) кг.")
+                         ? LF("Для силовых время не нужно: {0} {1} × ~2 мин с отдыхом + 5 мин разминки. Калории — по поднятым килограммам и твоему весу {2} кг: чем тяжелее и больше повторов, тем больше.", "\(setsCount)", "\(Workout.word(setsCount, L("подход"), L("подхода"), L("подходов")))", "\(fmt(store.currentWeight, 1))")
+                         : LF("Калории считаются по типу тренировки, времени и твоему весу {0} кг.", "\(fmt(store.currentWeight, 1))"))
                 }
                 .listRowBackground(Theme.card)
 
-                Section(header: FormHeader("Заметка")) {
-                    TextField("Самочувствие, рекорды…", text: $note, axis: .vertical)
+                Section(header: FormHeader(L("Заметка"))) {
+                    TextField(L("Самочувствие, рекорды…"), text: $note, axis: .vertical)
                         .lineLimit(2...5)
                 }
                 .listRowBackground(Theme.card)
 
                 Section {
-                    GradientButton(title: workout == nil ? "Сохранить тренировку" : "Сохранить изменения", icon: "checkmark") { save() }
+                    GradientButton(title: workout == nil ? L("Сохранить тренировку") : L("Сохранить изменения"), icon: "checkmark") { save() }
                         .listRowBackground(Color.clear)
                         .listRowInsets(EdgeInsets())
                 }
             }
             .darkForm()
             .keyboardDoneButton()
-            .navigationTitle(workout == nil ? "Новая тренировка" : "Изменить")
+            .navigationTitle(workout == nil ? L("Новая тренировка") : L("Изменить"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Отмена") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(L("Отмена")) { dismiss() } }
             }
             .sheet(isPresented: $showPicker) {
                 ExerciseLibraryPicker { names in
@@ -713,7 +713,7 @@ struct ExercisePicker: View {
                     Button {
                         onPick(query.trimmingCharacters(in: .whitespaces)); dismiss()
                     } label: {
-                        Label("Добавить «\(query)»", systemImage: "plus")
+                        Label(LF("Добавить «{0}»", "\(query)"), systemImage: "plus")
                     }
                     .listRowBackground(Theme.card)
                 }
@@ -721,17 +721,17 @@ struct ExercisePicker: View {
                     Button {
                         onPick(name); dismiss()
                     } label: {
-                        Text(name).foregroundStyle(Theme.text)
+                        Text(name.loc).foregroundStyle(Theme.text)
                     }
                     .listRowBackground(Theme.card)
                 }
             }
             .darkForm()
-            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Найти или вписать своё")
-            .navigationTitle("Упражнение")
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: L("Найти или вписать своё"))
+            .navigationTitle(L("Упражнение"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Закрыть") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(L("Закрыть")) { dismiss() } }
             }
         }
         .presentationDetents([.medium, .large])

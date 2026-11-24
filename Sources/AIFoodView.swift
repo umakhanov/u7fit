@@ -26,9 +26,9 @@ struct AIFoodView: View {
     @State private var refine = ""
     @FocusState private var refineFocused: Bool
 
-    private let photoHints = ["Съел половину", "Порция примерно 300 г", "Без масла и соуса", "Домашнее блюдо", "Большая тарелка"]
+    private let photoHints = [L("Съел половину"), L("Порция примерно 300 г"), L("Без масла и соуса"), L("Домашнее блюдо"), L("Большая тарелка")]
 
-    private let examples = ["2 яйца, тост и кофе с молоком", "Тарелка борща и 2 куска хлеба", "150 г гречки и куриная грудка", "Шаурма и кола 0,5 л"]
+    private let examples = [L("2 яйца, тост и кофе с молоком"), L("Тарелка борща и 2 куска хлеба"), L("150 г гречки и куриная грудка"), L("Шаурма и кола 0,5 л")]
 
     var body: some View {
         NavigationStack {
@@ -44,10 +44,10 @@ struct AIFoodView: View {
             .navigationTitle("")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Закрыть") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(L("Закрыть")) { dismiss() } }
                 ToolbarItem(placement: .navigationBarTrailing) {
                     if phase == .result {
-                        Button("Заново") { withAnimation { phase = .input } }
+                        Button(L("Заново")) { withAnimation { phase = .input } }
                     }
                 }
             }
@@ -87,30 +87,30 @@ struct AIFoodView: View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: S.l) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Что ты съел?").font(F.display).foregroundStyle(Theme.text)
-                    Text("Два способа — выбери любой. Можно и фото, и текст вместе.")
+                    Text(L("Что ты съел?")).font(F.display).foregroundStyle(Theme.text)
+                    Text(L("Два способа — выбери любой. Можно и фото, и текст вместе."))
                         .font(F.body).foregroundStyle(Theme.text2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.top, S.s)
 
-                step(1, "Сфотографируй тарелку", "Сверху, чтобы была видна вся еда. Можно взять фото из галереи.")
+                step(1, L("Сфотографируй тарелку"), L("Сверху, чтобы была видна вся еда. Можно взять фото из галереи."))
                 photoBlock
 
                 if image != nil {
-                    step(2, "Добавь уточнение (по желанию)", "Что это за блюдо, из чего, сколько съел — ИИ учтёт это вместе с фото. Можно ничего не писать.")
+                    step(2, L("Добавь уточнение (по желанию)"), L("Что это за блюдо, из чего, сколько съел — ИИ учтёт это вместе с фото. Можно ничего не писать."))
                 } else {
-                    step(2, "Или напиши, что съел", "Что + сколько: штуки, граммы, тарелки, ложки, стаканы. Можно всё через запятую.")
+                    step(2, L("Или напиши, что съел"), L("Что + сколько: штуки, граммы, тарелки, ложки, стаканы. Можно всё через запятую."))
                 }
                 VStack(alignment: .leading, spacing: S.s) {
-                    TextField(image != nil ? "Например: это плов с бараниной, съел половину" : "Например: 2 яйца, 150 г гречки, кофе с молоком", text: $text, axis: .vertical)
+                    TextField(image != nil ? L("Например: это плов с бараниной, съел половину") : L("Например: 2 яйца, 150 г гречки, кофе с молоком"), text: $text, axis: .vertical)
                         .lineLimit(2...6)
                         .focused($focused)
                         .font(F.body)
                         .padding(14)
                         .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.card))
                         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(focused ? Theme.accent : Theme.stroke))
-                    Text(image != nil ? "Быстрые уточнения — нажми, чтобы добавить:" : "Нажми на пример, чтобы подставить:").font(F.caption).foregroundStyle(Theme.text3)
+                    Text(image != nil ? L("Быстрые уточнения — нажми, чтобы добавить:") : L("Нажми на пример, чтобы подставить:")).font(F.caption).foregroundStyle(Theme.text3)
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
                             ForEach(image != nil ? photoHints : examples, id: \.self) { ex in
@@ -135,13 +135,13 @@ struct AIFoodView: View {
                 }
 
                 VStack(alignment: .leading, spacing: S.s) {
-                    Text("Куда записать").font(F.sub).foregroundStyle(Theme.text2)
+                    Text(L("Куда записать")).font(F.sub).foregroundStyle(Theme.text2)
                     MealChips(meal: $meal)
                 }
 
-                PrimaryButton(title: image != nil ? (text.trimmingCharacters(in: .whitespaces).isEmpty ? "Распознать по фото" : "Распознать фото с уточнением") : "Распознать", enabled: canAnalyze) { analyze() }
+                PrimaryButton(title: image != nil ? (text.trimmingCharacters(in: .whitespaces).isEmpty ? L("Распознать по фото") : L("Распознать фото с уточнением")) : L("Распознать"), enabled: canAnalyze) { analyze() }
 
-                Text("Не знаешь вес? Пиши как есть: «тарелка», «горсть», «половина пиццы» — я прикину порцию, а потом её можно поправить.")
+                Text(L("Не знаешь вес? Пиши как есть: «тарелка», «горсть», «половина пиццы» — я прикину порцию, а потом её можно поправить."))
                     .font(F.caption).foregroundStyle(Theme.text3)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -193,13 +193,13 @@ struct AIFoodView: View {
                     focused = false
                     showCamera = true
                 } label: {
-                    photoTile(icon: "camera.fill", title: "Сфотографировать", color: Theme.accent)
+                    photoTile(icon: "camera.fill", title: L("Сфотографировать"), color: Theme.accent)
                 }
                 .buttonStyle(.plain)
                 .disabled(!UIImagePickerController.isSourceTypeAvailable(.camera))
 
                 PhotosPicker(selection: $pickerItem, matching: .images) {
-                    photoTile(icon: "photo.on.rectangle.angled", title: "Из галереи", color: Theme.accent)
+                    photoTile(icon: "photo.on.rectangle.angled", title: L("Из галереи"), color: Theme.accent)
                 }
                 .buttonStyle(.plain)
             }
@@ -228,8 +228,8 @@ struct AIFoodView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                     .padding(.bottom, 4)
             }
-            FoodLoadingView(title: "Анализирую еду…",
-                            subtitle: image != nil ? (text.trimmingCharacters(in: .whitespaces).isEmpty ? "Смотрю, что на фото, и прикидываю порции" : "Смотрю на фото и учитываю твоё уточнение") : "Разбираю, что ты съел, и считаю КБЖУ")
+            FoodLoadingView(title: L("Анализирую еду…"),
+                            subtitle: image != nil ? (text.trimmingCharacters(in: .whitespaces).isEmpty ? L("Смотрю, что на фото, и прикидываю порции") : L("Смотрю на фото и учитываю твоё уточнение")) : L("Разбираю, что ты съел, и считаю КБЖУ"))
         }
     }
 
@@ -257,11 +257,11 @@ struct AIFoodView: View {
                     Spacer(minLength: 0)
                 }
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(items.isEmpty ? "Не нашёл еды" : "Вот что я нашёл")
+                    Text(items.isEmpty ? L("Не нашёл еды") : L("Вот что я нашёл"))
                         .font(.system(size: 28, weight: .bold)).foregroundStyle(Theme.text)
                     Text(items.isEmpty
-                         ? (note.isEmpty ? "Попробуй другое фото или опиши словами." : note)
-                         : "Сними галочку с лишнего. Нажми на блюдо, чтобы поправить вес или состав.")
+                         ? (note.isEmpty ? L("Попробуй другое фото или опиши словами.") : note)
+                         : L("Сними галочку с лишнего. Нажми на блюдо, чтобы поправить вес или состав."))
                         .font(.subheadline).foregroundStyle(Theme.text2)
                 }
 
@@ -284,9 +284,9 @@ struct AIFoodView: View {
 
                 if !food.isEmpty {
                     HStack {
-                        Text("Итого").font(.subheadline).foregroundStyle(Theme.text2)
+                        Text(L("Итого")).font(.subheadline).foregroundStyle(Theme.text2)
                         Spacer()
-                        Text("\(fmt(kcal)) ккал · \(Int((kcal / goal * 100).rounded()))% нормы")
+                        Text(LF("{0} ккал · {1}% нормы", "\(fmt(kcal))", "\(Int((kcal / goal * 100).rounded()))"))
                             .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
                     }
                     .padding(.horizontal, 4)
@@ -315,7 +315,7 @@ struct AIFoodView: View {
                         .overlay(Capsule().stroke(Theme.ink.opacity(0.08)))
                     }
                     Button { save() } label: {
-                        Text(chosen.isEmpty ? "Ничего не выбрано" : "Добавить · \(chosen.count)")
+                        Text(chosen.isEmpty ? L("Ничего не выбрано") : LF("Добавить · {0}", "\(chosen.count)"))
                             .font(.headline)
                             .frame(maxWidth: .infinity, minHeight: 56)
                             .background(Capsule().fill(Theme.accent))
@@ -326,7 +326,7 @@ struct AIFoodView: View {
                     .opacity(chosen.isEmpty ? 0.5 : 1)
                 }
                 Button { analyze() } label: {
-                    Text("Повторить попытку").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.accent)
+                    Text(L("Повторить попытку")).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.accent)
                         .frame(maxWidth: .infinity, minHeight: 36)
                 }
                 .buttonStyle(.plain)
@@ -349,12 +349,12 @@ struct AIFoodView: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
                 Image(systemName: "text.bubble").foregroundStyle(Theme.accent)
-                Text(items.isEmpty ? "Подскажи, что это" : "Что-то не так? Уточни").font(.headline).foregroundStyle(Theme.text)
+                Text(items.isEmpty ? L("Подскажи, что это") : L("Что-то не так? Уточни")).font(.headline).foregroundStyle(Theme.text)
             }
-            Text(items.isEmpty ? "Напиши, что за еда — пересчитаю вместе с фото." : "Например: «это не рис, а булгур», «курицы было 200 г», «соуса не было». Пересчитаю всё заново.")
+            Text(items.isEmpty ? L("Напиши, что за еда — пересчитаю вместе с фото.") : L("Например: «это не рис, а булгур», «курицы было 200 г», «соуса не было». Пересчитаю всё заново."))
                 .font(.caption).foregroundStyle(Theme.text2).fixedSize(horizontal: false, vertical: true)
             HStack(alignment: .bottom, spacing: 8) {
-                TextField("Уточнение…", text: $refine, axis: .vertical)
+                TextField(L("Уточнение…"), text: $refine, axis: .vertical)
                     .lineLimit(1...4)
                     .focused($refineFocused)
                     .padding(.horizontal, 14).padding(.vertical, 11)
@@ -383,8 +383,8 @@ struct AIFoodView: View {
         let base = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let prev = items.map { "\($0.name) (\($0.portion))" }.joined(separator: ", ")
         var q = base.isEmpty ? "" : base + "\n"
-        if !prev.isEmpty { q += "Прошлый вариант распознавания: \(prev).\n" }
-        q += "Исправление от пользователя (главное): \(r)"
+        if !prev.isEmpty { q += LF("Прошлый вариант распознавания: {0}.\n", "\(prev)") }
+        q += LF("Исправление от пользователя (главное): {0}", "\(r)")
         text = base.isEmpty ? r : base + ". " + r
         refine = ""
         refineFocused = false
@@ -402,12 +402,12 @@ struct AIFoodView: View {
         VStack(spacing: 16) {
             Image(systemName: "exclamationmark.bubble.fill").font(.system(size: 44)).foregroundStyle(Theme.fat)
             Text(msg).font(.headline).multilineTextAlignment(.center)
-            Button("Попробовать снова") { analyze() }
+            Button(L("Попробовать снова")) { analyze() }
                 .font(.headline)
                 .padding(.horizontal, 24).padding(.vertical, 12)
                 .background(Capsule().fill(Theme.accentGradient))
                 .foregroundStyle(Theme.onAccent)
-            Button("Изменить запрос") { withAnimation { phase = .input } }
+            Button(L("Изменить запрос")) { withAnimation { phase = .input } }
                 .foregroundStyle(Theme.text2)
         }
         .padding(30)
@@ -495,9 +495,9 @@ struct AIItemCard: View {
 
     private var confidence: (String, Color) {
         switch item.confidence {
-        case "high": return ("точно", Theme.good)
-        case "low": return ("примерно", Theme.fat)
-        default: return ("вероятно", Theme.water)
+        case "high": return (L("точно"), Theme.good)
+        case "low": return (L("примерно"), Theme.fat)
+        default: return (L("вероятно"), Theme.water)
         }
     }
 
@@ -520,7 +520,7 @@ struct AIItemCard: View {
                             if item.isWater && item.kcal < 1 {
                                 Image(systemName: "drop.fill").foregroundStyle(Theme.water).font(.caption)
                             }
-                            TextField("Название", text: $item.name)
+                            TextField(L("Название"), text: $item.name)
                                 .font(.headline)
                         }
                         HStack(spacing: 6) {
@@ -535,16 +535,16 @@ struct AIItemCard: View {
                     VStack(alignment: .trailing, spacing: 0) {
                         Text(fmt(item.totalKcal)).font(.system(size: 22, weight: .bold))
                             .contentTransition(.numericText())
-                        Text("ккал").font(.caption2).foregroundStyle(Theme.text2)
+                        Text(L("ккал")).font(.caption2).foregroundStyle(Theme.text2)
                     }
                 }
 
                 if !(item.isWater && item.kcal < 1) {
                     HStack(spacing: 8) {
-                        pill("Белки", item.protein * item.factor, Theme.protein)
-                        pill("Жиры", item.fat * item.factor, Theme.fat)
-                        pill("Углев.", item.carbs * item.factor, Theme.carbs)
-                        if item.sugar > 0 { pill("Сахар", item.sugar * item.factor, Theme.accent2) }
+                        pill(L("Белки"), item.protein * item.factor, Theme.protein)
+                        pill(L("Жиры"), item.fat * item.factor, Theme.fat)
+                        pill(L("Углев."), item.carbs * item.factor, Theme.carbs)
+                        if item.sugar > 0 { pill(L("Сахар"), item.sugar * item.factor, Theme.accent2) }
                     }
                 }
 
@@ -569,7 +569,7 @@ struct AIItemCard: View {
     }
 
     private var portionText: String {
-        let unit = item.isWater ? "мл" : "г"
+        let unit = item.isWater ? L("мл") : L("г")
         let g = item.totalGrams > 0 ? "\(fmt(item.totalGrams)) \(unit)" : ""
         if item.factor == 1 {
             return [item.portion, g].filter { !$0.isEmpty }.joined(separator: " · ")
@@ -655,10 +655,10 @@ struct AIResultRow: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(item.name).font(.headline).foregroundStyle(Theme.text)
                             .multilineTextAlignment(.leading)
-                        Text(item.totalGrams > 0 ? "\(fmt(item.totalGrams)) \(item.isWater ? "мл" : "г")" : item.portion)
+                        Text(item.totalGrams > 0 ? "\(fmt(item.totalGrams)) \(item.isWater ? L("мл") : L("г"))" : item.portion)
                             .font(.subheadline).foregroundStyle(Theme.text2)
-                        Text(isWater ? "вода · пойдёт в счётчик воды"
-                                     : "\(fmt(item.totalKcal)) ккал · \(Int((item.totalKcal / goal * 100).rounded()))% нормы")
+                        Text(isWater ? L("вода · пойдёт в счётчик воды")
+                                     : LF("{0} ккал · {1}% нормы", "\(fmt(item.totalKcal))", "\(Int((item.totalKcal / goal * 100).rounded()))"))
                             .font(.subheadline).foregroundStyle(Theme.text2)
                     }
                     Spacer(minLength: 0)
@@ -710,14 +710,14 @@ struct AIItemDetailSheet: View {
         NavigationStack {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 18) {
-                    TextField("Название", text: $item.name)
+                    TextField(L("Название"), text: $item.name)
                         .font(.system(size: 26, weight: .bold))
                         .foregroundStyle(Theme.text)
 
                     Card {
                         VStack(spacing: 14) {
                             HStack {
-                                Text(item.isWater ? "Объём, мл" : "Вес порции, г").foregroundStyle(Theme.text2)
+                                Text(item.isWater ? L("Объём, мл") : L("Вес порции, г")).foregroundStyle(Theme.text2)
                                 Spacer()
                                 DecimalField(value: Binding(get: { grams }, set: { scaleTo($0) }), integer: true)
                                     .multilineTextAlignment(.trailing)
@@ -739,28 +739,28 @@ struct AIItemDetailSheet: View {
                         }
                     }
 
-                    Text("Состав порции").font(.headline).foregroundStyle(Theme.text)
+                    Text(L("Состав порции")).font(.headline).foregroundStyle(Theme.text)
                     Card(padding: 0) {
                         VStack(spacing: 0) {
-                            row("Калории", "ккал", $kcal, Theme.accent, integer: true)
-                            row("Белки", "г", $protein, Theme.protein)
-                            row("Жиры", "г", $fat, Theme.fat)
-                            row("Углеводы", "г", $carbs, Theme.carbs)
-                            row("Сахар", "г", $sugar, Theme.text3)
-                            row("Клетчатка", "г", $fiber, Theme.text3)
-                            row("Соль", "г", $salt, Theme.text3, last: true)
+                            row(L("Калории"), L("ккал"), $kcal, Theme.accent, integer: true)
+                            row(L("Белки"), L("г"), $protein, Theme.protein)
+                            row(L("Жиры"), L("г"), $fat, Theme.fat)
+                            row(L("Углеводы"), L("г"), $carbs, Theme.carbs)
+                            row(L("Сахар"), L("г"), $sugar, Theme.text3)
+                            row(L("Клетчатка"), L("г"), $fiber, Theme.text3)
+                            row(L("Соль"), L("г"), $salt, Theme.text3, last: true)
                         }
                     }
 
                     if grams > 0 && !item.isWater {
-                        Text("На 100 г: \(fmt(kcal * per100)) ккал · Б \(fmt(protein * per100, 1)) · Ж \(fmt(fat * per100, 1)) · У \(fmt(carbs * per100, 1))")
+                        Text(LF("На 100 г: {0} ккал · Б {1} · Ж {2} · У {3}", "\(fmt(kcal * per100))", "\(fmt(protein * per100, 1))", "\(fmt(fat * per100, 1))", "\(fmt(carbs * per100, 1))"))
                             .font(.footnote).foregroundStyle(Theme.text3)
                     }
 
                     Button(role: .destructive) {
                         onFinish(nil); dismiss()
                     } label: {
-                        Text("Убрать из списка").font(.subheadline.weight(.semibold))
+                        Text(L("Убрать из списка")).font(.subheadline.weight(.semibold))
                             .frame(maxWidth: .infinity, minHeight: 44)
                     }
                     .foregroundStyle(Theme.bad)
@@ -770,9 +770,9 @@ struct AIItemDetailSheet: View {
             .background(Theme.bg.ignoresSafeArea())
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Отмена") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(L("Отмена")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Готово") { onFinish(result()); dismiss() }.fontWeight(.bold)
+                    Button(L("Готово")) { onFinish(result()); dismiss() }.fontWeight(.bold)
                 }
             }
             .keyboardDoneButton()

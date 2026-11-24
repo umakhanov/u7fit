@@ -292,12 +292,12 @@ struct ScanFlowView: View {
             .onChange(of: path) { newValue in
                 if newValue.isEmpty { phase = .scanning }
             }
-            .alert("Ввести штрих-код", isPresented: $showManual) {
-                TextField("Цифры под штрих-кодом", text: $manualCode).keyboardType(.numberPad)
-                Button("Найти") { handle(manualCode.filter(\.isNumber)) }
-                Button("Отмена", role: .cancel) {}
+            .alert(L("Ввести штрих-код"), isPresented: $showManual) {
+                TextField(L("Цифры под штрих-кодом"), text: $manualCode).keyboardType(.numberPad)
+                Button(L("Найти")) { handle(manualCode.filter(\.isNumber)) }
+                Button(L("Отмена"), role: .cancel) {}
             } message: {
-                Text("8–14 цифр, напечатанные под полосками")
+                Text(L("8–14 цифр, напечатанные под полосками"))
             }
             .onAppear {
                 if permission == .notDetermined {
@@ -343,7 +343,7 @@ struct ScanFlowView: View {
                     .frame(width: rect.width - 30, height: 2.5)
                     .position(x: rect.midX, y: laser ? rect.maxY - 16 : rect.minY + 16)
                     .opacity(phase == .scanning ? 1 : 0)
-                Text("Наведи камеру на штрих-код")
+                Text(L("Наведи камеру на штрих-код"))
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Theme.text)
                     .position(x: rect.midX, y: rect.maxY + 34)
@@ -363,7 +363,7 @@ struct ScanFlowView: View {
                 circleButton("xmark") { dismiss() }
                 Spacer()
                 VStack(spacing: 2) {
-                    Text("Сканер").font(.headline)
+                    Text(L("Сканер")).font(.headline)
                     Text(meal.title).font(.caption).foregroundStyle(Theme.text2)
                 }
                 Spacer()
@@ -397,7 +397,7 @@ struct ScanFlowView: View {
                 HStack(spacing: 10) {
                     formatChip("barcode", "EAN / UPC")
                     formatChip("qrcode", "QR")
-                    formatChip("square.grid.3x3.fill", "Честный знак")
+                    formatChip("square.grid.3x3.fill", L("Честный знак"))
                 }
                 let recent = (store.db.scans ?? []).filter { $0.complete == true }.prefix(10)
                 if !recent.isEmpty {
@@ -425,7 +425,7 @@ struct ScanFlowView: View {
                     manualCode = ""
                     showManual = true
                 } label: {
-                    Label("Ввести код вручную", systemImage: "keyboard")
+                    Label(L("Ввести код вручную"), systemImage: "keyboard")
                         .font(.subheadline.weight(.semibold))
                         .frame(maxWidth: .infinity, minHeight: 50)
                         .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(.ultraThinMaterial))
@@ -446,14 +446,14 @@ struct ScanFlowView: View {
         case .loading(let code):
             statusCard {
                 PanTossView(size: 150)
-                Text("Ищу товар в базах…").font(.headline)
+                Text(L("Ищу товар в базах…")).font(.headline)
                 Text(code).font(.caption.monospaced()).foregroundStyle(Theme.text2)
             }
         case .error(let msg):
             statusCard {
                 Image(systemName: "wifi.exclamationmark").font(.system(size: 34)).foregroundStyle(Theme.fat)
                 Text(msg).font(.subheadline.weight(.semibold)).multilineTextAlignment(.center)
-                Button("Сканировать снова") { phase = .scanning }
+                Button(L("Сканировать снова")) { phase = .scanning }
                     .font(.headline)
                     .padding(.horizontal, 22).padding(.vertical, 12)
                     .background(Capsule().fill(Theme.accent))
@@ -479,10 +479,10 @@ struct ScanFlowView: View {
     private var noPermission: some View {
         VStack(spacing: 16) {
             Image(systemName: "camera.fill").font(.system(size: 44)).foregroundStyle(Theme.accentGradient)
-            Text("Нужен доступ к камере").font(.title3.bold())
-            Text("Разреши камеру в настройках, чтобы сканировать штрих-коды. Или введи код вручную.")
+            Text(L("Нужен доступ к камере")).font(.title3.bold())
+            Text(L("Разреши камеру в настройках, чтобы сканировать штрих-коды. Или введи код вручную."))
                 .font(.subheadline).foregroundStyle(Theme.text2).multilineTextAlignment(.center)
-            Button("Открыть настройки") {
+            Button(L("Открыть настройки")) {
                 if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
             }
             .font(.headline)
@@ -521,7 +521,7 @@ struct ScanFlowView: View {
     private func handle(_ code: String) {
         guard !code.isEmpty, phase == .scanning else { return }
         guard let gtin = BarcodeParser.gtin(from: code) ?? (code.count >= 6 ? code : nil) else {
-            withAnimation { phase = .error("Не похоже на штрих-код товара") }
+            withAnimation { phase = .error(L("Не похоже на штрих-код товара")) }
             return
         }
         UINotificationFeedbackGenerator().notificationOccurred(.success)

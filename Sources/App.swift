@@ -138,17 +138,17 @@ struct MainTabs: View {
     private var glassTabs: some View {
         TabView(selection: $tab) {
             DashboardView(tab: $tab).environment(\.tabBarSpace, bannerSpace)
-                .tabItem { Label("Сегодня", systemImage: "circle.grid.2x2.fill") }.tag(0)
+                .tabItem { Label(L("Сегодня"), systemImage: "circle.grid.2x2.fill") }.tag(0)
             FoodView().environment(\.tabBarSpace, bannerSpace)
-                .tabItem { Label("Питание", systemImage: "fork.knife") }.tag(1)
+                .tabItem { Label(L("Питание"), systemImage: "fork.knife") }.tag(1)
             WorkoutsView().environment(\.tabBarSpace, bannerSpace)
-                .tabItem { Label("Тренировки", systemImage: "figure.strengthtraining.traditional") }.tag(2)
+                .tabItem { Label(L("Тренировки"), systemImage: "figure.strengthtraining.traditional") }.tag(2)
             if showBody {
                 BodyView().environment(\.tabBarSpace, bannerSpace)
-                    .tabItem { Label("Тело", systemImage: "heart.fill") }.tag(4)
+                    .tabItem { Label(L("Тело"), systemImage: "heart.fill") }.tag(4)
             }
             AthleteView().environment(\.tabBarSpace, bannerSpace)
-                .tabItem { Label("Профиль", systemImage: "person.fill") }.tag(3)
+                .tabItem { Label(L("Профиль"), systemImage: "person.fill") }.tag(3)
         }
         .tint(Theme.accent)
         .overlay(alignment: .bottom) {

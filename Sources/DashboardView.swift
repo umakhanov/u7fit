@@ -25,11 +25,11 @@ struct DashboardView: View {
                     coachEntry.appearIn(3)
                     TasksCard(tab: $tab, onWeight: { showWeight = true }, onFood: { showFood = true }).appearIn(4)
 
-                    SectionLabel(title: "Неделя").appearIn(5)
+                    SectionLabel(title: L("Неделя")).appearIn(5)
                     weekTraining.appearIn(5)
                     SeasonCard().appearIn(6)
 
-                    SectionLabel(title: "Тело").appearIn(7)
+                    SectionLabel(title: L("Тело")).appearIn(7)
                     weightCard.appearIn(7)
                     WaterCard(date: today).appearIn(8)
                     StepsCard { showSteps = true }.appearIn(8)
@@ -61,10 +61,10 @@ struct DashboardView: View {
     private var greeting: String {
         let h = Calendar.current.component(.hour, from: Date())
         switch h {
-        case 5..<12: return "Доброе утро"
-        case 12..<18: return "Добрый день"
-        case 18..<23: return "Добрый вечер"
-        default: return "Доброй ночи"
+        case 5..<12: return L("Доброе утро")
+        case 12..<18: return L("Добрый день")
+        case 18..<23: return L("Добрый вечер")
+        default: return L("Доброй ночи")
         }
     }
 
@@ -108,35 +108,35 @@ struct DashboardView: View {
                             colors: [foodColor, Theme.protein, Theme.kcal])
                     .frame(width: 128, height: 128)
                 VStack(alignment: .leading, spacing: 14) {
-                    legend("Еда", "\(fmt(t.kcal))", "/ \(fmt(allow)) ккал", foodColor)
-                    legend("Белок", "\(fmt(t.protein))", "/ \(fmt(store.proteinGoal)) г", Theme.protein)
-                    legend("Шаги", fmt(st), "/ \(fmt(store.stepsGoal))", Theme.kcal)
+                    legend(L("Еда"), "\(fmt(t.kcal))", LF("/ {0} ккал", "\(fmt(allow))"), foodColor)
+                    legend(L("Белок"), "\(fmt(t.protein))", LF("/ {0} г", "\(fmt(store.proteinGoal))"), Theme.protein)
+                    legend(L("Шаги"), fmt(st), "/ \(fmt(store.stepsGoal))", Theme.kcal)
                 }
                 Spacer(minLength: 0)
             }
             Rectangle().fill(Theme.stroke).frame(height: 1)
             HStack(alignment: .bottom, spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Eyebrow(left >= 0 ? "Осталось на сегодня" : "Сверх нормы", color: left >= 0 ? Theme.text2 : Theme.bad)
+                    Eyebrow(left >= 0 ? L("Осталось на сегодня") : L("Сверх нормы"), color: left >= 0 ? Theme.text2 : Theme.bad)
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Text(fmt(abs(left)))
                             .font(F.number(60))
                             .foregroundStyle(left >= 0 ? Theme.text : Theme.bad)
                             .contentTransition(.numericText())
                             .lineLimit(1).minimumScaleFactor(0.6)
-                        Text("ККАЛ").font(.system(size: 13, weight: .heavy)).tracking(1.2).foregroundStyle(Theme.text3)
+                        Text(L("ККАЛ")).font(.system(size: 13, weight: .heavy)).tracking(1.2).foregroundStyle(Theme.text3)
                     }
                 }
                 Spacer(minLength: 0)
                 VStack(alignment: .trailing, spacing: 8) {
-                    miniStat("Норма", store.calorieGoal)
-                    miniStat("Сожжено", store.burned(on: today))
+                    miniStat(L("Норма"), store.calorieGoal)
+                    miniStat(L("Сожжено"), store.burned(on: today))
                 }
             }
             HStack(spacing: S.m) {
-                MacroBar(title: "Белки", value: t.protein, goal: store.proteinGoal, color: Theme.protein)
-                MacroBar(title: "Жиры", value: t.fat, goal: store.fatGoal, color: Theme.fat)
-                MacroBar(title: "Углеводы", value: t.carbs, goal: store.carbsGoal, color: Theme.carbs)
+                MacroBar(title: L("Белки"), value: t.protein, goal: store.proteinGoal, color: Theme.protein)
+                MacroBar(title: L("Жиры"), value: t.fat, goal: store.fatGoal, color: Theme.fat)
+                MacroBar(title: L("Углеводы"), value: t.carbs, goal: store.carbsGoal, color: Theme.carbs)
             }
         }
         .padding(22)
@@ -188,13 +188,13 @@ struct DashboardView: View {
             VStack(alignment: .leading, spacing: S.l) {
                 HStack(alignment: .center, spacing: S.l) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(left >= 0 ? "Осталось" : "Сверх нормы").font(F.sub).foregroundStyle(Theme.text2)
+                        Text(left >= 0 ? L("Осталось") : L("Сверх нормы")).font(F.sub).foregroundStyle(Theme.text2)
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
                             Text(fmt(abs(left)))
                                 .font(F.number(44))
                                 .foregroundStyle(left >= 0 ? Theme.text : Theme.bad)
                                 .contentTransition(.numericText())
-                            Text("ккал").font(F.sub).foregroundStyle(Theme.text2)
+                            Text(L("ккал")).font(F.sub).foregroundStyle(Theme.text2)
                         }
                     }
                     Spacer(minLength: 0)
@@ -205,16 +205,16 @@ struct DashboardView: View {
                     .frame(width: 76, height: 76)
                 }
                 HStack(spacing: 0) {
-                    stat("Норма", goal)
+                    stat(L("Норма"), goal)
                     divider
-                    stat("Съедено", t.kcal)
+                    stat(L("Съедено"), t.kcal)
                     divider
-                    stat("Сожжено", burned)
+                    stat(L("Сожжено"), burned)
                 }
                 HStack(spacing: S.m) {
-                    MacroBar(title: "Белки", value: t.protein, goal: store.proteinGoal, color: Theme.protein)
-                    MacroBar(title: "Жиры", value: t.fat, goal: store.fatGoal, color: Theme.fat)
-                    MacroBar(title: "Углеводы", value: t.carbs, goal: store.carbsGoal, color: Theme.carbs)
+                    MacroBar(title: L("Белки"), value: t.protein, goal: store.proteinGoal, color: Theme.protein)
+                    MacroBar(title: L("Жиры"), value: t.fat, goal: store.fatGoal, color: Theme.fat)
+                    MacroBar(title: L("Углеводы"), value: t.carbs, goal: store.carbsGoal, color: Theme.carbs)
                 }
             }
         }
@@ -238,10 +238,10 @@ struct DashboardView: View {
 
     private var quickActions: some View {
         HStack(spacing: 10) {
-            quick("Еда", "plus") { showFood = true }
-            quick("Скан", "barcode.viewfinder") { showScanner = true }
-            quick("Фото", "camera") { showAICamera = true }
-            quick("Вес", "scalemass") { showWeight = true }
+            quick(L("Еда"), "plus") { showFood = true }
+            quick(L("Скан"), "barcode.viewfinder") { showScanner = true }
+            quick(L("Фото"), "camera") { showAICamera = true }
+            quick(L("Вес"), "scalemass") { showWeight = true }
         }
     }
 
@@ -276,8 +276,8 @@ struct DashboardView: View {
                     .frame(width: 44, height: 44)
                     .background(Circle().fill(Theme.accent))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Тренер").font(F.headline).foregroundStyle(Theme.text)
-                    Text("План на день, техника, запись тренировки").font(F.sub).foregroundStyle(Theme.text2).lineLimit(1)
+                    Text(L("Тренер")).font(F.headline).foregroundStyle(Theme.text)
+                    Text(L("План на день, техника, запись тренировки")).font(F.sub).foregroundStyle(Theme.text2).lineLimit(1)
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.text3)
@@ -301,9 +301,9 @@ struct DashboardView: View {
         return Card {
             VStack(alignment: .leading, spacing: S.m) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text("Тренировки").font(F.headline)
+                    Text(L("Тренировки")).font(F.headline)
                     Spacer()
-                    Text("\(done) из \(max(planned.count, done))").font(F.number(15)).foregroundStyle(Theme.text2)
+                    Text(LF("{0} из {1}", "\(done)", "\(max(planned.count, done))")).font(F.number(15)).foregroundStyle(Theme.text2)
                 }
                 HStack(spacing: 6) {
                     ForEach(0..<7, id: \.self) { i in
@@ -322,7 +322,7 @@ struct DashboardView: View {
                                 }
                             }
                             .frame(height: 38)
-                            Text(["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"][i]).font(F.caption)
+                            Text([L("Пн"), L("Вт"), L("Ср"), L("Чт"), L("Пт"), L("Сб"), L("Вс")][i]).font(F.caption)
                                 .foregroundStyle(isToday ? Theme.text : Theme.text3)
                         }
                     }
@@ -341,13 +341,13 @@ struct DashboardView: View {
         return Card {
             HStack(alignment: .center, spacing: S.m) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Вес").font(F.sub).foregroundStyle(Theme.text2)
+                    Text(L("Вес")).font(F.sub).foregroundStyle(Theme.text2)
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
                         Text(fmt(store.currentWeight, 1)).font(F.number(28))
-                        Text("кг").font(F.sub).foregroundStyle(Theme.text2)
+                        Text(L("кг")).font(F.sub).foregroundStyle(Theme.text2)
                     }
                     if weights.count > 1 {
-                        Text("\(change > 0 ? "+" : "")\(fmt(change, 1)) кг с начала")
+                        Text(LF("{0}{1} кг с начала", "\(change > 0 ? "+" : "")", "\(fmt(change, 1))"))
                             .font(F.caption).foregroundStyle(changeColor(change))
                     }
                 }
@@ -366,7 +366,7 @@ struct DashboardView: View {
                     .frame(width: 130, height: 48)
                 } else {
                     Button { showWeight = true } label: {
-                        Text("Взвеситься").font(F.sub.weight(.semibold)).foregroundStyle(Theme.accent)
+                        Text(L("Взвеситься")).font(F.sub.weight(.semibold)).foregroundStyle(Theme.accent)
                     }
                     .buttonStyle(.plain)
                 }
@@ -404,17 +404,17 @@ struct DashboardView: View {
         return Card {
             VStack(alignment: .leading, spacing: S.m) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text("Калории за неделю").font(F.headline)
+                    Text(L("Калории за неделю")).font(F.headline)
                     Spacer()
-                    Text("в среднем \(fmt(avg))").font(F.sub).foregroundStyle(Theme.text2)
+                    Text(LF("в среднем {0}", "\(fmt(avg))")).font(F.sub).foregroundStyle(Theme.text2)
                 }
                 Chart {
                     ForEach(days) { d in
-                        BarMark(x: .value("День", d.date, unit: .day), y: .value("ккал", d.kcal), width: .ratio(0.5))
+                        BarMark(x: .value(L("День"), d.date, unit: .day), y: .value(L("ккал"), d.kcal), width: .ratio(0.5))
                             .foregroundStyle(d.kcal > goal * 1.05 ? Theme.bad : Theme.accent)
                             .cornerRadius(4)
                     }
-                    RuleMark(y: .value("Цель", goal))
+                    RuleMark(y: .value(L("Цель"), goal))
                         .foregroundStyle(Theme.text3)
                         .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
                 }
@@ -466,6 +466,6 @@ struct TripleRings: View {
         .aspectRatio(1, contentMode: .fit)
         .onAppear { shown = true }
         .accessibilityElement()
-        .accessibilityLabel("Еда \(Int(min(values.first ?? 0, 9.99) * 100)) процентов нормы")
+        .accessibilityLabel(LF("Еда {0} процентов нормы", "\(Int(min(values.first ?? 0, 9.99) * 100))"))
     }
 }

@@ -14,7 +14,7 @@ struct ProfileView: View {
                         AvatarView(url: store.db.profile.avatarURL, name: store.db.profile.name.isEmpty ? store.login : store.db.profile.name, size: 88)
                             .overlay(Circle().strokeBorder(Theme.accent.opacity(0.35), lineWidth: 3).padding(-6))
                         VStack(spacing: 5) {
-                            Text((store.db.profile.name.isEmpty ? "Без имени" : store.db.profile.name).uppercased())
+                            Text((store.db.profile.name.isEmpty ? L("Без имени") : store.db.profile.name).uppercased())
                                 .font(F.title).foregroundStyle(Theme.text)
                                 .lineLimit(1).minimumScaleFactor(0.6)
                             Text("@\(store.login)").font(F.sub).foregroundStyle(Theme.text2)
@@ -29,9 +29,9 @@ struct ProfileView: View {
                 Section {
                     PulseSettingsRow { showPulse = true }
                 } header: {
-                    FormHeader("Часы и браслет")
+                    FormHeader(L("Часы и браслет"))
                 } footer: {
-                    Text("После подключения внизу появится вкладка «Тело»: сон, нагрузка, восстановление.")
+                    Text(L("После подключения внизу появится вкладка «Тело»: сон, нагрузка, восстановление."))
                 }
                 .listRowBackground(Theme.card)
                 .sheet(isPresented: $showPulse) { PulseSheet().environmentObject(store) }
@@ -39,15 +39,16 @@ struct ProfileView: View {
                 Section {
                     AppearancePicker()
                         .padding(.vertical, 6)
+                    LanguagePicker()
                 }
                 .listRowBackground(Theme.card)
 
                 Section {
-                    Toggle("Напоминать о тренировке", isOn: Binding(
+                    Toggle(L("Напоминать о тренировке"), isOn: Binding(
                         get: { store.db.profile.remindersOff != true },
                         set: { store.db.profile.remindersOff = !$0; Reminders.requestAndSchedule(profile: store.db.profile) }))
                     if store.db.profile.remindersOff != true {
-                        DatePicker("Время", selection: Binding(
+                        DatePicker(L("Время"), selection: Binding(
                             get: {
                                 Calendar.current.date(bySettingHour: store.db.profile.trainingHour ?? 22,
                                                       minute: store.db.profile.trainingMinute ?? 0, second: 0, of: Date()) ?? Date()
@@ -66,7 +67,7 @@ struct ProfileView: View {
                                     store.db.profile.trainingDays = days.sorted()
                                     Reminders.requestAndSchedule(profile: store.db.profile)
                                 } label: {
-                                    Text(["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"][d])
+                                    Text([L("Пн"), L("Вт"), L("Ср"), L("Чт"), L("Пт"), L("Сб"), L("Вс")][d])
                                         .font(.caption.weight(.bold))
                                         .frame(maxWidth: .infinity, minHeight: 34)
                                         .background(RoundedRectangle(cornerRadius: 9).fill(on ? Theme.accent : Theme.card2))
@@ -77,79 +78,79 @@ struct ProfileView: View {
                         }
                     }
                 } header: {
-                    FormHeader("Тренировки")
+                    FormHeader(L("Тренировки"))
                 } footer: {
-                    Text("Время берётся по часовому поясу телефона. Если дни не выбраны — напоминаю каждый день.")
+                    Text(L("Время берётся по часовому поясу телефона. Если дни не выбраны — напоминаю каждый день."))
                 }
                 .listRowBackground(Theme.card)
 
                 Section {
-                    normRow("Калории", "\(fmt(store.calorieGoal)) ккал", Theme.kcal)
-                    normRow("Белки", "\(fmt(store.proteinGoal)) г", Theme.protein)
-                    normRow("Жиры", "\(fmt(store.fatGoal)) г", Theme.fat)
-                    normRow("Углеводы", "\(fmt(store.carbsGoal)) г", Theme.carbs)
-                    normRow("Обмен веществ (BMR)", "\(fmt(store.bmr)) ккал", Theme.text2)
-                    normRow("Поддержание веса", "\(fmt(store.tdee)) ккал", Theme.text2)
+                    normRow(L("Калории"), LF("{0} ккал", "\(fmt(store.calorieGoal))"), Theme.kcal)
+                    normRow(L("Белки"), LF("{0} г", "\(fmt(store.proteinGoal))"), Theme.protein)
+                    normRow(L("Жиры"), LF("{0} г", "\(fmt(store.fatGoal))"), Theme.fat)
+                    normRow(L("Углеводы"), LF("{0} г", "\(fmt(store.carbsGoal))"), Theme.carbs)
+                    normRow(L("Обмен веществ (BMR)"), LF("{0} ккал", "\(fmt(store.bmr))"), Theme.text2)
+                    normRow(L("Поддержание веса"), LF("{0} ккал", "\(fmt(store.tdee))"), Theme.text2)
                 } header: {
-                    FormHeader("Моя норма в день")
+                    FormHeader(L("Моя норма в день"))
                 } footer: {
                     Text(normExplain)
                 }
                 .listRowBackground(Theme.card)
 
-                Section(header: FormHeader("Профиль")) {
-                    TextField("Имя", text: $store.db.profile.name)
-                    Picker("Пол", selection: $store.db.profile.sex) {
+                Section(header: FormHeader(L("Профиль"))) {
+                    TextField(L("Имя"), text: $store.db.profile.name)
+                    Picker(L("Пол"), selection: $store.db.profile.sex) {
                         ForEach(Sex.allCases) { Text($0.title).tag($0) }
                     }
-                    Stepper("Год рождения: \(String(store.db.profile.birthYear))", value: $store.db.profile.birthYear, in: 1940...2015)
-                    FieldRow(title: "Рост", value: $store.db.profile.heightCm, unit: "см")
+                    Stepper(LF("Год рождения: {0}", "\(String(store.db.profile.birthYear))"), value: $store.db.profile.birthYear, in: 1940...2015)
+                    FieldRow(title: L("Рост"), value: $store.db.profile.heightCm, unit: L("см"))
                 }
                 .listRowBackground(Theme.card)
 
                 Section {
-                    Picker("Цель", selection: $store.db.profile.goal) {
+                    Picker(L("Цель"), selection: $store.db.profile.goal) {
                         ForEach(Goal.allCases) { Text($0.title).tag($0) }
                     }
-                    FieldRow(title: "Желаемый вес", value: $store.db.profile.goalWeight, unit: "кг")
-                    Picker("Активность", selection: $store.db.profile.activity) {
+                    FieldRow(title: L("Желаемый вес"), value: $store.db.profile.goalWeight, unit: L("кг"))
+                    Picker(L("Активность"), selection: $store.db.profile.activity) {
                         ForEach(Activity.allCases) { Text($0.title).tag($0) }
                     }
-                    FieldRow(title: "Норма воды", value: $store.db.profile.waterGoalMl, unit: "мл", integer: true)
-                    FieldRow(title: "Цель по шагам", value: Binding(
+                    FieldRow(title: L("Норма воды"), value: $store.db.profile.waterGoalMl, unit: L("мл"), integer: true)
+                    FieldRow(title: L("Цель по шагам"), value: Binding(
                         get: { store.db.profile.stepsGoal ?? 10000 },
-                        set: { store.db.profile.stepsGoal = $0 > 0 ? $0 : nil }), unit: "шагов", integer: true)
-                    Toggle("Калории от шагов в «Сожжено»", isOn: Binding(
+                        set: { store.db.profile.stepsGoal = $0 > 0 ? $0 : nil }), unit: L("шагов"), integer: true)
+                    Toggle(L("Калории от шагов в «Сожжено»"), isOn: Binding(
                         get: { store.db.profile.countSteps != false },
                         set: { store.db.profile.countSteps = $0 }))
                 } header: {
-                    FormHeader("Цель")
+                    FormHeader(L("Цель"))
                 } footer: {
                     Text(store.isTeen
-                         ? "Норма: формула Миффлина — Сан-Жеора × обычная активность. Шаги сверх обычного, тренировки и расход с часов считаются как сожжённое и частично добавляются к норме. До 18 лет организм растёт, поэтому дефицит не больше 10%."
-                         : "Норма: формула Миффлина — Сан-Жеора × обычная активность. Шаги сверх обычного, тренировки и расход с часов считаются как сожжённое и частично добавляются к норме. Похудение: −20%, но не больше 600 ккал. Набор: +10%, но не больше 300 ккал.")
+                         ? L("Норма: формула Миффлина — Сан-Жеора × обычная активность. Шаги сверх обычного, тренировки и расход с часов считаются как сожжённое и частично добавляются к норме. До 18 лет организм растёт, поэтому дефицит не больше 10%.")
+                         : L("Норма: формула Миффлина — Сан-Жеора × обычная активность. Шаги сверх обычного, тренировки и расход с часов считаются как сожжённое и частично добавляются к норме. Похудение: −20%, но не больше 600 ккал. Набор: +10%, но не больше 300 ккал."))
                 }
                 .listRowBackground(Theme.card)
 
                 Section {
-                    FieldRow(title: "Калории", value: $store.db.profile.customKcal, unit: "ккал", integer: true)
-                    FieldRow(title: "Белки", value: ownBinding(\.customProtein), unit: "г", integer: true)
-                    FieldRow(title: "Жиры", value: ownBinding(\.customFat), unit: "г", integer: true)
-                    FieldRow(title: "Углеводы", value: ownBinding(\.customCarbs), unit: "г", integer: true)
+                    FieldRow(title: L("Калории"), value: $store.db.profile.customKcal, unit: L("ккал"), integer: true)
+                    FieldRow(title: L("Белки"), value: ownBinding(\.customProtein), unit: L("г"), integer: true)
+                    FieldRow(title: L("Жиры"), value: ownBinding(\.customFat), unit: L("г"), integer: true)
+                    FieldRow(title: L("Углеводы"), value: ownBinding(\.customCarbs), unit: L("г"), integer: true)
                     if store.hasOwnTargets {
                         Button(role: .destructive) { store.resetOwnTargets() } label: {
-                            Label("Вернуть расчёт приложения", systemImage: "arrow.counterclockwise")
+                            Label(L("Вернуть расчёт приложения"), systemImage: "arrow.counterclockwise")
                         }
                     }
                 } header: {
-                    FormHeader("Свои нормы")
+                    FormHeader(L("Свои нормы"))
                 } footer: {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("Впиши свои цифры — они заменят расчёт. 0 или пусто — считает приложение (сейчас это \(fmt(store.autoKcal)) ккал). Если вписать только калории, БЖУ подстроятся сами. Если вписать белки, жиры и углеводы — калории посчитаются из них.")
+                        Text(LF("Впиши свои цифры — они заменят расчёт. 0 или пусто — считает приложение (сейчас это {0} ккал). Если вписать только калории, БЖУ подстроятся сами. Если вписать белки, жиры и углеводы — калории посчитаются из них.", "\(fmt(store.autoKcal))"))
                         if store.ownKcalTooLow {
                             Text(store.isTeen
-                                 ? "До 18 лет минимум — \(fmt(store.minKcal)) ккал."
-                                 : "Это меньше \(fmt(store.warnKcal)) ккал — очень низкая норма.")
+                                 ? LF("До 18 лет минимум — {0} ккал.", "\(fmt(store.minKcal))")
+                                 : LF("Это меньше {0} ккал — очень низкая норма.", "\(fmt(store.warnKcal))"))
                                 .foregroundStyle(Theme.bad)
                         }
                     }
@@ -160,15 +161,15 @@ struct ProfileView: View {
                     Button {
                         Task { await store.syncNow() }
                     } label: {
-                        Label("Синхронизировать сейчас", systemImage: "arrow.triangle.2.circlepath")
+                        Label(L("Синхронизировать сейчас"), systemImage: "arrow.triangle.2.circlepath")
                     }
                     Button(role: .destructive) { confirmLogout = true } label: {
-                        Label("Выйти из аккаунта", systemImage: "rectangle.portrait.and.arrow.right")
+                        Label(L("Выйти из аккаунта"), systemImage: "rectangle.portrait.and.arrow.right")
                     }
                 } header: {
-                    FormHeader("Аккаунт")
+                    FormHeader(L("Аккаунт"))
                 } footer: {
-                    Text("Все данные хранятся на сервере Flante. На новом телефоне просто войди под своим логином.")
+                    Text(L("Все данные хранятся на сервере Flante. На новом телефоне просто войди под своим логином."))
                 }
                 .listRowBackground(Theme.card)
 
@@ -176,27 +177,27 @@ struct ProfileView: View {
                     Button {
                         store.db.onboarded = false
                     } label: {
-                        Label("Пройти анкету заново", systemImage: "arrow.counterclockwise")
+                        Label(L("Пройти анкету заново"), systemImage: "arrow.counterclockwise")
                     }
-                    Button("Стереть все данные", role: .destructive) { confirmReset = true }
+                    Button(L("Стереть все данные"), role: .destructive) { confirmReset = true }
                 }
                 .listRowBackground(Theme.card)
 
                 Section {
-                    Text("Flante · версия 3.3").font(.caption).foregroundStyle(Theme.text3)
+                    Text(L("Flante · версия 3.3")).font(.caption).foregroundStyle(Theme.text3)
                         .frame(maxWidth: .infinity)
                         .listRowBackground(Color.clear)
                 }
             }
             .darkForm()
             .keyboardDoneButton()
-            .navigationTitle("Настройки")
+            .navigationTitle(L("Настройки"))
             .navigationBarTitleDisplayMode(.inline)
-            .confirmationDialog("Стереть все записи? Это удалит их и с сервера.", isPresented: $confirmReset, titleVisibility: .visible) {
-                Button("Стереть", role: .destructive) { store.resetAll() }
+            .confirmationDialog(L("Стереть все записи? Это удалит их и с сервера."), isPresented: $confirmReset, titleVisibility: .visible) {
+                Button(L("Стереть"), role: .destructive) { store.resetAll() }
             }
-            .confirmationDialog("Выйти из аккаунта?", isPresented: $confirmLogout, titleVisibility: .visible) {
-                Button("Выйти", role: .destructive) { Task { await store.signOut() } }
+            .confirmationDialog(L("Выйти из аккаунта?"), isPresented: $confirmLogout, titleVisibility: .visible) {
+                Button(L("Выйти"), role: .destructive) { Task { await store.signOut() } }
             }
         }
     }
@@ -212,10 +213,10 @@ struct ProfileView: View {
         case .idle:
             EmptyView()
         case .syncing:
-            HStack(spacing: 4) { ProgressView().scaleEffect(0.6); Text("Синхронизация…") }
+            HStack(spacing: 4) { ProgressView().scaleEffect(0.6); Text(L("Синхронизация…")) }
                 .font(.caption).foregroundStyle(Theme.text2)
         case .ok(let date):
-            Label("Сохранено в \(DF.string(date, "HH:mm"))", systemImage: "checkmark.icloud.fill")
+            Label(LF("Сохранено в {0}", "\(DF.string(date, "HH:mm"))"), systemImage: "checkmark.icloud.fill")
                 .font(.caption).foregroundStyle(Theme.good)
         case .error(let msg):
             Label(msg, systemImage: "exclamationmark.icloud.fill")
@@ -231,16 +232,16 @@ struct ProfileView: View {
     private var normExplain: String {
         let goal = store.db.profile.goal
         let base = store.isTeen
-            ? "До 18 лет норму считаем по официальным формулам для подростков (NASEM, 2023) — в них заложена энергия на рост."
-            : "Норму считаем по формуле Миффлина — Сан Жеора с учётом твоей активности без тренировок."
+            ? L("До 18 лет норму считаем по официальным формулам для подростков (NASEM, 2023) — в них заложена энергия на рост.")
+            : L("Норму считаем по формуле Миффлина — Сан Жеора с учётом твоей активности без тренировок.")
         let g: String
         switch goal {
-        case .lose: g = store.isTeen ? " Для похудения −10%, мягко: организм ещё растёт." : " Для похудения −20% (не больше 600 ккал)."
-        case .gain: g = " Для набора +10% (не больше 300 ккал)."
+        case .lose: g = store.isTeen ? L(" Для похудения −10%, мягко: организм ещё растёт.") : L(" Для похудения −20% (не больше 600 ккал).")
+        case .gain: g = L(" Для набора +10% (не больше 300 ккал).")
         case .maintain: g = ""
         }
-        let p = store.trainsRegularly ? " Белок с запасом — ты тренируешься." : " Начнёшь тренироваться регулярно — белок поднимется."
-        return base + g + p + " Тренировки и шаги добавляются к норме за день отдельно."
+        let p = store.trainsRegularly ? L(" Белок с запасом — ты тренируешься.") : L(" Начнёшь тренироваться регулярно — белок поднимется.")
+        return base + g + p + L(" Тренировки и шаги добавляются к норме за день отдельно.")
     }
 
     private func normRow(_ title: String, _ value: String, _ color: Color) -> some View {

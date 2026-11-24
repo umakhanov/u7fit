@@ -18,7 +18,7 @@ struct FoodView: View {
         NavigationStack {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: S.l) {
-                    PageHeader(title: "Питание", subtitle: DF.dayTitle(date)) {
+                    PageHeader(title: L("Питание"), subtitle: DF.dayTitle(date)) {
                         HStack(spacing: S.s) {
                             HeaderButton(icon: "barcode.viewfinder") { showScanner = true }
                             HeaderButton(icon: "plus", filled: true) { addMeal = MealType.byTime(date) }
@@ -37,7 +37,7 @@ struct FoodView: View {
                                      onDelete: delete)
                         }
                         if !store.entries(on: date).isEmpty {
-                            Label("Удерживай блюдо — добавить в другой день, ещё порцию или в «Мои блюда»", systemImage: "hand.tap")
+                            Label(L("Удерживай блюдо — добавить в другой день, ещё порцию или в «Мои блюда»"), systemImage: "hand.tap")
                                 .font(F.caption).foregroundStyle(Theme.text3)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(.horizontal, 4)
@@ -55,7 +55,7 @@ struct FoodView: View {
             .toolbar(.hidden, for: .navigationBar)
             .overlay(alignment: .bottom) {
                 if let d = deleted {
-                    Toast(text: "«\(d.name)» удалено", action: "Вернуть") {
+                    Toast(text: LF("«{0}» удалено", "\(d.name)"), action: L("Вернуть")) {
                         haptic()
                         withAnimation(.spring(response: 0.35)) { store.restoreFood(d); deleted = nil }
                     }
@@ -100,7 +100,7 @@ struct FoodView: View {
             Eyebrow(title, color: Theme.text3)
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text(fmt(v)).font(F.number(24)).foregroundStyle(color).contentTransition(.numericText())
-                Text("ккал").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.text3)
+                Text(L("ккал")).font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.text3)
             }
         }
     }
@@ -117,20 +117,20 @@ struct FoodView: View {
                     ZStack {
                         RingView(progress: progress, colors: [left >= 0 ? Theme.accent : Theme.bad], lineWidth: 13)
                         VStack(spacing: 0) {
-                            Eyebrow(left >= 0 ? "Ещё" : "Сверх", color: left >= 0 ? Theme.text3 : Theme.bad)
+                            Eyebrow(left >= 0 ? L("Ещё") : L("Сверх"), color: left >= 0 ? Theme.text3 : Theme.bad)
                             Text(fmt(abs(left))).font(F.number(32))
                                 .foregroundStyle(left >= 0 ? Theme.text : Theme.bad)
                                 .contentTransition(.numericText())
                                 .lineLimit(1).minimumScaleFactor(0.6)
-                            Eyebrow("ккал", color: Theme.text3)
+                            Eyebrow(L("ккал"), color: Theme.text3)
                         }
                         .padding(.horizontal, 18)
                     }
                     .frame(width: 136, height: 136)
                     VStack(alignment: .leading, spacing: 12) {
-                        foodStat("Съедено", t.kcal, Theme.text)
-                        foodStat("Сожжено", burned, Theme.kcal)
-                        foodStat("Норма", goal, Theme.text2)
+                        foodStat(L("Съедено"), t.kcal, Theme.text)
+                        foodStat(L("Сожжено"), burned, Theme.kcal)
+                        foodStat(L("Норма"), goal, Theme.text2)
                     }
                     Spacer(minLength: 0)
                 }
@@ -139,9 +139,9 @@ struct FoodView: View {
                         .font(F.caption).foregroundStyle(Theme.text3).fixedSize(horizontal: false, vertical: true)
                 }
                 HStack(spacing: S.m) {
-                    MacroBar(title: "Белки", value: t.protein, goal: store.proteinGoal, color: Theme.protein)
-                    MacroBar(title: "Жиры", value: t.fat, goal: store.fatGoal, color: Theme.fat)
-                    MacroBar(title: "Углеводы", value: t.carbs, goal: store.carbsGoal, color: Theme.carbs)
+                    MacroBar(title: L("Белки"), value: t.protein, goal: store.proteinGoal, color: Theme.protein)
+                    MacroBar(title: L("Жиры"), value: t.fat, goal: store.fatGoal, color: Theme.fat)
+                    MacroBar(title: L("Углеводы"), value: t.carbs, goal: store.carbsGoal, color: Theme.carbs)
                 }
             }
         }
@@ -168,8 +168,8 @@ struct FoodView: View {
                 Button { withAnimation(.spring(response: 0.35)) { showDetails.toggle() } } label: {
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Баланс дня").font(F.headline).foregroundStyle(Theme.text)
-                            Text("\(balance <= 0 ? "Дефицит" : "Профицит") \(fmt(abs(balance))) ккал \(isToday ? "на \(DF.string(Date(), "HH:mm"))" : "за день")")
+                            Text(L("Баланс дня")).font(F.headline).foregroundStyle(Theme.text)
+                            Text(LF("{0} {1} ккал {2}", "\(balance <= 0 ? L("Дефицит") : L("Профицит"))", "\(fmt(abs(balance)))", "\(isToday ? LF("на {0}", "\(DF.string(Date(), "HH:mm"))") : L("за день"))"))
                                 .font(F.sub).foregroundStyle(balance <= 0 ? Theme.good : Theme.fat)
                         }
                         Spacer()
@@ -181,11 +181,11 @@ struct FoodView: View {
                 .buttonStyle(.plain)
                 if showDetails {
                     VStack(spacing: 12) {
-                        microRow("Клетчатка", t.fiber, 30, goodWhenHigh: true)
-                        microRow("Сахар", t.sugar, 50)
-                        microRow("Соль", t.salt, 5)
+                        microRow(L("Клетчатка"), t.fiber, 30, goodWhenHigh: true)
+                        microRow(L("Сахар"), t.sugar, 50)
+                        microRow(L("Соль"), t.salt, 5)
                     }
-                    Text("Потрачено ≈ \(fmt(spent)) ккал: обмен веществ с учётом времени дня, шаги и тренировки.")
+                    Text(LF("Потрачено ≈ {0} ккал: обмен веществ с учётом времени дня, шаги и тренировки.", "\(fmt(spent))"))
                         .font(F.caption).foregroundStyle(Theme.text3)
                 }
             }
@@ -198,7 +198,7 @@ struct FoodView: View {
             HStack {
                 Text(title).font(F.sub).foregroundStyle(Theme.text2)
                 Spacer()
-                Text("\(fmt(v, 1)) / \(fmt(limit)) г").font(F.caption.monospacedDigit()).foregroundStyle(over ? Theme.bad : Theme.text3)
+                Text(LF("{0} / {1} г", "\(fmt(v, 1))", "\(fmt(limit))")).font(F.caption.monospacedDigit()).foregroundStyle(over ? Theme.bad : Theme.text3)
             }
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
@@ -237,19 +237,19 @@ struct MealCard: View {
                     .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(meal.color.opacity(0.14)))
                 VStack(alignment: .leading, spacing: 1) {
                     Text(meal.title).font(F.headline).foregroundStyle(Theme.text)
-                    Text(items.isEmpty ? "Пусто" : "\(fmt(kcal)) ккал").font(F.sub).foregroundStyle(Theme.text2)
+                    Text(items.isEmpty ? L("Пусто") : LF("{0} ккал", "\(fmt(kcal))")).font(F.sub).foregroundStyle(Theme.text2)
                 }
                 Spacer()
                 if !items.isEmpty {
                     Menu {
                         Button {
-                            copy = CopyRequest(entries: items, meal: meal, title: "\(meal.title) целиком")
-                        } label: { Label("Добавить весь приём в другой день", systemImage: "doc.on.doc") }
+                            copy = CopyRequest(entries: items, meal: meal, title: LF("{0} целиком", "\(meal.title)"))
+                        } label: { Label(L("Добавить весь приём в другой день"), systemImage: "doc.on.doc") }
                         if !Calendar.current.isDateInToday(date) {
                             Button {
                                 haptic(.medium)
                                 withAnimation { store.copyEntries(items, to: Date(), meal: meal) }
-                            } label: { Label("Повторить сегодня", systemImage: "arrow.uturn.forward") }
+                            } label: { Label(L("Повторить сегодня"), systemImage: "arrow.uturn.forward") }
                         }
                     } label: {
                         Image(systemName: "ellipsis").font(.system(size: 15, weight: .bold))
@@ -284,23 +284,23 @@ struct MealCard: View {
                             Button {
                                 withAnimation { store.copyEntries([e], to: Date(), meal: e.meal) }
                                 UINotificationFeedbackGenerator().notificationOccurred(.success)
-                            } label: { Label("Добавить и сегодня", systemImage: "arrow.uturn.forward") }
+                            } label: { Label(L("Добавить и сегодня"), systemImage: "arrow.uturn.forward") }
                         } else {
                             Button {
                                 withAnimation { store.copyEntries([e], to: date, meal: e.meal) }
                                 UINotificationFeedbackGenerator().notificationOccurred(.success)
-                            } label: { Label("Добавить ещё порцию", systemImage: "plus.square.on.square") }
+                            } label: { Label(L("Добавить ещё порцию"), systemImage: "plus.square.on.square") }
                         }
                         Button { copy = CopyRequest(entries: [e], meal: e.meal, title: e.name) } label: {
-                            Label("Добавить в другой день…", systemImage: "calendar.badge.plus")
+                            Label(L("Добавить в другой день…"), systemImage: "calendar.badge.plus")
                         }
                         Button {
                             store.saveEntryAsDish(e)
                             UINotificationFeedbackGenerator().notificationOccurred(.success)
-                        } label: { Label("Сохранить в «Мои блюда»", systemImage: "star") }
+                        } label: { Label(L("Сохранить в «Мои блюда»"), systemImage: "star") }
                         Divider()
-                        Button { onOpen(e) } label: { Label("Изменить", systemImage: "pencil") }
-                        Button(role: .destructive) { onDelete(e) } label: { Label("Удалить", systemImage: "trash") }
+                        Button { onOpen(e) } label: { Label(L("Изменить"), systemImage: "pencil") }
+                        Button(role: .destructive) { onDelete(e) } label: { Label(L("Удалить"), systemImage: "trash") }
                     }
                 }
             } else if !yesterday.isEmpty {
@@ -311,9 +311,9 @@ struct MealCard: View {
                 } label: {
                     HStack(spacing: 10) {
                         Image(systemName: "arrow.counterclockwise").font(.system(size: 13, weight: .semibold))
-                        Text("Повторить как вчера").font(F.sub.weight(.medium))
+                        Text(L("Повторить как вчера")).font(F.sub.weight(.medium))
                         Spacer()
-                        Text("\(fmt(yesterday.reduce(0) { $0 + $1.kcal })) ккал").font(F.sub).foregroundStyle(Theme.text3)
+                        Text(LF("{0} ккал", "\(fmt(yesterday.reduce(0) { $0 + $1.kcal }))")).font(F.sub).foregroundStyle(Theme.text3)
                     }
                     .foregroundStyle(Theme.text2)
                     .padding(.horizontal, S.m).padding(.vertical, 13)
@@ -341,7 +341,7 @@ struct FoodRow: View {
                     }
                     Text(entry.name).font(F.body.weight(.medium)).foregroundStyle(Theme.text).lineLimit(1)
                 }
-                Text("\(fmt(entry.grams)) г · Б \(fmt(entry.protein, 1)) · Ж \(fmt(entry.fat, 1)) · У \(fmt(entry.carbs, 1))")
+                Text(LF("{0} г · Б {1} · Ж {2} · У {3}", "\(fmt(entry.grams))", "\(fmt(entry.protein, 1))", "\(fmt(entry.fat, 1))", "\(fmt(entry.carbs, 1))"))
                     .font(F.caption).foregroundStyle(Theme.text3).lineLimit(1)
             }
             Spacer(minLength: 8)
@@ -370,7 +370,7 @@ struct SwipeToDelete<Content: View>: View {
                     } label: {
                         VStack(spacing: 3) {
                             Image(systemName: "trash.fill").font(.system(size: 15, weight: .semibold))
-                            Text("Удалить").font(F.caption)
+                            Text(L("Удалить")).font(F.caption)
                         }
                         .foregroundStyle(.white)
                         .frame(width: reveal)
@@ -427,7 +427,7 @@ struct EntryEditSheet: View {
                     Card {
                         VStack(alignment: .leading, spacing: S.m) {
                             HStack {
-                                Text("Съел, г").font(F.body)
+                                Text(L("Съел, г")).font(F.body)
                                 Spacer()
                                 DecimalField(value: $entry.grams, integer: true)
                                     .multilineTextAlignment(.trailing)
@@ -438,14 +438,14 @@ struct EntryEditSheet: View {
                         }
                     }
                     VStack(alignment: .leading, spacing: S.s) {
-                        Text("Приём пищи").font(F.sub).foregroundStyle(Theme.text2)
+                        Text(L("Приём пищи")).font(F.sub).foregroundStyle(Theme.text2)
                         MealChips(meal: $entry.meal)
                     }
                     Button(role: .destructive) {
                         dismiss()
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { onDelete() }
                     } label: {
-                        Text("Удалить из дневника").font(F.headline).foregroundStyle(Theme.bad)
+                        Text(L("Удалить из дневника")).font(F.headline).foregroundStyle(Theme.bad)
                             .frame(maxWidth: .infinity, minHeight: 50)
                     }
                     .buttonStyle(.plain)
@@ -454,7 +454,7 @@ struct EntryEditSheet: View {
             }
             .background(AppBackground())
             .safeAreaInset(edge: .bottom) {
-                PrimaryButton(title: "Сохранить", enabled: entry.grams > 0) {
+                PrimaryButton(title: L("Сохранить"), enabled: entry.grams > 0) {
                     store.updateFood(entry)
                     dismiss()
                 }
@@ -462,7 +462,7 @@ struct EntryEditSheet: View {
                 .background(Theme.bg)
             }
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Отмена") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("Отмена")) { dismiss() } } }
             .keyboardDoneButton()
         }
         .presentationDetents([.large])
@@ -483,12 +483,12 @@ struct NutritionHero: View {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(fmt(kcal)).font(F.number(40)).contentTransition(.numericText())
                         .animation(.spring(response: 0.4), value: kcal)
-                    Text("ккал").font(F.sub).foregroundStyle(Theme.text2)
+                    Text(L("ккал")).font(F.sub).foregroundStyle(Theme.text2)
                 }
                 HStack(spacing: S.s) {
-                    tile("Белки", protein, Theme.protein)
-                    tile("Жиры", fat, Theme.fat)
-                    tile("Углеводы", carbs, Theme.carbs)
+                    tile(L("Белки"), protein, Theme.protein)
+                    tile(L("Жиры"), fat, Theme.fat)
+                    tile(L("Углеводы"), carbs, Theme.carbs)
                 }
             }
         }
@@ -499,7 +499,7 @@ struct NutritionHero: View {
                 Circle().fill(c).frame(width: 7, height: 7)
                 Text(t).font(F.caption).foregroundStyle(Theme.text2)
             }
-            Text("\(fmt(v, 1)) г").font(F.number(16)).foregroundStyle(Theme.text)
+            Text(LF("{0} г", "\(fmt(v, 1))")).font(F.number(16)).foregroundStyle(Theme.text)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
@@ -593,9 +593,9 @@ struct AddFoodSheet: View {
                     searchField
                     if query.isEmpty {
                         HStack(spacing: 10) {
-                            method("Скан", "barcode.viewfinder", "штрихкод") { showScanner = true }
-                            method("Фото", "camera", "или текстом") { showAI = true }
-                            method("Вручную", "square.and.pencil", "своё КБЖУ") { path.append("custom") }
+                            method(L("Скан"), "barcode.viewfinder", L("штрихкод")) { showScanner = true }
+                            method(L("Фото"), "camera", L("или текстом")) { showAI = true }
+                            method(L("Вручную"), "square.and.pencil", L("своё КБЖУ")) { path.append("custom") }
                         }
                         Button {
                             haptic(); showRecipe = true
@@ -605,8 +605,8 @@ struct AddFoodSheet: View {
                                     .frame(width: 40, height: 40)
                                     .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.accent))
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text("Создать своё блюдо").font(F.headline).foregroundStyle(Theme.text)
-                                    Text("Из продуктов — КБЖУ посчитается само, потом в одно касание").font(F.caption).foregroundStyle(Theme.text3)
+                                    Text(L("Создать своё блюдо")).font(F.headline).foregroundStyle(Theme.text)
+                                    Text(L("Из продуктов — КБЖУ посчитается само, потом в одно касание")).font(F.caption).foregroundStyle(Theme.text3)
                                 }
                                 Spacer()
                                 Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.text3)
@@ -620,7 +620,7 @@ struct AddFoodSheet: View {
 
                     // Step 3 — pick a product
                     if !scanned.isEmpty {
-                        section("Сканированные") {
+                        section(L("Сканированные")) {
                             ForEach(Array(scanned.enumerated()), id: \.element.id) { i, p in
                                 if i > 0 { RowDivider() }
                                 Button { path.append(p) } label: {
@@ -628,7 +628,7 @@ struct AddFoodSheet: View {
                                         ProductImage(url: p.image, size: 40)
                                         VStack(alignment: .leading, spacing: 2) {
                                             Text(p.displayName).font(F.body.weight(.medium)).foregroundStyle(Theme.text).lineLimit(1)
-                                            Text(p.brand ?? "на 100 г").font(F.caption).foregroundStyle(Theme.text3).lineLimit(1)
+                                            Text(p.brand ?? L("на 100 г")).font(F.caption).foregroundStyle(Theme.text3).lineLimit(1)
                                         }
                                         Spacer()
                                         Text(fmt(p.kcal ?? 0)).font(F.number(15)).foregroundStyle(Theme.text2)
@@ -640,16 +640,16 @@ struct AddFoodSheet: View {
                             }
                         }
                     }
-                    if !library.isEmpty { items("Мои блюда", library, mine: true) }
-                    if !recent.isEmpty { items("Недавние", recent) }
-                    if !presets.isEmpty { items("База продуктов", presets) }
+                    if !library.isEmpty { items(L("Мои блюда"), library, mine: true) }
+                    if !recent.isEmpty { items(L("Недавние"), recent) }
+                    if !presets.isEmpty { items(L("База продуктов"), presets) }
                     if !query.isEmpty && library.isEmpty && presets.isEmpty && scanned.isEmpty {
                         VStack(alignment: .leading, spacing: S.m) {
-                            Text("Ничего не нашлось").font(F.headline)
-                            Text("Опиши блюдо словами — посчитаю КБЖУ, или впиши его вручную.").font(F.sub).foregroundStyle(Theme.text2)
+                            Text(L("Ничего не нашлось")).font(F.headline)
+                            Text(L("Опиши блюдо словами — посчитаю КБЖУ, или впиши его вручную.")).font(F.sub).foregroundStyle(Theme.text2)
                             HStack(spacing: 10) {
-                                SecondaryButton(title: "Вручную") { path.append("custom") }
-                                PrimaryButton(title: "Распознать") { showAI = true }
+                                SecondaryButton(title: L("Вручную")) { path.append("custom") }
+                                PrimaryButton(title: L("Распознать")) { showAI = true }
                             }
                         }
                     }
@@ -660,9 +660,9 @@ struct AddFoodSheet: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .background(AppBackground())
-            .navigationTitle("Добавить еду")
+            .navigationTitle(L("Добавить еду"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Закрыть") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("Закрыть")) { dismiss() } } }
             .navigationDestination(for: FoodItem.self) { item in
                 PortionView(item: item, meal: $meal, date: date) { dismiss() }
             }
@@ -699,7 +699,7 @@ struct AddFoodSheet: View {
     private var searchField: some View {
         HStack(spacing: 10) {
             Image(systemName: "magnifyingglass").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.text3)
-            TextField("Найти продукт", text: $query)
+            TextField(L("Найти продукт"), text: $query)
                 .font(F.body)
                 .focused($searching)
                 .submitLabel(.search)
@@ -753,7 +753,7 @@ struct AddFoodSheet: View {
                         HStack(spacing: 12) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(item.name).font(F.body.weight(.medium)).foregroundStyle(Theme.text).lineLimit(1)
-                                Text("\(fmt(item.defaultGrams)) г · \(fmt(item.kcal * item.defaultGrams / 100)) ккал · Б \(fmt(item.protein * item.defaultGrams / 100, 1)) Ж \(fmt(item.fat * item.defaultGrams / 100, 1)) У \(fmt(item.carbs * item.defaultGrams / 100, 1))")
+                                Text(LF("{0} г · {1} ккал · Б {2} Ж {3} У {4}", "\(fmt(item.defaultGrams))", "\(fmt(item.kcal * item.defaultGrams / 100))", "\(fmt(item.protein * item.defaultGrams / 100, 1))", "\(fmt(item.fat * item.defaultGrams / 100, 1))", "\(fmt(item.carbs * item.defaultGrams / 100, 1))"))
                                     .font(F.caption).foregroundStyle(Theme.text3).lineLimit(1)
                             }
                             Spacer()
@@ -774,13 +774,13 @@ struct AddFoodSheet: View {
                 }
                 .padding(.horizontal, S.m).padding(.vertical, 11)
                 .contextMenu {
-                    Button { path.append(item) } label: { Label("Выбрать вес", systemImage: "scalemass") }
+                    Button { path.append(item) } label: { Label(L("Выбрать вес"), systemImage: "scalemass") }
                     if mine {
                         Button(role: .destructive) { withAnimation { store.removeFromLibrary(item) } } label: {
-                            Label("Убрать из «Мои блюда»", systemImage: "trash")
+                            Label(L("Убрать из «Мои блюда»"), systemImage: "trash")
                         }
                     } else {
-                        Button { store.saveToLibrary(item) } label: { Label("Сохранить в «Мои блюда»", systemImage: "star") }
+                        Button { store.saveToLibrary(item) } label: { Label(L("Сохранить в «Мои блюда»"), systemImage: "star") }
                     }
                 }
             }
@@ -809,7 +809,7 @@ struct PortionView: View {
                 Card {
                     VStack(alignment: .leading, spacing: S.m) {
                         HStack {
-                            Text("Порция, г").font(F.body)
+                            Text(L("Порция, г")).font(F.body)
                             Spacer()
                             DecimalField(value: $grams, integer: true)
                                 .multilineTextAlignment(.trailing)
@@ -818,14 +818,14 @@ struct PortionView: View {
                         }
                         GramChips(grams: $grams)
                         RowDivider(inset: 0)
-                        QuantityStepper(count: $count, unitName: "порц.")
+                        QuantityStepper(count: $count, unitName: L("порц."))
                         if count != 1 {
-                            Text("Итого \(fmt(grams * count)) г").font(F.sub).foregroundStyle(Theme.text2)
+                            Text(LF("Итого {0} г", "\(fmt(grams * count))")).font(F.sub).foregroundStyle(Theme.text2)
                         }
                     }
                 }
                 VStack(alignment: .leading, spacing: S.s) {
-                    Text("Приём пищи").font(F.sub).foregroundStyle(Theme.text2)
+                    Text(L("Приём пищи")).font(F.sub).foregroundStyle(Theme.text2)
                     MealChips(meal: $meal)
                 }
             }
@@ -833,7 +833,7 @@ struct PortionView: View {
         }
         .background(AppBackground())
         .safeAreaInset(edge: .bottom) {
-            PrimaryButton(title: "Добавить · \(fmt(item.kcal * k)) ккал", enabled: grams * count > 0) {
+            PrimaryButton(title: LF("Добавить · {0} ккал", "\(fmt(item.kcal * k))"), enabled: grams * count > 0) {
                 store.addFood(item, grams: grams * count, meal: meal, day: date)
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
                 onDone()
@@ -842,7 +842,7 @@ struct PortionView: View {
             .background(Theme.bg)
         }
         .keyboardDoneButton()
-        .navigationTitle("Порция")
+        .navigationTitle(L("Порция"))
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             if !loaded { grams = item.defaultGrams; loaded = true }
@@ -880,39 +880,39 @@ struct CustomFoodView: View {
             VStack(alignment: .leading, spacing: S.l) {
                 Card {
                     VStack(alignment: .leading, spacing: 14) {
-                        TextField("Название, например «Плов»", text: $name).font(F.headline)
+                        TextField(L("Название, например «Плов»"), text: $name).font(F.headline)
                         RowDivider(inset: 0)
-                        FieldRow(title: "Сколько съел", value: $grams, unit: "г", integer: true)
+                        FieldRow(title: L("Сколько съел"), value: $grams, unit: L("г"), integer: true)
                         RowDivider(inset: 0)
-                        Toggle("КБЖУ на всю порцию", isOn: $perPortion).font(F.body).tint(Theme.accent)
+                        Toggle(L("КБЖУ на всю порцию"), isOn: $perPortion).font(F.body).tint(Theme.accent)
                     }
                 }
 
                 VStack(alignment: .leading, spacing: S.s) {
-                    Text(perPortion ? "На всю порцию" : "На 100 г").font(F.sub).foregroundStyle(Theme.text2)
+                    Text(perPortion ? L("На всю порцию") : L("На 100 г")).font(F.sub).foregroundStyle(Theme.text2)
                     Card {
                         VStack(spacing: 14) {
-                            FieldRow(title: "Калории", value: $kcal, unit: "ккал")
+                            FieldRow(title: L("Калории"), value: $kcal, unit: L("ккал"))
                             RowDivider(inset: 0)
-                            FieldRow(title: "Белки", value: $protein, unit: "г")
+                            FieldRow(title: L("Белки"), value: $protein, unit: L("г"))
                             RowDivider(inset: 0)
-                            FieldRow(title: "Жиры", value: $fat, unit: "г")
+                            FieldRow(title: L("Жиры"), value: $fat, unit: L("г"))
                             RowDivider(inset: 0)
-                            FieldRow(title: "Углеводы", value: $carbs, unit: "г")
+                            FieldRow(title: L("Углеводы"), value: $carbs, unit: L("г"))
                             if showMore {
                                 RowDivider(inset: 0)
-                                FieldRow(title: "Сахар", value: $sugar, unit: "г")
+                                FieldRow(title: L("Сахар"), value: $sugar, unit: L("г"))
                                 RowDivider(inset: 0)
-                                FieldRow(title: "Клетчатка", value: $fiber, unit: "г")
+                                FieldRow(title: L("Клетчатка"), value: $fiber, unit: L("г"))
                                 RowDivider(inset: 0)
-                                FieldRow(title: "Соль", value: $salt, unit: "г")
+                                FieldRow(title: L("Соль"), value: $salt, unit: L("г"))
                             }
                         }
                     }
                     HStack {
-                        Button(showMore ? "Скрыть сахар и соль" : "Сахар, клетчатка, соль") { withAnimation { showMore.toggle() } }
+                        Button(showMore ? L("Скрыть сахар и соль") : L("Сахар, клетчатка, соль")) { withAnimation { showMore.toggle() } }
                         Spacer()
-                        Button("Калории из БЖУ") { kcal = (protein * 4 + fat * 9 + carbs * 4).rounded() }
+                        Button(L("Калории из БЖУ")) { kcal = (protein * 4 + fat * 9 + carbs * 4).rounded() }
                     }
                     .font(F.sub.weight(.medium))
                     .foregroundStyle(Theme.accent)
@@ -922,21 +922,21 @@ struct CustomFoodView: View {
                 NutritionHero(kcal: kcal * factor, protein: protein * factor, fat: fat * factor, carbs: carbs * factor)
 
                 VStack(alignment: .leading, spacing: S.s) {
-                    Text("Приём пищи").font(F.sub).foregroundStyle(Theme.text2)
+                    Text(L("Приём пищи")).font(F.sub).foregroundStyle(Theme.text2)
                     MealChips(meal: $meal)
                 }
-                Toggle("Сохранить в «Мои блюда»", isOn: $saveToLibrary).font(F.body).tint(Theme.accent)
+                Toggle(L("Сохранить в «Мои блюда»"), isOn: $saveToLibrary).font(F.body).tint(Theme.accent)
             }
             .padding(S.page)
         }
         .background(AppBackground())
         .safeAreaInset(edge: .bottom) {
-            PrimaryButton(title: "Добавить", enabled: valid) { add() }
+            PrimaryButton(title: L("Добавить"), enabled: valid) { add() }
                 .padding(.horizontal, S.page).padding(.vertical, S.s)
                 .background(Theme.bg)
         }
         .keyboardDoneButton()
-        .navigationTitle("Свой продукт")
+        .navigationTitle(L("Свой продукт"))
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { if name.isEmpty { name = initialName } }
     }

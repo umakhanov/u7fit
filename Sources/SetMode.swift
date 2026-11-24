@@ -20,33 +20,33 @@ enum SetMode {
     ]
 
     static func of(_ name: String, custom: [LibExercise] = []) -> SetMode {
-        let n = name.lowercased().trimmingCharacters(in: .whitespaces)
+        let n = Lang.canon(name).lowercased().trimmingCharacters(in: .whitespaces)
         guard !n.isEmpty else { return .weighted }
         if holds.contains(n) { return .hold }
         if let e = (custom + ExerciseLibrary.all).first(where: { $0.name.lowercased() == n }) {
             if e.place == .bar || e.place == .street { return .bodyweight }
         }
         // gym or typed by hand: recognise bodyweight moves by their name
-        if n.contains("гравитрон") || n.contains("тренажёр") || n.contains("тренажер") { return .weighted }
-        let keys = ["подтяг", "отжим", "брусья", "выход сил", "подъём перевор", "подъем перевор",
-                    "подъём ног в висе", "подъем ног в висе", "подъём коленей", "подъем коленей", "к перекладине"]
+        if n.contains(L("гравитрон")) || n.contains(L("тренажёр")) || n.contains(L("тренажер")) { return .weighted }
+        let keys = [L("подтяг"), L("отжим"), L("брусья"), L("выход сил"), L("подъём перевор"), L("подъем перевор"),
+                    L("подъём ног в висе"), L("подъем ног в висе"), L("подъём коленей"), L("подъем коленей"), L("к перекладине")]
         if keys.contains(where: { n.contains($0) }) { return .bodyweight }
-        if n.hasPrefix("вис ") || (n.contains(" вис") && !n.contains("в висе")) { return .hold }
+        if n.hasPrefix(L("вис ")) || (n.contains(L(" вис")) && !n.contains(L("в висе"))) { return .hold }
         return .weighted
     }
 
     /// Moves where you lift (almost) your whole body — here the total load is worth showing.
     static func liftsWholeBody(_ name: String) -> Bool {
         let n = name.lowercased()
-        if n.contains("резинк") || n.contains("австрал") || n.contains("негатив") { return false }
-        return ["подтяг", "выход", "брусья", "отжимания на брусьях", "отжимания на турнике", "корейские", "подъём перевор", "подъем перевор"]
+        if n.contains(L("резинк")) || n.contains(L("австрал")) || n.contains(L("негатив")) { return false }
+        return [L("подтяг"), L("выход"), L("брусья"), L("отжимания на брусьях"), L("отжимания на турнике"), L("корейские"), L("подъём перевор"), L("подъем перевор")]
             .contains { n.contains($0) }
     }
 
-    var repsTitle: String { self == .hold ? "сек" : "раз" }
-    var repsPlaceholder: String { self == .hold ? "сек" : "раз" }
-    var weightTitle: String { self == .weighted ? "вес, кг" : "доп. вес" }
-    var weightPlaceholder: String { self == .weighted ? "кг" : "+0" }
+    var repsTitle: String { self == .hold ? L("сек") : L("раз") }
+    var repsPlaceholder: String { self == .hold ? L("сек") : L("раз") }
+    var weightTitle: String { self == .weighted ? L("вес, кг") : L("доп. вес") }
+    var weightPlaceholder: String { self == .weighted ? L("кг") : "+0" }
 }
 
 enum SetFormat {
@@ -54,11 +54,11 @@ enum SetFormat {
     static func line(_ s: WorkoutSet, _ mode: SetMode) -> String {
         switch mode {
         case .weighted:
-            return s.weight > 0 ? "\(fmt(s.reps)) × \(fmt(s.weight, 1)) кг" : "\(fmt(s.reps)) повт."
+            return s.weight > 0 ? LF("{0} × {1} кг", "\(fmt(s.reps))", "\(fmt(s.weight, 1))") : LF("{0} повт.", "\(fmt(s.reps))")
         case .bodyweight:
-            return "\(fmt(s.reps)) раз · " + (s.weight > 0 ? "+\(fmt(s.weight, 1)) кг" : "свой вес")
+            return LF("{0} раз · ", "\(fmt(s.reps))") + (s.weight > 0 ? LF("+{0} кг", "\(fmt(s.weight, 1))") : L("свой вес"))
         case .hold:
-            return "\(fmt(s.reps)) сек" + (s.weight > 0 ? " · +\(fmt(s.weight, 1)) кг" : "")
+            return LF("{0} сек", "\(fmt(s.reps))") + (s.weight > 0 ? LF(" · +{0} кг", "\(fmt(s.weight, 1))") : "")
         }
     }
 
@@ -66,8 +66,8 @@ enum SetFormat {
     static func short(_ s: WorkoutSet, _ mode: SetMode) -> String {
         switch mode {
         case .weighted: return fmt(s.reps) + (s.weight > 0 ? "×\(fmt(s.weight, 1))" : "")
-        case .bodyweight: return fmt(s.reps) + (s.weight > 0 ? " (+\(fmt(s.weight, 1)) кг)" : "")
-        case .hold: return "\(fmt(s.reps)) с" + (s.weight > 0 ? " (+\(fmt(s.weight, 1)) кг)" : "")
+        case .bodyweight: return fmt(s.reps) + (s.weight > 0 ? LF(" (+{0} кг)", "\(fmt(s.weight, 1))") : "")
+        case .hold: return LF("{0} с", "\(fmt(s.reps))") + (s.weight > 0 ? LF(" (+{0} кг)", "\(fmt(s.weight, 1))") : "")
         }
     }
 
@@ -75,10 +75,10 @@ enum SetFormat {
     static func summary(_ sets: [WorkoutSet], _ mode: SetMode) -> String {
         guard let first = sets.first else { return "" }
         if sets.allSatisfy({ $0.reps == first.reps && $0.weight == first.weight }) {
-            let r = mode == .hold ? "\(fmt(first.reps)) с" : fmt(first.reps)
+            let r = mode == .hold ? LF("{0} с", "\(fmt(first.reps))") : fmt(first.reps)
             switch mode {
-            case .weighted: return "\(sets.count)×\(r)" + (first.weight > 0 ? " · \(fmt(first.weight, 1)) кг" : "")
-            case .bodyweight, .hold: return "\(sets.count)×\(r)" + (first.weight > 0 ? " · +\(fmt(first.weight, 1)) кг" : (mode == .bodyweight ? " · свой вес" : ""))
+            case .weighted: return "\(sets.count)×\(r)" + (first.weight > 0 ? LF(" · {0} кг", "\(fmt(first.weight, 1))") : "")
+            case .bodyweight, .hold: return "\(sets.count)×\(r)" + (first.weight > 0 ? LF(" · +{0} кг", "\(fmt(first.weight, 1))") : (mode == .bodyweight ? L(" · свой вес") : ""))
             }
         }
         return sets.map { short($0, mode) }.joined(separator: ", ")
@@ -89,13 +89,13 @@ enum SetFormat {
         switch mode {
         case .weighted:
             let top = sets.map(\.weight).max() ?? 0
-            return top > 0 ? "до \(fmt(top, 1)) кг" : nil
+            return top > 0 ? LF("до {0} кг", "\(fmt(top, 1))") : nil
         case .bodyweight:
             let r = sets.reduce(0) { $0 + $1.reps }
-            return r > 0 ? "\(fmt(r)) раз" : nil
+            return r > 0 ? LF("{0} раз", "\(fmt(r))") : nil
         case .hold:
             let r = sets.reduce(0) { $0 + $1.reps }
-            return r > 0 ? "\(fmt(r)) сек" : nil
+            return r > 0 ? LF("{0} сек", "\(fmt(r))") : nil
         }
     }
 }
@@ -145,15 +145,15 @@ struct SetFields: View {
     @ViewBuilder private var trailing: some View {
         switch mode {
         case .weighted:
-            Text("кг").font(F.caption).foregroundStyle(Theme.text2)
+            Text(L("кг")).font(F.caption).foregroundStyle(Theme.text2)
         case .bodyweight, .hold:
             if set.weight > 0 && wholeBody {
-                Text("= \(fmt(bodyWeight + set.weight, 1)) кг").font(F.caption.weight(.semibold)).foregroundStyle(Theme.accent)
+                Text(LF("= {0} кг", "\(fmt(bodyWeight + set.weight, 1))")).font(F.caption.weight(.semibold)).foregroundStyle(Theme.accent)
                     .lineLimit(1).minimumScaleFactor(0.8)
             } else if set.weight > 0 {
-                Text("кг").font(F.caption).foregroundStyle(Theme.text2)
+                Text(L("кг")).font(F.caption).foregroundStyle(Theme.text2)
             } else {
-                Text(mode == .hold ? "без веса" : "свой вес").font(F.caption).foregroundStyle(Theme.text3)
+                Text(mode == .hold ? L("без веса") : L("свой вес")).font(F.caption).foregroundStyle(Theme.text3)
                     .lineLimit(1).minimumScaleFactor(0.8)
             }
         }
@@ -182,12 +182,12 @@ struct SetModeHint: View {
     }
 
     private var text: String {
-        let own = hasWeighIn ? "Твой вес — \(fmt(bodyWeight, 1)) кг, берём его из последнего взвешивания." : "Свой вес мы возьмём из взвешивания — взвесься в профиле."
+        let own = hasWeighIn ? LF("Твой вес — {0} кг, берём его из последнего взвешивания.", "\(fmt(bodyWeight, 1))") : L("Свой вес мы возьмём из взвешивания — взвесься в профиле.")
         switch mode {
         case .bodyweight:
-            return own + " В «доп. вес» пиши только то, что вешал на пояс или жилет. Без веса — оставь пустым."
+            return own + L(" В «доп. вес» пиши только то, что вешал на пояс или жилет. Без веса — оставь пустым.")
         case .hold:
-            return "Пиши, сколько секунд держал. Доп. вес — только если вешал пояс или блин."
+            return L("Пиши, сколько секунд держал. Доп. вес — только если вешал пояс или блин.")
         case .weighted:
             return ""
         }
@@ -208,10 +208,10 @@ struct ExerciseHistoryCard: View {
             Card {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack(alignment: .firstTextBaseline) {
-                        Eyebrow("Твои результаты")
+                        Eyebrow(L("Твои результаты"))
                         Spacer()
                         if let best {
-                            Text("рекорд \(best.text)").font(F.caption.weight(.semibold)).foregroundStyle(Theme.accent)
+                            Text(LF("рекорд {0}", "\(best.text)")).font(F.caption.weight(.semibold)).foregroundStyle(Theme.accent)
                                 .lineLimit(1).minimumScaleFactor(0.8)
                         }
                     }

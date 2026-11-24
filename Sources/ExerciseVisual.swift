@@ -260,7 +260,7 @@ enum ExercisePhotos {
     ]
 
     static func id(for name: String) -> String? {
-        let n = name.trimmingCharacters(in: .whitespaces)
+        let n = Lang.canon(name).trimmingCharacters(in: .whitespaces)
         if let id = map[n] { return id }
         let low = n.lowercased()
         return map.first { $0.key.lowercased() == low }?.value
@@ -336,7 +336,7 @@ struct ExerciseInfoSheet: View {
                     }
                     .aspectRatio(1.5, contentMode: .fit)
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(name).font(F.title).foregroundStyle(Theme.text)
+                        Text(name.loc).font(F.title).foregroundStyle(Theme.text)
                         if let g = group ?? ExerciseLibrary.group(for: name, custom: []) {
                             Text(g.title).font(F.sub).foregroundStyle(Theme.text2)
                         }
@@ -344,17 +344,17 @@ struct ExerciseInfoSheet: View {
                     ExerciseHistoryCard(name: name)
                     Card {
                         VStack(alignment: .leading, spacing: 10) {
-                            Text("Как записать").font(F.headline)
-                            Text("Добавь упражнение и впиши подходы: сколько раз и с каким весом. Например, 3 подхода по 10 раз с 40 кг. Без веса — оставь вес пустым.")
+                            Text(L("Как записать")).font(F.headline)
+                            Text(L("Добавь упражнение и впиши подходы: сколько раз и с каким весом. Например, 3 подхода по 10 раз с 40 кг. Без веса — оставь вес пустым."))
                                 .font(F.sub).foregroundStyle(Theme.text2)
                                 .fixedSize(horizontal: false, vertical: true)
-                            Text("Или просто напиши тренеру: «\(name) 3×10 по 40 кг» — он сам всё запишет.")
+                            Text(LF("Или просто напиши тренеру: «{0} 3×10 по 40 кг» — он сам всё запишет.", "\(name)"))
                                 .font(F.sub).foregroundStyle(Theme.text2)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
-                    SecondaryButton(title: "Спросить тренера про технику", icon: "bubble.left.and.text.bubble.right") {
-                        AppNav.shared.coachDraft = "Как правильно делать «\(name)»? Коротко про технику и частые ошибки."
+                    SecondaryButton(title: L("Спросить тренера про технику"), icon: "bubble.left.and.text.bubble.right") {
+                        AppNav.shared.coachDraft = LF("Как правильно делать «{0}»? Коротко про технику и частые ошибки.", "\(name)")
                         dismiss()
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { AppNav.shared.showCoach = true }
                     }
@@ -364,13 +364,13 @@ struct ExerciseInfoSheet: View {
             .background(AppBackground())
             .safeAreaInset(edge: .bottom) {
                 if let onAdd {
-                    PrimaryButton(title: "Добавить в тренировку", icon: "plus") { onAdd(); dismiss() }
+                    PrimaryButton(title: L("Добавить в тренировку"), icon: "plus") { onAdd(); dismiss() }
                         .padding(.horizontal, S.page).padding(.vertical, S.s)
                         .background(Theme.bg)
                 }
             }
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Закрыть") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("Закрыть")) { dismiss() } } }
         }
         .presentationDetents([.large])
     }
@@ -475,8 +475,8 @@ struct ExerciseLogSheet: View {
 
     private var planLine: String? {
         guard let n = plannedSets, n > 0 else { return nil }
-        var t = "План тренера: \(n) × \(plannedReps ?? "—")"
-        if let r = rest, !r.isEmpty { t += " · отдых \(r)" }
+        var t = LF("План тренера: {0} × {1}", "\(n)", "\(plannedReps ?? "—")")
+        if let r = rest, !r.isEmpty { t += LF(" · отдых {0}", "\(r)") }
         return t
     }
 
@@ -491,22 +491,22 @@ struct ExerciseLogSheet: View {
 
                     VStack(alignment: .leading, spacing: 6) {
                         if let g = group { Eyebrow(g.title, color: Theme.accent) }
-                        Text(name).font(F.title).foregroundStyle(Theme.text)
+                        Text(name.loc).font(F.title).foregroundStyle(Theme.text)
                         if let planLine { Text(planLine).font(F.sub.weight(.semibold)).foregroundStyle(Theme.text) }
                         if let d = detail, !d.isEmpty {
                             Text(d).font(F.sub).foregroundStyle(Theme.text2).fixedSize(horizontal: false, vertical: true)
                         }
-                        Text("На фото — начало и конец движения, они сменяют друг друга.")
+                        Text(L("На фото — начало и конец движения, они сменяют друг друга."))
                             .font(F.caption).foregroundStyle(Theme.text3)
                     }
 
                     Card {
                         VStack(alignment: .leading, spacing: 12) {
                             HStack {
-                                Eyebrow("Записать подходы")
+                                Eyebrow(L("Записать подходы"))
                                 Spacer()
                                 if let last = store.lastSets(for: name), !last.isEmpty {
-                                    Text("в прошлый раз \(SetFormat.summary(last, mode))")
+                                    Text(LF("в прошлый раз {0}", "\(SetFormat.summary(last, mode))"))
                                         .font(F.caption).foregroundStyle(Theme.text3).lineLimit(1)
                                 }
                             }
@@ -526,7 +526,7 @@ struct ExerciseLogSheet: View {
                                         Image(systemName: "minus.circle").font(.system(size: 18)).foregroundStyle(Theme.text3)
                                     }
                                     .buttonStyle(.plain)
-                                    .accessibilityLabel("Убрать подход")
+                                    .accessibilityLabel(L("Убрать подход"))
                                 }
                             }
                             Button {
@@ -534,7 +534,7 @@ struct ExerciseLogSheet: View {
                                 let last = sets.last ?? WorkoutSet()
                                 withAnimation(Motion.snappy) { sets.append(WorkoutSet(reps: last.reps, weight: last.weight)) }
                             } label: {
-                                Label("Подход", systemImage: "plus").font(F.sub.weight(.semibold)).foregroundStyle(Theme.accent)
+                                Label(L("Подход"), systemImage: "plus").font(F.sub.weight(.semibold)).foregroundStyle(Theme.accent)
                             }
                             .buttonStyle(.plain)
                             SetModeHint(mode: mode, bodyWeight: store.currentWeight, hasWeighIn: !store.sortedWeights.isEmpty)
@@ -547,13 +547,13 @@ struct ExerciseLogSheet: View {
             .scrollDismissesKeyboard(.interactively)
             .background(AppBackground())
             .safeAreaInset(edge: .bottom) {
-                PrimaryButton(title: saved ? "Записано" : "Записать в тренировку", icon: saved ? "checkmark" : "plus",
+                PrimaryButton(title: saved ? L("Записано") : L("Записать в тренировку"), icon: saved ? "checkmark" : "plus",
                               enabled: !saved && sets.contains { $0.reps > 0 || $0.weight > 0 }) { save() }
                     .padding(.horizontal, S.page).padding(.vertical, S.s)
                     .background(Theme.bg)
             }
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Закрыть") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("Закрыть")) { dismiss() } } }
             .keyboardDoneButton()
             .onAppear(perform: prefill)
         }

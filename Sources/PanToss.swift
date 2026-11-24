@@ -43,7 +43,7 @@ struct PanTossView: View {
             }
             .frame(width: size, height: size)
         }
-        .accessibilityLabel("Анализ еды")
+        .accessibilityLabel(L("Анализ еды"))
     }
 
     private var pan: some View {
@@ -117,8 +117,8 @@ struct HalfBowl: Shape {
 
 /// Full loading state used by smart food search (text or photo) and barcode lookup.
 struct FoodLoadingView: View {
-    var title = "Анализирую еду…"
-    var subtitle = "Обычно это занимает несколько секунд"
+    var title = L("Анализирую еду…")
+    var subtitle = L("Обычно это занимает несколько секунд")
     var body: some View {
         VStack(spacing: 18) {
             PanTossView(size: 230)

@@ -4,7 +4,7 @@ enum TrainPlace: String, Codable, CaseIterable, Identifiable {
     case gym, street, bar
     var id: String { rawValue }
     var title: String {
-        switch self { case .gym: return "Зал"; case .street: return "Улица"; case .bar: return "Турник" }
+        switch self { case .gym: return L("Зал"); case .street: return L("Улица"); case .bar: return L("Турник") }
     }
 }
 
@@ -14,22 +14,22 @@ enum BarKind: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .pull: return "Подтягивания"
-        case .mu: return "Выходы и подъёмы"
-        case .dips: return "Брусья"
-        case .push: return "Отжимания"
-        case .core: return "Пресс на турнике"
-        case .stat: return "Статика и висы"
+        case .pull: return L("Подтягивания")
+        case .mu: return L("Выходы и подъёмы")
+        case .dips: return L("Брусья")
+        case .push: return L("Отжимания")
+        case .core: return L("Пресс на турнике")
+        case .stat: return L("Статика и висы")
         }
     }
     var short: String {
         switch self {
-        case .pull: return "Подтягивания"
-        case .mu: return "Выходы"
-        case .dips: return "Брусья"
-        case .push: return "Отжимания"
-        case .core: return "Пресс"
-        case .stat: return "Статика"
+        case .pull: return L("Подтягивания")
+        case .mu: return L("Выходы")
+        case .dips: return L("Брусья")
+        case .push: return L("Отжимания")
+        case .core: return L("Пресс")
+        case .stat: return L("Статика")
         }
     }
     var icon: String {
@@ -48,27 +48,27 @@ enum MuscleGroup: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .chest: return "Грудь"
-        case .back: return "Спина"
-        case .shoulders: return "Плечи"
-        case .biceps: return "Бицепс"
-        case .triceps: return "Трицепс"
-        case .forearms: return "Предплечья"
-        case .traps: return "Трапеции"
-        case .abs: return "Пресс / кор"
-        case .quads: return "Квадрицепс"
-        case .hamstrings: return "Бицепс бедра"
-        case .glutes: return "Ягодицы"
-        case .calves: return "Икры"
-        case .cardio: return "Кардио / взрывные"
+        case .chest: return L("Грудь")
+        case .back: return L("Спина")
+        case .shoulders: return L("Плечи")
+        case .biceps: return L("Бицепс")
+        case .triceps: return L("Трицепс")
+        case .forearms: return L("Предплечья")
+        case .traps: return L("Трапеции")
+        case .abs: return L("Пресс / кор")
+        case .quads: return L("Квадрицепс")
+        case .hamstrings: return L("Бицепс бедра")
+        case .glutes: return L("Ягодицы")
+        case .calves: return L("Икры")
+        case .cardio: return L("Кардио / взрывные")
         }
     }
     /// For workout names: «Спина и бицепс».
     var shortTitle: String {
         switch self {
-        case .abs: return "Пресс"
-        case .hamstrings: return "Бицепс бедра"
-        case .cardio: return "Кардио"
+        case .abs: return L("Пресс")
+        case .hamstrings: return L("Бицепс бедра")
+        case .cardio: return L("Кардио")
         default: return title
         }
     }
@@ -354,7 +354,7 @@ enum ExerciseLibrary {
 
     /// Finds the muscle group for any exercise name (library, custom, or by keywords).
     static func group(for name: String, custom: [LibExercise]) -> MuscleGroup? {
-        let n = name.lowercased().trimmingCharacters(in: .whitespaces)
+        let n = Lang.canon(name).lowercased().trimmingCharacters(in: .whitespaces)
         if let e = (custom + all).first(where: { $0.name.lowercased() == n }) { return e.group }
         let keys: [(String, MuscleGroup)] = [("жим лёж", .chest), ("жим леж", .chest), ("грудь", .chest), ("отжим", .chest), ("развед", .chest),
                                               ("тяга", .back), ("подтяг", .back), ("спин", .back),
@@ -392,7 +392,7 @@ struct ExerciseLibraryPicker: View {
         return (custom + ExerciseLibrary.all).filter { e in
             let fits = q.isEmpty
                 ? (e.place == place && (place == .bar ? (kind == nil || kindOf(e) == kind) : (group == nil || e.group == group)))
-                : e.name.lowercased().contains(q)
+                : (e.name.lowercased().contains(q) || e.name.loc.lowercased().contains(q))
             return fits && seen.insert(e.name.lowercased()).inserted
         }
     }
@@ -406,11 +406,11 @@ struct ExerciseLibraryPicker: View {
     private func kindOf(_ e: LibExercise) -> BarKind {
         if let k = ExerciseLibrary.barKind[e.name] { return k }
         let n = e.name.lowercased()
-        if n.contains("выход") || n.contains("подъём перевор") || n.contains("подъем перевор") { return .mu }
-        if n.contains("брус") { return .dips }
-        if n.contains("отжим") { return .push }
-        if n.contains("вис") || n.contains("планш") || n.contains("флаг") || n.contains("стойк") { return .stat }
-        if n.contains("ног") || n.contains("колен") || n.contains("уголок") { return .core }
+        if n.contains(L("выход")) || n.contains(L("подъём перевор")) || n.contains(L("подъем перевор")) { return .mu }
+        if n.contains(L("брус")) { return .dips }
+        if n.contains(L("отжим")) { return .push }
+        if n.contains(L("вис")) || n.contains(L("планш")) || n.contains(L("флаг")) || n.contains(L("стойк")) { return .stat }
+        if n.contains(L("ног")) || n.contains(L("колен")) || n.contains(L("уголок")) { return .core }
         return .pull
     }
 
@@ -430,7 +430,7 @@ struct ExerciseLibraryPicker: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 8) {
                         if items.isEmpty {
-                            Text(cleanQuery.isEmpty ? "Здесь пока пусто" : "Такого в базе нет — создай своё, это быстро")
+                            Text(cleanQuery.isEmpty ? L("Здесь пока пусто") : L("Такого в базе нет — создай своё, это быстро"))
                                 .font(F.sub).foregroundStyle(Theme.text2)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(.top, 14).padding(.horizontal, 4)
@@ -455,14 +455,14 @@ struct ExerciseLibraryPicker: View {
             .background(Theme.bg.ignoresSafeArea())
             .safeAreaInset(edge: .top, spacing: 0) { filters }
             .safeAreaInset(edge: .bottom, spacing: 0) { bottomBar }
-            .navigationTitle("Упражнения")
+            .navigationTitle(L("Упражнения"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(Theme.bg, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Закрыть") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(L("Закрыть")) { dismiss() } }
                 ToolbarItem(placement: .navigationBarTrailing) {
-                    Button { showCustom = true } label: { Label("Своё", systemImage: "plus").labelStyle(.titleAndIcon) }
+                    Button { showCustom = true } label: { Label(L("Своё"), systemImage: "plus").labelStyle(.titleAndIcon) }
                         .fontWeight(.semibold)
                 }
             }
@@ -491,7 +491,7 @@ struct ExerciseLibraryPicker: View {
         VStack(spacing: 10) {
             HStack(spacing: 10) {
                 Image(systemName: "magnifyingglass").font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.text3)
-                TextField("Найти упражнение", text: $query)
+                TextField(L("Найти упражнение"), text: $query)
                     .foregroundStyle(Theme.text)
                     .focused($searching)
                     .submitLabel(.search)
@@ -529,10 +529,10 @@ struct ExerciseLibraryPicker: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         if place == .bar {
-                            chip("Все", active: kind == nil) { kind = nil }
+                            chip(L("Все"), active: kind == nil) { kind = nil }
                             ForEach(BarKind.allCases) { k in chip(k.short, active: kind == k) { kind = k } }
                         } else {
-                            chip("Все", active: group == nil) { group = nil }
+                            chip(L("Все"), active: group == nil) { group = nil }
                             ForEach(groupsHere) { g in chip(g.title, active: group == g) { group = g } }
                         }
                     }
@@ -567,9 +567,9 @@ struct ExerciseLibraryPicker: View {
         return HStack(spacing: 12) {
             ExerciseVisual(name: e.name, group: e.group, size: 60, corner: 14)
             VStack(alignment: .leading, spacing: 4) {
-                Text(e.name).font(F.body.weight(.semibold)).foregroundStyle(Theme.text)
+                Text(e.name.loc).font(F.body.weight(.semibold)).foregroundStyle(Theme.text)
                     .lineLimit(2).fixedSize(horizontal: false, vertical: true)
-                Text(custom.contains(e) ? "Своё · \(e.group.title)" : e.group.title)
+                Text(custom.contains(e) ? LF("Своё · {0}", "\(e.group.title)") : e.group.title)
                     .font(F.caption).foregroundStyle(on ? Theme.accent : Theme.text3)
             }
             Spacer(minLength: 4)
@@ -602,10 +602,10 @@ struct ExerciseLibraryPicker: View {
                     .background(RoundedRectangle(cornerRadius: 14, style: .continuous)
                         .strokeBorder(Theme.accent.opacity(0.5), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])))
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(items.isEmpty && !cleanQuery.isEmpty ? "Создать «\(query.trimmingCharacters(in: .whitespaces))»" : "Нет нужного? Создай своё")
+                    Text(items.isEmpty && !cleanQuery.isEmpty ? LF("Создать «{0}»", "\(query.trimmingCharacters(in: .whitespaces))") : L("Нет нужного? Создай своё"))
                         .font(F.body.weight(.semibold)).foregroundStyle(Theme.text)
                         .lineLimit(2).fixedSize(horizontal: false, vertical: true)
-                    Text("Останется в твоей базе").font(F.caption).foregroundStyle(Theme.text3)
+                    Text(L("Останется в твоей базе")).font(F.caption).foregroundStyle(Theme.text3)
                 }
                 Spacer(minLength: 4)
                 Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Theme.text3)
@@ -626,7 +626,7 @@ struct ExerciseLibraryPicker: View {
             if selected.isEmpty {
                 HStack(spacing: 8) {
                     Image(systemName: "plus.circle.fill").foregroundStyle(Theme.accent)
-                    Text("Нажимай на упражнения, которые делал")
+                    Text(L("Нажимай на упражнения, которые делал"))
                         .font(F.sub.weight(.semibold)).foregroundStyle(Theme.text2)
                 }
                 .frame(maxWidth: .infinity, minHeight: 54)
@@ -637,7 +637,7 @@ struct ExerciseLibraryPicker: View {
                         ForEach(selected, id: \.self) { name in
                             Button { toggle(name) } label: {
                                 HStack(spacing: 6) {
-                                    Text(name).font(.caption.weight(.semibold)).lineLimit(1)
+                                    Text(name.loc).font(.caption.weight(.semibold)).lineLimit(1)
                                     Image(systemName: "xmark").font(.system(size: 9, weight: .heavy)).foregroundStyle(Theme.text3)
                                 }
                                 .padding(.horizontal, 11).frame(height: 30)
@@ -649,7 +649,7 @@ struct ExerciseLibraryPicker: View {
                     }
                     .padding(.vertical, 4).padding(.horizontal, 2)
                 }
-                GradientButton(title: "Добавить \(selected.count) \(word(selected.count))", icon: "checkmark") {
+                GradientButton(title: LF("Добавить {0} {1}", "\(selected.count)", "\(word(selected.count))"), icon: "checkmark") {
                     onAdd(selected)
                     dismiss()
                 }
@@ -686,9 +686,9 @@ struct ExerciseLibraryPicker: View {
 
     private func word(_ n: Int) -> String {
         let m10 = n % 10, m100 = n % 100
-        if m10 == 1 && m100 != 11 { return "упражнение" }
-        if (2...4).contains(m10) && !(12...14).contains(m100) { return "упражнения" }
-        return "упражнений"
+        if m10 == 1 && m100 != 11 { return L("упражнение") }
+        if (2...4).contains(m10) && !(12...14).contains(m100) { return L("упражнения") }
+        return L("упражнений")
     }
 }
 
@@ -704,21 +704,21 @@ struct CustomExerciseSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Название", text: $name).font(.headline)
+                    TextField(L("Название"), text: $name).font(.headline)
                 } header: {
-                    FormHeader("Название")
+                    FormHeader(L("Название"))
                 } footer: {
-                    Text("Упражнение появится в каталоге — только у тебя.")
+                    Text(L("Упражнение появится в каталоге — только у тебя."))
                 }
                 .listRowBackground(Theme.card)
-                Section(header: FormHeader("Где")) {
-                    Picker("Где", selection: $place) {
+                Section(header: FormHeader(L("Где"))) {
+                    Picker(L("Где"), selection: $place) {
                         ForEach(TrainPlace.allCases) { Text($0.title).tag($0) }
                     }
                     .pickerStyle(.segmented)
                 }
                 .listRowBackground(Theme.card)
-                Section(header: FormHeader("Рабочая группа мышц")) {
+                Section(header: FormHeader(L("Рабочая группа мышц"))) {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 110), spacing: 8)], spacing: 8) {
                         ForEach(MuscleGroup.allCases) { g in
                             Button { haptic(); group = g } label: {
@@ -734,7 +734,7 @@ struct CustomExerciseSheet: View {
                 }
                 .listRowBackground(Theme.card)
                 Section {
-                    GradientButton(title: "Сохранить упражнение", icon: "checkmark") {
+                    GradientButton(title: L("Сохранить упражнение"), icon: "checkmark") {
                         let n = name.trimmingCharacters(in: .whitespaces)
                         guard !n.isEmpty else { return }
                         onSave(LibExercise(name: n, group: group, place: place))
@@ -746,9 +746,9 @@ struct CustomExerciseSheet: View {
                 }
             }
             .darkForm()
-            .navigationTitle("Новое упражнение")
+            .navigationTitle(L("Новое упражнение"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Отмена") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("Отмена")) { dismiss() } } }
             .onAppear { if name.isEmpty { name = initialName } }
         }
         .presentationDetents([.large])
@@ -795,7 +795,7 @@ struct RecoveryCard: View {
         let overall = all.isEmpty ? 1 : all.reduce(0) { $0 + $1.percent } / Double(all.count)
         return Card {
             VStack(alignment: .leading, spacing: S.m) {
-                Text("Восстановление").font(F.headline).foregroundStyle(Theme.text)
+                Text(L("Восстановление")).font(F.headline).foregroundStyle(Theme.text)
                 HStack(spacing: 16) {
                     ZStack {
                         Circle().stroke(Theme.card2, lineWidth: 10)
@@ -804,16 +804,16 @@ struct RecoveryCard: View {
                             .rotationEffect(.degrees(-90))
                         VStack(spacing: 0) {
                             Text("\(Int(overall * 100))%").font(F.number(22)).foregroundStyle(Theme.text)
-                            Text("тело").font(.caption2).foregroundStyle(Theme.text3)
+                            Text(L("тело")).font(.caption2).foregroundStyle(Theme.text3)
                         }
                     }
                     .frame(width: 86, height: 86)
                     VStack(alignment: .leading, spacing: 6) {
-                        Text(recovering.isEmpty ? "Готов на все 100" : "Можно тренировать")
+                        Text(recovering.isEmpty ? L("Готов на все 100") : L("Можно тренировать"))
                             .font(.headline).foregroundStyle(Theme.text)
                         Text(recovering.isEmpty
-                             ? "Все группы мышц восстановлены — выбирай любую тренировку."
-                             : "Лучше сегодня: " + ready.prefix(4).map { $0.group.title.lowercased() }.joined(separator: ", ") + ".")
+                             ? L("Все группы мышц восстановлены — выбирай любую тренировку.")
+                             : L("Лучше сегодня: ") + ready.prefix(4).map { $0.group.title.lowercased() }.joined(separator: ", ") + ".")
                             .font(.caption).foregroundStyle(Theme.text2)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -826,7 +826,7 @@ struct RecoveryCard: View {
                                 HStack {
                                     Text(it.group.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
                                     Spacer()
-                                    Text(hoursLeft < 1 ? "почти готово" : "ещё \(Int(hoursLeft.rounded())) ч")
+                                    Text(hoursLeft < 1 ? L("почти готово") : LF("ещё {0} ч", "\(Int(hoursLeft.rounded()))"))
                                         .font(.caption.weight(.semibold)).foregroundStyle(color(it.percent))
                                 }
                                 GeometryReader { geo in

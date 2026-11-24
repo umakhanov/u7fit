@@ -16,9 +16,9 @@ struct CoachView: View {
     @FocusState private var focused: Bool
 
     private let suggestions: [(String, String)] = [
-        ("list.bullet.rectangle", "Составь тренировку на сегодня"),
-        ("calendar", "Спланируй мою неделю"),
-        ("questionmark.circle", "Сколько отдыхать между подходами?")
+        ("list.bullet.rectangle", L("Составь тренировку на сегодня")),
+        ("calendar", L("Спланируй мою неделю")),
+        ("questionmark.circle", L("Сколько отдыхать между подходами?"))
     ]
 
     var body: some View {
@@ -52,7 +52,7 @@ struct CoachView: View {
         .onAppear {
             if let id = AppNav.shared.coachWorkoutID, let w = store.db.workouts.first(where: { $0.id == id }) {
                 AppNav.shared.coachWorkoutID = nil
-                var m = CoachMessage(role: "assistant", text: "Дописываем «\(w.displayTitle)». Напиши, что ещё сделал, — добавлю сюда и пересчитаю время и калории.")
+                var m = CoachMessage(role: "assistant", text: LF("Дописываем «{0}». Напиши, что ещё сделал, — добавлю сюда и пересчитаю время и калории.", "\(w.displayTitle)"))
                 m.workout = w
                 m.saved = true
                 messages = [m]
@@ -87,8 +87,8 @@ struct CoachView: View {
             .buttonStyle(.plain)
             Spacer()
             VStack(spacing: 1) {
-                Text("Тренер").font(F.headline).foregroundStyle(Theme.text)
-                Text(thinking ? "печатает…" : "тренировки и восстановление").font(F.caption).foregroundStyle(Theme.text3)
+                Text(L("Тренер")).font(F.headline).foregroundStyle(Theme.text)
+                Text(thinking ? L("печатает…") : L("тренировки и восстановление")).font(F.caption).foregroundStyle(Theme.text3)
             }
             Spacer()
             Button {
@@ -114,23 +114,23 @@ struct CoachView: View {
     private var intro: some View {
         VStack(alignment: .leading, spacing: S.l) {
             VStack(alignment: .leading, spacing: S.s) {
-                Text(store.db.profile.name.isEmpty ? "Чем займёмся?" : "\(store.db.profile.name), чем займёмся?")
+                Text(store.db.profile.name.isEmpty ? L("Чем займёмся?") : LF("{0}, чем займёмся?", "\(store.db.profile.name)"))
                     .font(F.display).foregroundStyle(Theme.text)
                     .fixedSize(horizontal: false, vertical: true)
-                Text("Я помогаю с тренировками: составлю план, подскажу технику и сам запишу то, что ты сделал.")
+                Text(L("Я помогаю с тренировками: составлю план, подскажу технику и сам запишу то, что ты сделал."))
                     .font(F.body).foregroundStyle(Theme.text2)
                     .fixedSize(horizontal: false, vertical: true)
             }
             VStack(alignment: .leading, spacing: 10) {
-                Text("Как записать тренировку").font(F.headline).foregroundStyle(Theme.text)
-                Text("Пиши как другу: упражнение, подходы × повторения и вес. Можно всё сразу.")
+                Text(L("Как записать тренировку")).font(F.headline).foregroundStyle(Theme.text)
+                Text(L("Пиши как другу: упражнение, подходы × повторения и вес. Можно всё сразу."))
                     .font(F.sub).foregroundStyle(Theme.text2)
                 VStack(alignment: .leading, spacing: 6) {
-                    example("Жим лёжа 3 по 10 на 60 кг")
-                    example("Подтягивания 4×8, отжимания 3×20")
-                    example("Бегал 30 минут, 5 км")
+                    example(L("Жим лёжа 3 по 10 на 60 кг"))
+                    example(L("Подтягивания 4×8, отжимания 3×20"))
+                    example(L("Бегал 30 минут, 5 км"))
                 }
-                Text("Тренер сам сохранит тренировку в историю — потом можно поправить.")
+                Text(L("Тренер сам сохранит тренировку в историю — потом можно поправить."))
                     .font(F.caption).foregroundStyle(Theme.text3)
             }
             .padding(S.m)
@@ -201,7 +201,7 @@ struct CoachView: View {
     private var typing: some View {
         HStack(spacing: 10) {
             TypingDots()
-            Text(slowHint ? "Подожди чуть-чуть, ещё думаю…" : "Тренер печатает")
+            Text(slowHint ? L("Подожди чуть-чуть, ещё думаю…") : L("Тренер печатает"))
                 .font(F.sub).foregroundStyle(Theme.text2)
         }
         .padding(.horizontal, 14).padding(.vertical, 12)
@@ -231,8 +231,8 @@ struct CoachView: View {
                     HStack(alignment: .center, spacing: 12) {
                         ExerciseVisual(name: it.name, size: 46, corner: 11)
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(it.name).font(F.body.weight(.medium)).foregroundStyle(Theme.text)
-                            let sub = [it.detail, it.rest.map { "отдых \($0)" }].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+                            Text(it.name.loc).font(F.body.weight(.medium)).foregroundStyle(Theme.text)
+                            let sub = [it.detail, it.rest.map { LF("отдых {0}", "\($0)") }].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
                             if !sub.isEmpty {
                                 Text(sub).font(F.caption).foregroundStyle(Theme.text3).fixedSize(horizontal: false, vertical: true)
                             }
@@ -249,11 +249,11 @@ struct CoachView: View {
                     .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityHint("Открыть упражнение: как делать и записать подходы")
+                    .accessibilityHint(L("Открыть упражнение: как делать и записать подходы"))
                 }
             }
 
-            Label("Нажми на упражнение — покажу, как делать, и сразу запишешь подходы", systemImage: "hand.tap")
+            Label(L("Нажми на упражнение — покажу, как делать, и сразу запишешь подходы"), systemImage: "hand.tap")
                 .font(F.caption).foregroundStyle(Theme.text3)
                 .padding(.horizontal, S.m).padding(.top, 8).padding(.bottom, 4)
                 .fixedSize(horizontal: false, vertical: true)
@@ -279,7 +279,7 @@ struct CoachView: View {
                     WorkoutSession.shared.start(w, store: store)
                     dismiss()
                 } label: {
-                    Label("Начать эту тренировку", systemImage: "play.fill")
+                    Label(L("Начать эту тренировку"), systemImage: "play.fill")
                         .font(F.headline)
                         .frame(maxWidth: .infinity, minHeight: 50)
                         .background(Capsule().fill(Theme.accent))
@@ -312,7 +312,7 @@ struct CoachView: View {
                         ForEach(Array(w.exercises.enumerated()), id: \.element.id) { i, ex in
                             if i > 0 { RowDivider(inset: 0) }
                             HStack(alignment: .firstTextBaseline) {
-                                Text(ex.name).font(F.sub.weight(.medium))
+                                Text(ex.name.loc).font(F.sub.weight(.medium))
                                 Spacer()
                                 Text(summary(ex)).font(F.caption.monospacedDigit()).foregroundStyle(Theme.text2)
                             }
@@ -321,18 +321,18 @@ struct CoachView: View {
                     }
                 }
                 if message.superseded {
-                    Text("Обновлено ниже ↓").font(F.caption).foregroundStyle(Theme.text3)
+                    Text(L("Обновлено ниже ↓")).font(F.caption).foregroundStyle(Theme.text3)
                 } else if message.removed {
-                    Label("Отменено — не записано", systemImage: "arrow.uturn.backward")
+                    Label(L("Отменено — не записано"), systemImage: "arrow.uturn.backward")
                         .font(F.sub.weight(.semibold)).foregroundStyle(Theme.text3)
                 } else if message.saved {
                     HStack {
-                        Label("Записано", systemImage: "checkmark.circle.fill")
+                        Label(L("Записано"), systemImage: "checkmark.circle.fill")
                             .font(F.sub.weight(.semibold)).foregroundStyle(Theme.good)
                         Spacer()
-                        Button("Изменить") { editMessageID = message.id; editWorkout = store.db.workouts.first { $0.id == w.id } ?? w }
+                        Button(L("Изменить")) { editMessageID = message.id; editWorkout = store.db.workouts.first { $0.id == w.id } ?? w }
                             .font(F.sub.weight(.semibold)).foregroundStyle(Theme.accent)
-                        Button("Отменить") {
+                        Button(L("Отменить")) {
                             haptic()
                             store.deleteWorkout(w.id)
                             if let i = messages.firstIndex(where: { $0.id == message.id }) { withAnimation { messages[i].removed = true } }
@@ -346,7 +346,7 @@ struct CoachView: View {
                             editMessageID = message.id
                             editWorkout = w
                         } label: {
-                            Text("Изменить").font(F.sub.weight(.semibold))
+                            Text(L("Изменить")).font(F.sub.weight(.semibold))
                                 .frame(maxWidth: .infinity, minHeight: 42)
                                 .background(Capsule().fill(Theme.card2))
                                 .foregroundStyle(Theme.text)
@@ -358,7 +358,7 @@ struct CoachView: View {
                             UINotificationFeedbackGenerator().notificationOccurred(.success)
                             mark(message.id)
                         } label: {
-                            Text("Сохранить").font(F.sub.weight(.semibold))
+                            Text(L("Сохранить")).font(F.sub.weight(.semibold))
                                 .frame(maxWidth: .infinity, minHeight: 42)
                                 .background(Capsule().fill(Theme.accent))
                                 .foregroundStyle(Theme.onAccent)
@@ -380,7 +380,7 @@ struct CoachView: View {
 
     private var inputBar: some View {
         HStack(alignment: .bottom, spacing: 10) {
-            TextField("Например: присед 4×8 по 80", text: $input, axis: .vertical)
+            TextField(L("Например: присед 4×8 по 80"), text: $input, axis: .vertical)
                 .font(F.body)
                 .lineLimit(1...5)
                 .focused($focused)
@@ -454,7 +454,7 @@ struct CoachView: View {
                 await MainActor.run {
                     thinking = false
                     let msg = error.localizedDescription
-                    let text = msg.contains("Сессия") ? msg : "Временная ошибка, повтори через 5 минут"
+                    let text = msg.contains(L("Сессия")) ? msg : L("Временная ошибка, повтори через 5 минут")
                     withAnimation { messages.append(CoachMessage(role: "assistant", text: text)) }
                 }
             }

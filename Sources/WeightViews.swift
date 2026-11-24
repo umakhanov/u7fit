@@ -26,10 +26,10 @@ struct WeightView: View {
                     .listRowInsets(EdgeInsets())
                 }
 
-                Section(header: FormHeader("История")) {
+                Section(header: FormHeader(L("История"))) {
                     let list = Array(store.sortedWeights.reversed())
                     if list.isEmpty {
-                        Text("Записей пока нет").foregroundStyle(Theme.text2)
+                        Text(L("Записей пока нет")).foregroundStyle(Theme.text2)
                     }
                     ForEach(Array(list.enumerated()), id: \.element.id) { i, w in
                         let prev = i + 1 < list.count ? list[i + 1].kg : nil
@@ -50,7 +50,7 @@ struct WeightView: View {
                                 .padding(.horizontal, 8).padding(.vertical, 4)
                                 .background(Capsule().fill(diffColor(d).opacity(0.14)))
                             }
-                            Text("\(fmt(w.kg, 1)) кг").font(.headline).frame(minWidth: 80, alignment: .trailing)
+                            Text(LF("{0} кг", "\(fmt(w.kg, 1))")).font(.headline).frame(minWidth: 80, alignment: .trailing)
                         }
                     }
                     .onDelete { idx in
@@ -60,7 +60,7 @@ struct WeightView: View {
                 .listRowBackground(Theme.card)
             }
             .darkForm()
-            .navigationTitle("Вес")
+            .navigationTitle(L("Вес"))
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button { showAdd = true } label: {
@@ -95,18 +95,18 @@ struct WeightView: View {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     Text(fmt(current, 1)).font(.system(size: 52, weight: .bold))
                         .foregroundStyle(Theme.accentGradient)
-                    Text("кг").font(.title3).foregroundStyle(Theme.text2)
+                    Text(L("кг")).font(.title3).foregroundStyle(Theme.text2)
                     Spacer()
                     VStack(alignment: .trailing, spacing: 2) {
-                        Text("за всё время").font(.caption).foregroundStyle(Theme.text2)
-                        Text("\(change > 0 ? "+" : "")\(fmt(change, 1)) кг").font(.headline).foregroundStyle(diffColor(change))
+                        Text(L("за всё время")).font(.caption).foregroundStyle(Theme.text2)
+                        Text(LF("{0}{1} кг", "\(change > 0 ? "+" : "")", "\(fmt(change, 1))")).font(.headline).foregroundStyle(diffColor(change))
                     }
                 }
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
-                        Text("Старт \(fmt(store.startWeight, 1))").font(.caption).foregroundStyle(Theme.text2)
+                        Text(LF("Старт {0}", "\(fmt(store.startWeight, 1))")).font(.caption).foregroundStyle(Theme.text2)
                         Spacer()
-                        Text("Цель \(fmt(goal, 1))").font(.caption).foregroundStyle(Theme.text2)
+                        Text(LF("Цель {0}", "\(fmt(goal, 1))")).font(.caption).foregroundStyle(Theme.text2)
                     }
                     GeometryReader { geo in
                         ZStack(alignment: .leading) {
@@ -116,7 +116,7 @@ struct WeightView: View {
                         }
                     }
                     .frame(height: 10)
-                    Text(abs(toGoal) < 0.1 ? "Цель достигнута" : "До цели: \(fmt(abs(toGoal), 1)) кг")
+                    Text(abs(toGoal) < 0.1 ? L("Цель достигнута") : LF("До цели: {0} кг", "\(fmt(abs(toGoal), 1))"))
                         .font(.subheadline.weight(.semibold))
                 }
             }
@@ -131,42 +131,42 @@ struct WeightView: View {
         let maxY = ((values.max() ?? 80) + 1).rounded(.up)
         return Card {
             VStack(alignment: .leading, spacing: 12) {
-                Picker("Период", selection: $range) {
-                    Text("7 дн").tag(7)
-                    Text("30 дн").tag(30)
-                    Text("90 дн").tag(90)
-                    Text("Всё").tag(0)
+                Picker(L("Период"), selection: $range) {
+                    Text(L("7 дн")).tag(7)
+                    Text(L("30 дн")).tag(30)
+                    Text(L("90 дн")).tag(90)
+                    Text(L("Всё")).tag(0)
                 }
                 .pickerStyle(.segmented)
 
                 if pts.count < 2 {
                     VStack(spacing: 8) {
                         Image(systemName: "chart.xyaxis.line").font(.largeTitle).foregroundStyle(Theme.text3)
-                        Text("Добавь хотя бы 2 взвешивания, чтобы увидеть график").font(.caption).foregroundStyle(Theme.text2)
+                        Text(L("Добавь хотя бы 2 взвешивания, чтобы увидеть график")).font(.caption).foregroundStyle(Theme.text2)
                     }
                     .frame(maxWidth: .infinity, minHeight: 180)
                 } else {
                     Chart {
                         ForEach(pts) { w in
-                            AreaMark(x: .value("Дата", w.date),
+                            AreaMark(x: .value(L("Дата"), w.date),
                                      yStart: .value("min", minY),
-                                     yEnd: .value("Вес", w.kg))
+                                     yEnd: .value(L("Вес"), w.kg))
                                 .interpolationMethod(.catmullRom)
                                 .foregroundStyle(LinearGradient(colors: [Theme.accent.opacity(0.45), Theme.accent.opacity(0.0)],
                                                                 startPoint: .top, endPoint: .bottom))
-                            LineMark(x: .value("Дата", w.date), y: .value("Вес", w.kg))
+                            LineMark(x: .value(L("Дата"), w.date), y: .value(L("Вес"), w.kg))
                                 .interpolationMethod(.catmullRom)
                                 .foregroundStyle(Theme.accentGradient)
                                 .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round))
-                            PointMark(x: .value("Дата", w.date), y: .value("Вес", w.kg))
+                            PointMark(x: .value(L("Дата"), w.date), y: .value(L("Вес"), w.kg))
                                 .foregroundStyle(Theme.text)
                                 .symbolSize(28)
                         }
-                        RuleMark(y: .value("Цель", goal))
+                        RuleMark(y: .value(L("Цель"), goal))
                             .foregroundStyle(Theme.good.opacity(0.7))
                             .lineStyle(StrokeStyle(lineWidth: 1, dash: [5, 4]))
                             .annotation(position: .top, alignment: .leading) {
-                                Text("цель").font(.caption2).foregroundStyle(Theme.good)
+                                Text(L("цель")).font(.caption2).foregroundStyle(Theme.good)
                             }
                     }
                     .chartYScale(domain: minY...maxY)
@@ -193,7 +193,7 @@ struct WeightView: View {
         return Card {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
-                    Text("Индекс массы тела").font(.headline)
+                    Text(L("Индекс массы тела")).font(.headline)
                     Spacer()
                     Text(fmt(store.bmi, 1)).font(.title3.weight(.heavy))
                     Text(label).font(.caption.weight(.bold)).foregroundStyle(color)
@@ -211,7 +211,7 @@ struct WeightView: View {
                     }
                 }
                 .frame(height: 16)
-                Text("Рост \(fmt(store.db.profile.heightCm)) см").font(.caption).foregroundStyle(Theme.text2)
+                Text(LF("Рост {0} см", "\(fmt(store.db.profile.heightCm))")).font(.caption).foregroundStyle(Theme.text2)
             }
         }
     }
@@ -233,7 +233,7 @@ struct AddWeightSheet: View {
                                 .font(.system(size: 56, weight: .bold))
                                 .multilineTextAlignment(.center)
                                 .frame(maxWidth: 200)
-                            Text("кг").font(.title2).foregroundStyle(Theme.text2)
+                            Text(L("кг")).font(.title2).foregroundStyle(Theme.text2)
                         }
                         HStack(spacing: 12) {
                             stepButton("−0,1") { kg = max(0, ((kg - 0.1) * 10).rounded() / 10) }
@@ -241,7 +241,7 @@ struct AddWeightSheet: View {
                         }
                         let diff = kg - store.currentWeight
                         if !store.db.weights.isEmpty && kg > 0 {
-                            Text("\(diff > 0 ? "+" : "")\(fmt(diff, 1)) кг к прошлому взвешиванию")
+                            Text(LF("{0}{1} кг к прошлому взвешиванию", "\(diff > 0 ? "+" : "")", "\(fmt(diff, 1))"))
                                 .font(.subheadline).foregroundStyle(Theme.text2)
                         }
                     }
@@ -250,11 +250,11 @@ struct AddWeightSheet: View {
                     .listRowBackground(Color.clear)
                 }
                 Section {
-                    DatePicker("Дата", selection: $date, in: ...Date())
+                    DatePicker(L("Дата"), selection: $date, in: ...Date())
                 }
                 .listRowBackground(Theme.card)
                 Section {
-                    GradientButton(title: "Сохранить", icon: "checkmark") {
+                    GradientButton(title: L("Сохранить"), icon: "checkmark") {
                         guard kg > 0 else { return }
                         store.addWeight(kg, date: date)
                         UINotificationFeedbackGenerator().notificationOccurred(.success)
@@ -267,10 +267,10 @@ struct AddWeightSheet: View {
             }
             .darkForm()
             .keyboardDoneButton()
-            .navigationTitle("Взвешивание")
+            .navigationTitle(L("Взвешивание"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Отмена") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(L("Отмена")) { dismiss() } }
             }
             .onAppear { if kg == 0 { kg = store.currentWeight } }
         }

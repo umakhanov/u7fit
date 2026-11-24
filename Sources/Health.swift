@@ -42,7 +42,7 @@ final class HealthManager: ObservableObject {
     /// Shows the system permission sheet, then pulls the last days.
     func connect(store: Store) {
         guard HKHealthStore.isHealthDataAvailable() else {
-            status = .failed("На этом устройстве нет приложения «Здоровье».")
+            status = .failed(L("На этом устройстве нет приложения «Здоровье»."))
             return
         }
         status = .asking
@@ -52,11 +52,11 @@ final class HealthManager: ObservableObject {
                 if let err {
                     let text = err.localizedDescription
                     self.status = .failed(text.lowercased().contains("entitlement")
-                        ? "Эта установка Flante не имеет доступа к «Здоровью». Зависит от способа установки приложения."
-                        : "Не получилось открыть «Здоровье»: \(text)")
+                        ? L("Эта установка Flante не имеет доступа к «Здоровью». Зависит от способа установки приложения.")
+                        : LF("Не получилось открыть «Здоровье»: {0}", "\(text)"))
                     return
                 }
-                guard ok else { self.status = .failed("Доступ к «Здоровью» не выдан."); return }
+                guard ok else { self.status = .failed(L("Доступ к «Здоровью» не выдан.")); return }
                 self.enabled = true
                 Task { await self.sync(store: store) }
             }
@@ -238,12 +238,12 @@ struct HealthSourceCard: View {
 
     private var line: String {
         switch health.status {
-        case .asking: return "Жду разрешения…"
-        case .syncing: return "Загружаю данные…"
-        case .ok: return health.sources.isEmpty ? "Подключено" : "Данные от: " + health.sources.prefix(3).joined(separator: ", ")
-        case .noData: return "Подключено, но данных пока нет. Проверь, что в «Здоровье» → Доступ → Flante включены пульс и сон, и что часы уже записали данные."
+        case .asking: return L("Жду разрешения…")
+        case .syncing: return L("Загружаю данные…")
+        case .ok: return health.sources.isEmpty ? L("Подключено") : L("Данные от: ") + health.sources.prefix(3).joined(separator: ", ")
+        case .noData: return L("Подключено, но данных пока нет. Проверь, что в «Здоровье» → Доступ → Flante включены пульс и сон, и что часы уже записали данные.")
         case .failed(let t): return t
-        case .off: return health.enabled ? "Подключено" : "Apple Watch и всё, что пишет в «Здоровье»: Oura, Ultrahuman, RingConn, Garmin, Amazfit, Mi Band, Huawei, Polar, Withings."
+        case .off: return health.enabled ? L("Подключено") : L("Apple Watch и всё, что пишет в «Здоровье»: Oura, Ultrahuman, RingConn, Garmin, Amazfit, Mi Band, Huawei, Polar, Withings.")
         }
     }
 
@@ -258,8 +258,8 @@ struct HealthSourceCard: View {
                         .frame(width: 44, height: 44)
                         .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(health.enabled ? Theme.accent : Theme.accent.opacity(0.15)))
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Apple Watch, кольца и часы").font(F.headline).foregroundStyle(Theme.text)
-                        Text("через приложение «Здоровье»").font(F.caption).foregroundStyle(Theme.text3)
+                        Text(L("Apple Watch, кольца и часы")).font(F.headline).foregroundStyle(Theme.text)
+                        Text(L("через приложение «Здоровье»")).font(F.caption).foregroundStyle(Theme.text3)
                     }
                     Spacer()
                     if health.enabled {
@@ -271,13 +271,13 @@ struct HealthSourceCard: View {
                     .fixedSize(horizontal: false, vertical: true)
                 if health.enabled {
                     HStack(spacing: 10) {
-                        SecondaryButton(title: health.status == .syncing ? "Обновляю…" : "Обновить") { haptic(); health.syncIfEnabled(store: store) }
+                        SecondaryButton(title: health.status == .syncing ? L("Обновляю…") : L("Обновить")) { haptic(); health.syncIfEnabled(store: store) }
                         Button(role: .destructive) { haptic(); health.disconnect() } label: {
-                            Text("Отключить").font(F.sub.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 44)
+                            Text(L("Отключить")).font(F.sub.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 44)
                         }
                     }
                 } else {
-                    PrimaryButton(title: health.status == .asking ? "Жду…" : "Подключить «Здоровье»", icon: "heart.text.square",
+                    PrimaryButton(title: health.status == .asking ? L("Жду…") : L("Подключить «Здоровье»"), icon: "heart.text.square",
                                   enabled: health.status != .asking) { haptic(.medium); health.connect(store: store) }
                 }
             }
@@ -289,18 +289,18 @@ struct HealthSourceCard: View {
 struct BrandGuide: View {
     @State private var open: String? = nil
     private let brands: [(String, String, String)] = [
-        ("Apple Watch", "applewatch", "Ничего настраивать не нужно: часы сами пишут в «Здоровье». Просто нажми «Подключить „Здоровье“» выше."),
-        ("Oura, Ultrahuman, RingConn", "circle.circle", "Кольца. В приложении кольца открой настройки, найди Apple Health («Здоровье») и включи передачу пульса и сна. Потом подключи «Здоровье» здесь."),
-        ("Garmin", "figure.run", "В Garmin Connect: Ещё → Настройки → Подключённые приложения → Apple Health. Для живого пульса на тренировке включи на часах «Трансляцию пульса» и добавь их по Bluetooth."),
-        ("Amazfit и Xiaomi Mi Band", "applewatch.side.right", "В Zepp или Mi Fitness: Профиль → Добавить аккаунты → Apple Health. Для живого пульса включи на браслете трансляцию пульса и добавь по Bluetooth."),
-        ("Huawei и Honor", "applewatch.watchface", "В Huawei Health: Я → Настройки конфиденциальности → Apple Health. Живой пульс: на часах режим «Трансляция пульса», потом Bluetooth."),
-        ("Polar, Coros, Suunto, Wahoo", "heart.circle", "Часы и нагрудные датчики этих марок отдают пульс по Bluetooth: нажми «Найти устройство». Сон и историю — через их приложение и «Здоровье»."),
-        ("Withings, Samsung, Fitbit и другие", "ellipsis.circle", "Если приложение часов умеет Apple Health — включи его там и подключи «Здоровье». Если умеет только трансляцию пульса — добавь по Bluetooth. Часы без того и другого подключить нельзя.")
+        ("Apple Watch", "applewatch", L("Ничего настраивать не нужно: часы сами пишут в «Здоровье». Просто нажми «Подключить „Здоровье“» выше.")),
+        ("Oura, Ultrahuman, RingConn", "circle.circle", L("Кольца. В приложении кольца открой настройки, найди Apple Health («Здоровье») и включи передачу пульса и сна. Потом подключи «Здоровье» здесь.")),
+        ("Garmin", "figure.run", L("В Garmin Connect: Ещё → Настройки → Подключённые приложения → Apple Health. Для живого пульса на тренировке включи на часах «Трансляцию пульса» и добавь их по Bluetooth.")),
+        (L("Amazfit и Xiaomi Mi Band"), "applewatch.side.right", L("В Zepp или Mi Fitness: Профиль → Добавить аккаунты → Apple Health. Для живого пульса включи на браслете трансляцию пульса и добавь по Bluetooth.")),
+        (L("Huawei и Honor"), "applewatch.watchface", L("В Huawei Health: Я → Настройки конфиденциальности → Apple Health. Живой пульс: на часах режим «Трансляция пульса», потом Bluetooth.")),
+        ("Polar, Coros, Suunto, Wahoo", "heart.circle", L("Часы и нагрудные датчики этих марок отдают пульс по Bluetooth: нажми «Найти устройство». Сон и историю — через их приложение и «Здоровье».")),
+        (L("Withings, Samsung, Fitbit и другие"), "ellipsis.circle", L("Если приложение часов умеет Apple Health — включи его там и подключи «Здоровье». Если умеет только трансляцию пульса — добавь по Bluetooth. Часы без того и другого подключить нельзя."))
     ]
 
     var body: some View {
         VStack(alignment: .leading, spacing: S.s) {
-            Text("Как подключить свои").font(F.sub.weight(.semibold)).foregroundStyle(Theme.text2)
+            Text(L("Как подключить свои")).font(F.sub.weight(.semibold)).foregroundStyle(Theme.text2)
             VStack(spacing: 0) {
                 ForEach(Array(brands.enumerated()), id: \.offset) { i, b in
                     if i > 0 { RowDivider() }
@@ -330,7 +330,7 @@ struct BrandGuide: View {
             }
             .background(RoundedRectangle(cornerRadius: S.radius, style: .continuous).fill(Theme.card))
             .overlay(RoundedRectangle(cornerRadius: S.radius, style: .continuous).stroke(Theme.stroke))
-            Text("Названия пунктов в приложениях часов могут отличаться — ищи слова Apple Health или «Здоровье».")
+            Text(L("Названия пунктов в приложениях часов могут отличаться — ищи слова Apple Health или «Здоровье»."))
                 .font(F.caption).foregroundStyle(Theme.text3).fixedSize(horizontal: false, vertical: true)
         }
     }

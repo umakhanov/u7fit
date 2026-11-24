@@ -15,9 +15,9 @@ enum Level {
 
     var title: String {
         switch self {
-        case .low: return "мало"
-        case .medium: return "средне"
-        case .high: return "много"
+        case .low: return L("мало")
+        case .medium: return L("средне")
+        case .high: return L("много")
         }
     }
 
@@ -56,10 +56,10 @@ struct NovaBadge: View {
     var nova: Int
     private var info: (String, Color) {
         switch nova {
-        case 1: return ("Необработанный", Theme.good)
-        case 2: return ("Кулинарный ингредиент", Color(hex: 0x85BB2F))
-        case 3: return ("Обработанный", Theme.fat)
-        default: return ("Ультраобработанный", Theme.bad)
+        case 1: return (L("Необработанный"), Theme.good)
+        case 2: return (L("Кулинарный ингредиент"), Color(hex: 0x85BB2F))
+        case 3: return (L("Обработанный"), Theme.fat)
+        default: return (L("Ультраобработанный"), Theme.bad)
         }
     }
     var body: some View {
@@ -161,7 +161,7 @@ struct ProductView: View {
             .ignoresSafeArea()
         )
         .safeAreaInset(edge: .bottom) {
-            GradientButton(title: grams > 0 ? "Добавить · \(fmt(product.kcal.map { $0 * k } ?? 0)) ккал" : "Укажи вес упаковки",
+            GradientButton(title: grams > 0 ? LF("Добавить · {0} ккал", "\(fmt(product.kcal.map { $0 * k } ?? 0))") : L("Укажи вес упаковки"),
                            icon: grams > 0 ? "plus" : "shippingbox") { add() }
                 .opacity(grams > 0 ? 1 : 0.55)
                 .padding(.horizontal, 16)
@@ -170,12 +170,12 @@ struct ProductView: View {
                 .background(LinearGradient(colors: [Theme.bg.opacity(0), Theme.bg], startPoint: .top, endPoint: .center).ignoresSafeArea())
         }
         .keyboardDoneButton()
-        .navigationTitle("Товар")
+        .navigationTitle(L("Товар"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
-                Button("Изменить") { editing = true }
+                Button(L("Изменить")) { editing = true }
             }
         }
         .navigationDestination(isPresented: $editing) {
@@ -220,57 +220,57 @@ struct ProductView: View {
     private var portionCard: some View {
         Card(padding: 18) {
             VStack(alignment: .leading, spacing: 16) {
-                Text("Сколько съел").font(.headline)
+                Text(L("Сколько съел")).font(.headline)
 
                 // 1. Unit
                 HStack(spacing: 8) {
-                    unitChip(.pack, title: "Упаковка", sub: packGrams > 0 ? "\(fmt(packGrams)) г" : "указать вес")
+                    unitChip(.pack, title: L("Упаковка"), sub: packGrams > 0 ? LF("{0} г", "\(fmt(packGrams))") : L("указать вес"))
                     if let sv = product.serving, sv > 0 {
-                        unitChip(.serving, title: "Порция", sub: "\(fmt(sv)) г")
+                        unitChip(.serving, title: L("Порция"), sub: LF("{0} г", "\(fmt(sv))"))
                     }
-                    unitChip(.grams, title: "Свой вес", sub: "в граммах")
+                    unitChip(.grams, title: L("Свой вес"), sub: L("в граммах"))
                 }
 
                 if kind == .pack && (product.packGrams ?? 0) <= 0 {
                     HStack {
                         Image(systemName: "shippingbox.fill").foregroundStyle(Theme.kcal)
-                        Text("Вес упаковки")
+                        Text(L("Вес упаковки"))
                         Spacer()
-                        DecimalField(placeholder: "напр. 500", value: $packGrams)
+                        DecimalField(placeholder: L("напр. 500"), value: $packGrams)
                             .multilineTextAlignment(.trailing)
                             .font(.headline)
                             .frame(maxWidth: 120)
-                        Text("г").foregroundStyle(Theme.text2)
+                        Text(L("г")).foregroundStyle(Theme.text2)
                     }
                     .padding(12)
                     .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.card2))
-                    Text("Посмотри на упаковке (например «500 г»). Запомню для этого штрих-кода.")
+                    Text(L("Посмотри на упаковке (например «500 г»). Запомню для этого штрих-кода."))
                         .font(.caption).foregroundStyle(Theme.text3)
                 }
                 if kind == .grams {
                     HStack {
                         Image(systemName: "scalemass.fill").foregroundStyle(Theme.accent)
-                        Text("Вес")
+                        Text(L("Вес"))
                         Spacer()
                         DecimalField(placeholder: "100", value: $customGrams)
                             .multilineTextAlignment(.trailing)
                             .font(.headline)
                             .frame(maxWidth: 120)
-                        Text("г").foregroundStyle(Theme.text2)
+                        Text(L("г")).foregroundStyle(Theme.text2)
                     }
                     .padding(12)
                     .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.card2))
                 }
 
                 // 2. Count
-                QuantityStepper(count: $count, unitName: kind == .grams ? "раз" : (kind == .pack ? "уп." : "порц."))
+                QuantityStepper(count: $count, unitName: kind == .grams ? L("раз") : (kind == .pack ? L("уп.") : L("порц.")))
 
                 // 3. Result
                 HStack(alignment: .lastTextBaseline) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(count == 1 ? "Итого" : "\(fmt(count, 1)) × \(fmt(unitGrams)) г")
+                        Text(count == 1 ? L("Итого") : LF("{0} × {1} г", "\(fmt(count, 1))", "\(fmt(unitGrams))"))
                             .font(.caption).foregroundStyle(Theme.text2)
-                        Text("\(fmt(grams)) г").font(.title3.weight(.heavy))
+                        Text(LF("{0} г", "\(fmt(grams))")).font(.title3.weight(.heavy))
                     }
                     Spacer()
                     VStack(alignment: .trailing, spacing: 0) {
@@ -279,19 +279,19 @@ struct ProductView: View {
                             .foregroundStyle(Theme.accentGradient)
                             .contentTransition(.numericText())
                             .animation(.spring(), value: grams)
-                        Text("ккал").font(.caption).foregroundStyle(Theme.text2)
+                        Text(L("ккал")).font(.caption).foregroundStyle(Theme.text2)
                     }
                 }
 
                 HStack(spacing: 10) {
-                    macroRing("Белки", (product.protein ?? 0) * k, store.proteinGoal, Theme.protein)
-                    macroRing("Жиры", (product.fat ?? 0) * k, store.fatGoal, Theme.fat)
-                    macroRing("Углев.", (product.carbs ?? 0) * k, store.carbsGoal, Theme.carbs)
-                    macroRing("Сахар", (product.sugar ?? 0) * k, 50, Theme.accent2)
+                    macroRing(L("Белки"), (product.protein ?? 0) * k, store.proteinGoal, Theme.protein)
+                    macroRing(L("Жиры"), (product.fat ?? 0) * k, store.fatGoal, Theme.fat)
+                    macroRing(L("Углев."), (product.carbs ?? 0) * k, store.carbsGoal, Theme.carbs)
+                    macroRing(L("Сахар"), (product.sugar ?? 0) * k, 50, Theme.accent2)
                 }
 
                 let pct = store.calorieGoal > 0 ? (product.kcal ?? 0) * k / store.calorieGoal * 100 : 0
-                Text("Это \(fmt(pct))% твоей дневной нормы калорий")
+                Text(LF("Это {0}% твоей дневной нормы калорий", "\(fmt(pct))"))
                     .font(.caption).foregroundStyle(Theme.text2)
                     .frame(maxWidth: .infinity)
             }
@@ -332,12 +332,12 @@ struct ProductView: View {
 
     private var warnings: [(String, Level)]? {
         var out: [(String, Level)] = []
-        if let l = Level.of(product.sugar, low: 5, high: 22.5), l != .medium { out.append(("Сахар: \(l.title)", l)) }
-        if let l = Level.of(product.fat, low: 3, high: 17.5), l != .medium { out.append(("Жиры: \(l.title)", l)) }
-        if let l = Level.of(product.satFat, low: 1.5, high: 5), l == .high { out.append(("Насыщ. жиры: много", l)) }
-        if let l = Level.of(product.salt, low: 0.3, high: 1.5), l != .medium { out.append(("Соль: \(l.title)", l)) }
-        if let p = product.protein, p >= 20 { out.append(("Много белка", .low)) }
-        if let f = product.fiber, f >= 6 { out.append(("Много клетчатки", .low)) }
+        if let l = Level.of(product.sugar, low: 5, high: 22.5), l != .medium { out.append((LF("Сахар: {0}", "\(l.title)"), l)) }
+        if let l = Level.of(product.fat, low: 3, high: 17.5), l != .medium { out.append((LF("Жиры: {0}", "\(l.title)"), l)) }
+        if let l = Level.of(product.satFat, low: 1.5, high: 5), l == .high { out.append((L("Насыщ. жиры: много"), l)) }
+        if let l = Level.of(product.salt, low: 0.3, high: 1.5), l != .medium { out.append((LF("Соль: {0}", "\(l.title)"), l)) }
+        if let p = product.protein, p >= 20 { out.append((L("Много белка"), .low)) }
+        if let f = product.fiber, f >= 6 { out.append((L("Много клетчатки"), .low)) }
         return out
     }
 
@@ -360,21 +360,21 @@ struct ProductView: View {
         Card {
             VStack(spacing: 0) {
                 HStack {
-                    Text("Пищевая ценность").font(.headline)
+                    Text(L("Пищевая ценность")).font(.headline)
                     Spacer()
-                    Text("100 г").font(.caption.weight(.bold)).foregroundStyle(Theme.text2).frame(width: 64, alignment: .trailing)
-                    Text("\(fmt(grams)) г").font(.caption.weight(.bold)).foregroundStyle(Theme.accent)
+                    Text(L("100 г")).font(.caption.weight(.bold)).foregroundStyle(Theme.text2).frame(width: 64, alignment: .trailing)
+                    Text(LF("{0} г", "\(fmt(grams))")).font(.caption.weight(.bold)).foregroundStyle(Theme.accent)
                         .lineLimit(1).minimumScaleFactor(0.7).frame(width: 70, alignment: .trailing)
                 }
                 .padding(.bottom, 10)
-                row("Калории", product.kcal, "ккал", bold: true)
-                row("Белки", product.protein, "г", dot: Theme.protein)
-                row("Жиры", product.fat, "г", dot: Theme.fat, level: Level.of(product.fat, low: 3, high: 17.5))
-                row("в т.ч. насыщенные", product.satFat, "г", sub: true, level: Level.of(product.satFat, low: 1.5, high: 5))
-                row("Углеводы", product.carbs, "г", dot: Theme.carbs)
-                row("в т.ч. сахар", product.sugar, "г", sub: true, level: Level.of(product.sugar, low: 5, high: 22.5))
-                row("Клетчатка", product.fiber, "г")
-                row("Соль", product.salt, "г", level: Level.of(product.salt, low: 0.3, high: 1.5), last: true)
+                row(L("Калории"), product.kcal, L("ккал"), bold: true)
+                row(L("Белки"), product.protein, L("г"), dot: Theme.protein)
+                row(L("Жиры"), product.fat, L("г"), dot: Theme.fat, level: Level.of(product.fat, low: 3, high: 17.5))
+                row(L("в т.ч. насыщенные"), product.satFat, L("г"), sub: true, level: Level.of(product.satFat, low: 1.5, high: 5))
+                row(L("Углеводы"), product.carbs, L("г"), dot: Theme.carbs)
+                row(L("в т.ч. сахар"), product.sugar, L("г"), sub: true, level: Level.of(product.sugar, low: 5, high: 22.5))
+                row(L("Клетчатка"), product.fiber, L("г"))
+                row(L("Соль"), product.salt, L("г"), level: Level.of(product.salt, low: 0.3, high: 1.5), last: true)
             }
         }
     }
@@ -399,7 +399,7 @@ struct ProductView: View {
                     .font(.subheadline.monospacedDigit())
                     .foregroundStyle(Theme.text2)
                     .frame(width: 64, alignment: .trailing)
-                Text(v.map { fmt($0 * k, unit == "ккал" ? 0 : 1) } ?? "—")
+                Text(v.map { fmt($0 * k, unit == L("ккал") ? 0 : 1) } ?? "—")
                     .font(.subheadline.weight(.bold).monospacedDigit())
                     .lineLimit(1).minimumScaleFactor(0.7)
                     .frame(width: 70, alignment: .trailing)
@@ -422,8 +422,8 @@ struct ProductView: View {
     private var mealCard: some View {
         Card {
             VStack(alignment: .leading, spacing: 10) {
-                Text("Приём пищи").font(.headline)
-                Picker("Приём пищи", selection: $meal) {
+                Text(L("Приём пищи")).font(.headline)
+                Picker(L("Приём пищи"), selection: $meal) {
                     ForEach(MealType.allCases) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
@@ -435,7 +435,7 @@ struct ProductView: View {
     private var sourceFooter: some View {
         HStack(spacing: 6) {
             Image(systemName: "checkmark.seal.fill").foregroundStyle(Theme.good)
-            Text("Источник: \(product.source ?? "база товаров"). Если данные отличаются от упаковки — нажми «Изменить».")
+            Text(LF("Источник: {0}. Если данные отличаются от упаковки — нажми «Изменить».", "\(product.source ?? L("база товаров"))"))
                 .font(.caption).foregroundStyle(Theme.text3)
         }
         .padding(.horizontal, 4)
@@ -497,11 +497,11 @@ struct ManualBarcodeView: View {
                 HStack(spacing: 14) {
                     ProductImage(url: partial?.image, size: 70)
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(isEdit ? "Исправить данные" : (partial == nil ? "Товар не найден" : "Нет КБЖУ в базе"))
+                        Text(isEdit ? L("Исправить данные") : (partial == nil ? L("Товар не найден") : L("Нет КБЖУ в базе")))
                             .font(.headline)
                         Text(isEdit
-                             ? "Твои данные сохранятся и будут подставляться по этому штрих-коду."
-                             : "Перепиши значения с упаковки один раз — дальше этот штрих-код будет находиться сразу.")
+                             ? L("Твои данные сохранятся и будут подставляться по этому штрих-коду.")
+                             : L("Перепиши значения с упаковки один раз — дальше этот штрих-код будет находиться сразу."))
                             .font(.caption).foregroundStyle(Theme.text2)
                         Label(code, systemImage: "barcode").font(.caption2.monospaced()).foregroundStyle(Theme.text3)
                     }
@@ -522,9 +522,9 @@ struct ManualBarcodeView: View {
                             else { Image(systemName: "text.viewfinder").font(.system(size: 20, weight: .bold)).foregroundStyle(Theme.onAccent) }
                         }
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(reading ? "Читаю этикетку…" : (readOK ? "Сфоткать заново" : "Сфоткать этикетку"))
+                            Text(reading ? L("Читаю этикетку…") : (readOK ? L("Сфоткать заново") : L("Сфоткать этикетку")))
                                 .font(.headline).foregroundStyle(Theme.text)
-                            Text(readOK ? "Данные заполнены — проверь цифры ниже" : "ИИ сам перепишет название и КБЖУ с упаковки")
+                            Text(readOK ? L("Данные заполнены — проверь цифры ниже") : L("ИИ сам перепишет название и КБЖУ с упаковки"))
                                 .font(.caption).foregroundStyle(readOK ? Theme.good : Theme.text2)
                         }
                         Spacer()
@@ -536,44 +536,44 @@ struct ManualBarcodeView: View {
                     Text(readError).font(.caption).foregroundStyle(Theme.bad)
                 }
             } footer: {
-                Text("Сфоткай таблицу «Пищевая ценность» поближе, чтобы цифры были чёткими.")
+                Text(L("Сфоткай таблицу «Пищевая ценность» поближе, чтобы цифры были чёткими."))
             }
             .listRowBackground(Theme.card)
 
-            Section(header: FormHeader("Товар")) {
-                TextField("Название", text: $name).font(.body.weight(.semibold))
-                TextField("Бренд (необязательно)", text: $brand)
-                FieldRow(title: "Вес упаковки", value: $pack, unit: "г")
-                FieldRow(title: "Порция (если указана)", value: $serving, unit: "г")
+            Section(header: FormHeader(L("Товар"))) {
+                TextField(L("Название"), text: $name).font(.body.weight(.semibold))
+                TextField(L("Бренд (необязательно)"), text: $brand)
+                FieldRow(title: L("Вес упаковки"), value: $pack, unit: L("г"))
+                FieldRow(title: L("Порция (если указана)"), value: $serving, unit: L("г"))
             }
             .listRowBackground(Theme.card)
 
             Section {
-                FieldRow(title: "Калории", value: $kcal, unit: "ккал")
-                FieldRow(title: "Белки", value: $protein, unit: "г")
-                FieldRow(title: "Жиры", value: $fat, unit: "г")
-                FieldRow(title: "   насыщенные", value: $satFat, unit: "г")
-                FieldRow(title: "Углеводы", value: $carbs, unit: "г")
-                FieldRow(title: "   сахар", value: $sugar, unit: "г")
-                FieldRow(title: "Клетчатка", value: $fiber, unit: "г")
-                FieldRow(title: "Соль", value: $salt, unit: "г")
+                FieldRow(title: L("Калории"), value: $kcal, unit: L("ккал"))
+                FieldRow(title: L("Белки"), value: $protein, unit: L("г"))
+                FieldRow(title: L("Жиры"), value: $fat, unit: L("г"))
+                FieldRow(title: L("   насыщенные"), value: $satFat, unit: L("г"))
+                FieldRow(title: L("Углеводы"), value: $carbs, unit: L("г"))
+                FieldRow(title: L("   сахар"), value: $sugar, unit: L("г"))
+                FieldRow(title: L("Клетчатка"), value: $fiber, unit: L("г"))
+                FieldRow(title: L("Соль"), value: $salt, unit: L("г"))
                 if kcal == 0 && (protein + fat + carbs) > 0 {
-                    Button("Посчитать калории из БЖУ") { kcal = (protein * 4 + fat * 9 + carbs * 4).rounded() }
+                    Button(L("Посчитать калории из БЖУ")) { kcal = (protein * 4 + fat * 9 + carbs * 4).rounded() }
                         .font(.subheadline)
                 }
             } header: {
-                FormHeader("На 100 г (как на упаковке)")
+                FormHeader(L("На 100 г (как на упаковке)"))
             } footer: {
-                Text("На упаковке обычно есть таблица «Пищевая ценность на 100 г». Сахар, клетчатку и соль можно не заполнять.")
+                Text(L("На упаковке обычно есть таблица «Пищевая ценность на 100 г». Сахар, клетчатку и соль можно не заполнять."))
             }
             .listRowBackground(Theme.card)
 
-            Section(header: FormHeader("Сколько съел")) {
-                FieldRow(title: "Вес", value: $grams, unit: "г")
+            Section(header: FormHeader(L("Сколько съел"))) {
+                FieldRow(title: L("Вес"), value: $grams, unit: L("г"))
                 if pack > 0 {
                     HStack(spacing: 8) {
                         ForEach([0.5, 1.0, 2.0, 3.0], id: \.self) { n in
-                            Button(n == 0.5 ? "½ уп." : "\(Int(n)) уп.") { haptic(); grams = pack * n }
+                            Button(n == 0.5 ? L("½ уп.") : LF("{0} уп.", "\(Int(n))")) { haptic(); grams = pack * n }
                                 .font(.caption.weight(.bold))
                                 .frame(maxWidth: .infinity, minHeight: 32)
                                 .background(Capsule().fill(abs(grams - pack * n) < 0.01 ? Theme.accent : Theme.card2))
@@ -582,19 +582,19 @@ struct ManualBarcodeView: View {
                         }
                     }
                 }
-                Picker("Приём пищи", selection: $meal) {
+                Picker(L("Приём пищи"), selection: $meal) {
                     ForEach(MealType.allCases) { Text($0.title).tag($0) }
                 }
                 HStack {
-                    Text("Итого").foregroundStyle(Theme.text2)
+                    Text(L("Итого")).foregroundStyle(Theme.text2)
                     Spacer()
-                    Text("\(fmt(kcal * grams / 100)) ккал").font(.headline).foregroundStyle(Theme.kcal)
+                    Text(LF("{0} ккал", "\(fmt(kcal * grams / 100))")).font(.headline).foregroundStyle(Theme.kcal)
                 }
             }
             .listRowBackground(Theme.card)
 
             Section {
-                GradientButton(title: saving ? "Сохраняю…" : "Сохранить и добавить", icon: "checkmark") { save() }
+                GradientButton(title: saving ? L("Сохраняю…") : L("Сохранить и добавить"), icon: "checkmark") { save() }
                     .disabled(!canSave || saving)
                     .opacity(canSave ? 1 : 0.5)
                     .listRowBackground(Color.clear)
@@ -603,7 +603,7 @@ struct ManualBarcodeView: View {
         }
         .darkForm()
         .keyboardDoneButton()
-        .navigationTitle(isEdit ? "Изменить товар" : "Новый товар")
+        .navigationTitle(isEdit ? L("Изменить товар") : L("Новый товар"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
         .onAppear(perform: load)
@@ -622,7 +622,7 @@ struct ManualBarcodeView: View {
             do {
                 let r = try await store.readLabel(imageJPEG: jpeg)
                 await MainActor.run {
-                    if !r.name.isEmpty && (name.isEmpty || name.hasPrefix("Товар ")) { name = r.name }
+                    if !r.name.isEmpty && (name.isEmpty || name.hasPrefix(L("Товар "))) { name = r.name }
                     if !r.brand.isEmpty && brand.isEmpty { brand = r.brand }
                     if r.kcal > 0 { kcal = r.kcal }
                     if r.protein > 0 || r.kcal > 0 { protein = r.protein; fat = r.fat; carbs = r.carbs }
@@ -681,7 +681,7 @@ struct ManualBarcodeView: View {
         p.salt = salt > 0 ? salt : nil
         p.serving = serving > 0 ? serving : nil
         if pack > 0 { p.quantity = "\(fmtPlain(pack)) g" }
-        p.source = "Моя база"
+        p.source = L("Моя база")
         p.complete = true
         let product = p
         store.addFood(product.asFoodItem, grams: grams, meal: meal, day: date)

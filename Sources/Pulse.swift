@@ -322,7 +322,7 @@ final class PulseManager: NSObject, ObservableObject, CBCentralManagerDelegate, 
         let name = p.name ?? (advertisementData[CBAdvertisementDataLocalNameKey] as? String) ?? ""
         guard hasHR || !name.isEmpty else { return }
         seen[p.identifier] = p
-        let f = Found(id: p.identifier, name: name.isEmpty ? "Пульсометр" : name, hasHR: hasHR, rssi: RSSI.intValue)
+        let f = Found(id: p.identifier, name: name.isEmpty ? L("Пульсометр") : name, hasHR: hasHR, rssi: RSSI.intValue)
         if let i = found.firstIndex(where: { $0.id == f.id }) { found[i] = f } else { found.append(f) }
         found.sort { ($0.hasHR ? 1 : 0, $0.rssi) > ($1.hasHR ? 1 : 0, $1.rssi) }
     }
@@ -421,15 +421,15 @@ final class PulseManager: NSObject, ObservableObject, CBCentralManagerDelegate, 
 enum PulseUI {
     static func hours(_ min: Double) -> String {
         let m = Int(min.rounded())
-        return "\(m / 60) ч \(m % 60) мин"
+        return LF("{0} ч {1} мин", "\(m / 60)", "\(m % 60)")
     }
     static func recoveryColor(_ v: Double) -> Color { v >= 67 ? Theme.good : (v >= 34 ? Theme.fat : Theme.bad) }
     static func recoveryText(_ v: Double) -> String {
-        v >= 67 ? "Тело восстановилось. Можно тренироваться в полную силу."
-            : (v >= 34 ? "Восстановление среднее. Подойдёт умеренная нагрузка." : "Тело устало. Сегодня лучше лёгкая тренировка или отдых.")
+        v >= 67 ? L("Тело восстановилось. Можно тренироваться в полную силу.")
+            : (v >= 34 ? L("Восстановление среднее. Подойдёт умеренная нагрузка.") : L("Тело устало. Сегодня лучше лёгкая тренировка или отдых."))
     }
     static func strainText(_ v: Double) -> String {
-        v >= 70 ? "Очень высокая" : (v >= 45 ? "Высокая" : (v >= 20 ? "Умеренная" : "Лёгкая"))
+        v >= 70 ? L("Очень высокая") : (v >= 45 ? L("Высокая") : (v >= 20 ? L("Умеренная") : L("Лёгкая")))
     }
 }
 
@@ -441,12 +441,12 @@ struct PulseSettingsRow: View {
 
     private var summary: String {
         var parts: [String] = []
-        if health.enabled { parts.append("«Здоровье» подключено") }
+        if health.enabled { parts.append(L("«Здоровье» подключено")) }
         if pulse.savedID != nil {
-            let name = pulse.deviceName.isEmpty ? "Браслет" : pulse.deviceName
-            parts.append(pulse.status == .connected ? (pulse.bpm > 0 ? "\(name): \(pulse.bpm) уд/мин" : "\(name): пульс не идёт") : "\(name): нет связи")
+            let name = pulse.deviceName.isEmpty ? L("Браслет") : pulse.deviceName
+            parts.append(pulse.status == .connected ? (pulse.bpm > 0 ? LF("{0}: {1} уд/мин", "\(name)", "\(pulse.bpm)") : LF("{0}: пульс не идёт", "\(name)")) : LF("{0}: нет связи", "\(name)"))
         }
-        return parts.isEmpty ? "Apple Watch, кольца, Garmin, Mi Band и другие" : parts.joined(separator: " · ")
+        return parts.isEmpty ? L("Apple Watch, кольца, Garmin, Mi Band и другие") : parts.joined(separator: " · ")
     }
 
     var body: some View {
@@ -457,7 +457,7 @@ struct PulseSettingsRow: View {
                     .frame(width: 40, height: 40)
                     .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(pulse.savedID != nil || health.enabled ? Theme.accent : Theme.accent.opacity(0.15)))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(pulse.savedID != nil || health.enabled ? "Часы и браслеты" : "Подключить часы, кольцо или браслет")
+                    Text(pulse.savedID != nil || health.enabled ? L("Часы и браслеты") : L("Подключить часы, кольцо или браслет"))
                         .font(F.headline).foregroundStyle(Theme.text)
                     Text(summary).font(F.sub).foregroundStyle(Theme.text2).lineLimit(2)
                 }
@@ -486,7 +486,7 @@ struct PulseHero: View {
             if bpm > 0 {
                 VStack(spacing: -2) {
                     Text("\(bpm)").font(F.number(30)).foregroundStyle(Theme.onAccent)
-                    Text("уд/мин").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.onAccent.opacity(0.7))
+                    Text(L("уд/мин")).font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.onAccent.opacity(0.7))
                 }
             } else {
                 Image(systemName: "heart.fill").font(.system(size: 32, weight: .semibold))
@@ -508,13 +508,13 @@ struct PulseSheet: View {
 
     private var statusText: String {
         switch pulse.status {
-        case .connected: return pulse.bpm > 0 ? "Подключено. Пульс идёт" : "Подключено, но пульс не идёт — включи на устройстве трансляцию пульса"
-        case .connecting: return "Жду браслет рядом…"
-        case .scanning: return "Ищу устройства поблизости…"
-        case .off: return "Bluetooth выключен. Включи его в настройках телефона"
-        case .denied: return "Нет доступа к Bluetooth. Разреши его для Flante в настройках"
-        case .noPulse: return "Это устройство не отдаёт пульс. Включи на нём трансляцию пульса и попробуй снова"
-        case .idle: return pulse.savedID == nil ? "Часы ещё не подключены" : "Нет связи с браслетом"
+        case .connected: return pulse.bpm > 0 ? L("Подключено. Пульс идёт") : L("Подключено, но пульс не идёт — включи на устройстве трансляцию пульса")
+        case .connecting: return L("Жду браслет рядом…")
+        case .scanning: return L("Ищу устройства поблизости…")
+        case .off: return L("Bluetooth выключен. Включи его в настройках телефона")
+        case .denied: return L("Нет доступа к Bluetooth. Разреши его для Flante в настройках")
+        case .noPulse: return L("Это устройство не отдаёт пульс. Включи на нём трансляцию пульса и попробуй снова")
+        case .idle: return pulse.savedID == nil ? L("Часы ещё не подключены") : L("Нет связи с браслетом")
         }
     }
 
@@ -524,30 +524,30 @@ struct PulseSheet: View {
                 VStack(spacing: S.l) {
                     VStack(spacing: 6) {
                         PulseHero(active: pulse.status == .connected || pulse.status == .scanning || pulse.status == .connecting, bpm: pulse.bpm)
-                        Text(pulse.savedID != nil && !pulse.deviceName.isEmpty ? pulse.deviceName : "Часы и браслеты")
+                        Text(pulse.savedID != nil && !pulse.deviceName.isEmpty ? pulse.deviceName : L("Часы и браслеты"))
                             .font(F.title).foregroundStyle(Theme.text)
                         Text(statusText).font(F.sub).foregroundStyle(Theme.text2)
                             .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                         if let b = pulse.battery {
-                            Label("Заряд \(b)%", systemImage: "battery.75").font(F.caption).foregroundStyle(Theme.text3).padding(.top, 2)
+                            Label(LF("Заряд {0}%", "\(b)"), systemImage: "battery.75").font(F.caption).foregroundStyle(Theme.text3).padding(.top, 2)
                         }
                     }
                     HealthSourceCard()
                     HStack {
-                        Text("По Bluetooth напрямую").font(F.sub.weight(.semibold)).foregroundStyle(Theme.text2)
+                        Text(L("По Bluetooth напрямую")).font(F.sub.weight(.semibold)).foregroundStyle(Theme.text2)
                         Spacer()
                     }
                     if pulse.savedID == nil {
-                        PrimaryButton(title: pulse.status == .scanning ? "Ищу…" : "Найти устройство", icon: "magnifyingglass",
+                        PrimaryButton(title: pulse.status == .scanning ? L("Ищу…") : L("Найти устройство"), icon: "magnifyingglass",
                                       enabled: pulse.status != .scanning) { haptic(.medium); pulse.scan() }
                         if !pulse.found.isEmpty { list }
                         steps
                     } else {
                         if pulse.status == .connected {
-                            PrimaryButton(title: "Готово", icon: "checkmark") { dismiss() }
+                            PrimaryButton(title: L("Готово"), icon: "checkmark") { dismiss() }
                         }
                         Button(role: .destructive) { haptic(); pulse.forget() } label: {
-                            Text("Отключить и забыть устройство").font(F.sub.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 44)
+                            Text(L("Отключить и забыть устройство")).font(F.sub.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 44)
                         }
                     }
                     BrandGuide()
@@ -558,14 +558,14 @@ struct PulseSheet: View {
             .background(AppBackground())
             .navigationTitle("")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Закрыть") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("Закрыть")) { dismiss() } } }
         }
         .presentationDragIndicator(.visible)
     }
 
     private var list: some View {
         VStack(alignment: .leading, spacing: S.s) {
-            Text("Найдено рядом").font(F.sub.weight(.semibold)).foregroundStyle(Theme.text2)
+            Text(L("Найдено рядом")).font(F.sub.weight(.semibold)).foregroundStyle(Theme.text2)
             VStack(spacing: 0) {
                 ForEach(Array(pulse.found.prefix(12).enumerated()), id: \.element.id) { i, f in
                     if i > 0 { RowDivider() }
@@ -575,10 +575,10 @@ struct PulseSheet: View {
                                 .foregroundStyle(f.hasHR ? Theme.accent : Theme.text3).frame(width: 24)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(f.name).font(F.body.weight(.medium)).foregroundStyle(Theme.text).lineLimit(1)
-                                Text(f.hasHR ? "отдаёт пульс" : "пульс не объявлен — можно попробовать").font(F.caption).foregroundStyle(Theme.text3)
+                                Text(f.hasHR ? L("отдаёт пульс") : L("пульс не объявлен — можно попробовать")).font(F.caption).foregroundStyle(Theme.text3)
                             }
                             Spacer()
-                            Text("Подключить").font(F.caption.weight(.semibold))
+                            Text(L("Подключить")).font(F.caption.weight(.semibold))
                                 .padding(.horizontal, 12).padding(.vertical, 7)
                                 .background(Capsule().fill(Theme.accent)).foregroundStyle(Theme.onAccent)
                         }
@@ -608,9 +608,9 @@ struct PulseSheet: View {
     private var steps: some View {
         Card {
             VStack(alignment: .leading, spacing: S.m) {
-                step(1, "Надень браслет", "И включи на нём трансляцию пульса, если она выключена.")
-                step(2, "Нажми «Найти устройство»", "Держи браслет рядом с телефоном. Устройства с сердечком точно отдают пульс.")
-                step(3, "Выбери своё и подключи", "Дальше Flante будет находить его сам. Внизу появится вкладка «Тело».")
+                step(1, L("Надень браслет"), L("И включи на нём трансляцию пульса, если она выключена."))
+                step(2, L("Нажми «Найти устройство»"), L("Держи браслет рядом с телефоном. Устройства с сердечком точно отдают пульс."))
+                step(3, L("Выбери своё и подключи"), L("Дальше Flante будет находить его сам. Внизу появится вкладка «Тело»."))
             }
         }
     }
@@ -618,10 +618,10 @@ struct PulseSheet: View {
     private var info: some View {
         Card {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Что важно знать").font(F.headline).foregroundStyle(Theme.text)
-                Text("Можно подключить и «Здоровье», и устройство по Bluetooth сразу: Flante сложит данные в одну ленту, без двойного счёта.")
-                Text("Через «Здоровье» данные приходят с задержкой — когда часы синхронизируются с телефоном. По Bluetooth пульс идёт сразу, но только пока телефон рядом и Flante не закрыт полностью.")
-                Text("Данные хранятся у тебя и на твоём сервере и не удаляются. Сон, восстановление и возраст тела — оценка по пульсу, не медицинское измерение.")
+                Text(L("Что важно знать")).font(F.headline).foregroundStyle(Theme.text)
+                Text(L("Можно подключить и «Здоровье», и устройство по Bluetooth сразу: Flante сложит данные в одну ленту, без двойного счёта."))
+                Text(L("Через «Здоровье» данные приходят с задержкой — когда часы синхронизируются с телефоном. По Bluetooth пульс идёт сразу, но только пока телефон рядом и Flante не закрыт полностью."))
+                Text(L("Данные хранятся у тебя и на твоём сервере и не удаляются. Сон, восстановление и возраст тела — оценка по пульсу, не медицинское измерение."))
             }
             .font(F.sub).foregroundStyle(Theme.text2)
             .fixedSize(horizontal: false, vertical: true)
@@ -646,7 +646,7 @@ struct BodySummaryCard: View {
                     }
                     .frame(width: 58, height: 58)
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("Тело сегодня").font(F.headline).foregroundStyle(Theme.text)
+                        Text(L("Тело сегодня")).font(F.headline).foregroundStyle(Theme.text)
                         HStack(spacing: 14) {
                             mini("moon.fill", d?.sleepMin.map { PulseUI.hours($0) } ?? "—")
                             mini("bolt.fill", store.strain(today).map { fmt($0) } ?? "—")
@@ -683,11 +683,11 @@ struct BodyView: View {
         return NavigationStack {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: S.l) {
-                    PageHeader(title: "Тело", subtitle: !pulse.deviceName.isEmpty ? pulse.deviceName : (health.sources.first ?? "Данные с часов")) {
+                    PageHeader(title: L("Тело"), subtitle: !pulse.deviceName.isEmpty ? pulse.deviceName : (health.sources.first ?? L("Данные с часов"))) {
                         Button { haptic(); showConnect = true } label: {
                             HStack(spacing: 6) {
                                 Circle().fill((pulse.status == .connected && pulse.bpm > 0) || health.status == .ok ? Theme.good : (pulse.status == .connected ? Theme.fat : Theme.text3)).frame(width: 8, height: 8)
-                                Text(pulse.status == .connected ? (pulse.bpm > 0 ? "\(pulse.bpm)" : "пульса нет") : (health.enabled ? "Здоровье" : "нет связи"))
+                                Text(pulse.status == .connected ? (pulse.bpm > 0 ? "\(pulse.bpm)" : L("пульса нет")) : (health.enabled ? L("Здоровье") : L("нет связи")))
                                     .font(F.number(14)).foregroundStyle(Theme.text)
                                 if pulse.status == .connected && pulse.bpm > 0 {
                                     Image(systemName: "heart.fill").font(.system(size: 11)).foregroundStyle(Theme.bad)
@@ -705,7 +705,7 @@ struct BodyView: View {
                     vitals(d)
                     if let d, d.zones.reduce(0, +) > 0 { zonesCard(d) }
                     week
-                    Text("Все показатели Flante считает сам по пульсу с браслета. Это оценка для тренировок, а не медицинские данные.")
+                    Text(L("Все показатели Flante считает сам по пульсу с браслета. Это оценка для тренировок, а не медицинские данные."))
                         .font(F.caption).foregroundStyle(Theme.text3).fixedSize(horizontal: false, vertical: true)
                 }
                 .appearIn(0)
@@ -735,11 +735,11 @@ struct BodyView: View {
                 }
                 .frame(width: 112, height: 112)
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Восстановление").font(F.headline).foregroundStyle(Theme.text)
+                    Text(L("Восстановление")).font(F.headline).foregroundStyle(Theme.text)
                     Text(r.map { PulseUI.recoveryText($0) }
                          ?? (store.recoveryNightsLeft > 0
-                             ? "Появится через \(store.recoveryNightsLeft) ноч. с браслетом — сначала узнаю твой обычный пульс покоя."
-                             : "Нужна запись пульса этой ночью: телефон рядом, Flante не закрыт."))
+                             ? LF("Появится через {0} ноч. с браслетом — сначала узнаю твой обычный пульс покоя.", "\(store.recoveryNightsLeft)")
+                             : L("Нужна запись пульса этой ночью: телефон рядом, Flante не закрыт.")))
                         .font(F.sub).foregroundStyle(Theme.text2).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
@@ -753,33 +753,33 @@ struct BodyView: View {
         Card {
             VStack(alignment: .leading, spacing: S.m) {
                 HStack {
-                    Label("Сон", systemImage: "moon.fill").font(F.headline).foregroundStyle(Theme.text)
+                    Label(L("Сон"), systemImage: "moon.fill").font(F.headline).foregroundStyle(Theme.text)
                     Spacer()
                     if let m = d?.sleepMin { Text(PulseUI.hours(m)).font(F.number(20)).foregroundStyle(Theme.text) }
                 }
                 if let d, let a = d.sleepStart, let b = d.sleepEnd {
                     HStack(spacing: 10) {
-                        timeBox("Уснул", Store.sleepClock(a), "moon.zzz.fill")
-                        timeBox("Проснулся", Store.sleepClock(b), "sun.max.fill")
+                        timeBox(L("Уснул"), Store.sleepClock(a), "moon.zzz.fill")
+                        timeBox(L("Проснулся"), Store.sleepClock(b), "sun.max.fill")
                     }
                     HStack(spacing: 0) {
-                        small("Пульс во сне", d.sleepHR.map { fmt($0) } ?? "—")
-                        small("Минимум", d.nightRest.map { fmt($0) } ?? "—")
-                        small("Пробуждения", d.wakeUps.map { "\($0)" } ?? "—")
+                        small(L("Пульс во сне"), d.sleepHR.map { fmt($0) } ?? "—")
+                        small(L("Минимум"), d.nightRest.map { fmt($0) } ?? "—")
+                        small(L("Пробуждения"), d.wakeUps.map { "\($0)" } ?? "—")
                     }
                     if d.deep != nil || d.rem != nil || d.core != nil {
                         HStack(spacing: 0) {
-                            small("Глубокий", d.deep.map { PulseUI.hours($0) } ?? "—")
-                            small("Быстрый", d.rem.map { PulseUI.hours($0) } ?? "—")
-                            small("Основной", d.core.map { PulseUI.hours($0) } ?? "—")
+                            small(L("Глубокий"), d.deep.map { PulseUI.hours($0) } ?? "—")
+                            small(L("Быстрый"), d.rem.map { PulseUI.hours($0) } ?? "—")
+                            small(L("Основной"), d.core.map { PulseUI.hours($0) } ?? "—")
                         }
                     }
-                    Text(d.sleepHK == true ? "Данные о сне: \(d.sleepSrc ?? "Здоровье")" : "Оценка по пульсу с браслета")
+                    Text(d.sleepHK == true ? LF("Данные о сне: {0}", "\(d.sleepSrc ?? L("Здоровье"))") : L("Оценка по пульсу с браслета"))
                         .font(F.caption).foregroundStyle(Theme.text3)
                 } else {
                     Text(d?.sleepMin != nil
-                         ? "Записи за ночь мало, чтобы точно сказать, когда ты уснул и проснулся."
-                         : "Чтобы увидеть сон, спи с браслетом и оставь телефон рядом с кроватью.")
+                         ? L("Записи за ночь мало, чтобы точно сказать, когда ты уснул и проснулся.")
+                         : L("Чтобы увидеть сон, спи с браслетом и оставь телефон рядом с кроватью."))
                         .font(F.sub).foregroundStyle(Theme.text2).fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -814,10 +814,10 @@ struct BodyView: View {
         return Card {
             VStack(alignment: .leading, spacing: S.m) {
                 HStack(alignment: .firstTextBaseline) {
-                    Label("Нагрузка за день", systemImage: "bolt.fill").font(F.headline).foregroundStyle(Theme.text)
+                    Label(L("Нагрузка за день"), systemImage: "bolt.fill").font(F.headline).foregroundStyle(Theme.text)
                     Spacer()
                     Text(v.map { fmt($0) } ?? "—").font(F.number(24)).foregroundStyle(Theme.text)
-                    Text("из 100").font(F.caption).foregroundStyle(Theme.text2)
+                    Text(L("из 100")).font(F.caption).foregroundStyle(Theme.text2)
                 }
                 GeometryReader { g in
                     ZStack(alignment: .leading) {
@@ -828,10 +828,10 @@ struct BodyView: View {
                 }
                 .frame(height: 10)
                 HStack {
-                    Text(v.map { PulseUI.strainText($0) } ?? "Пока мало данных за сегодня").font(F.sub).foregroundStyle(Theme.text2)
+                    Text(v.map { PulseUI.strainText($0) } ?? L("Пока мало данных за сегодня")).font(F.sub).foregroundStyle(Theme.text2)
                     Spacer()
                     if let d, d.kcal > 0 {
-                        Text("\(fmt(d.kcal)) ккал сожжено").font(F.sub.weight(.semibold)).foregroundStyle(Theme.kcal)
+                        Text(LF("{0} ккал сожжено", "\(fmt(d.kcal))")).font(F.sub.weight(.semibold)).foregroundStyle(Theme.kcal)
                     }
                 }
             }
@@ -842,9 +842,9 @@ struct BodyView: View {
 
     private func vitals(_ d: HRDay?) -> some View {
         HStack(spacing: 10) {
-            vital("Пульс покоя", d.flatMap { $0.rest > 0 ? fmt($0.nightRest ?? $0.rest) : nil } ?? "—", "уд/мин", "heart.fill")
-            vital("Возраст тела", store.fitnessAge.map { fmt($0) } ?? "—", store.fitnessAge != nil ? "при твоих \(store.age)" : "нужно 3 ночи", "figure.walk")
-            vital("Вариабельность", d?.hrv.map { fmt($0) } ?? "—", d?.hrv != nil ? "мс" : "нет данных", "waveform.path.ecg")
+            vital(L("Пульс покоя"), d.flatMap { $0.rest > 0 ? fmt($0.nightRest ?? $0.rest) : nil } ?? "—", L("уд/мин"), "heart.fill")
+            vital(L("Возраст тела"), store.fitnessAge.map { fmt($0) } ?? "—", store.fitnessAge != nil ? LF("при твоих {0}", "\(store.age)") : L("нужно 3 ночи"), "figure.walk")
+            vital(L("Вариабельность"), d?.hrv.map { fmt($0) } ?? "—", d?.hrv != nil ? L("мс") : L("нет данных"), "waveform.path.ecg")
         }
     }
 
@@ -866,11 +866,11 @@ struct BodyView: View {
     // MARK: Zones
 
     private func zonesCard(_ d: HRDay) -> some View {
-        let names = ["Лёгкая", "Жиросжигание", "Аэробная", "Тяжёлая", "Максимум"]
+        let names = [L("Лёгкая"), L("Жиросжигание"), L("Аэробная"), L("Тяжёлая"), L("Максимум")]
         let total = max(d.zones.reduce(0, +), 1)
         return Card {
             VStack(alignment: .leading, spacing: 10) {
-                Text("Зоны пульса сегодня").font(F.headline).foregroundStyle(Theme.text)
+                Text(L("Зоны пульса сегодня")).font(F.headline).foregroundStyle(Theme.text)
                 ForEach(0..<5, id: \.self) { i in
                     HStack(spacing: 10) {
                         Text(names[i]).font(F.caption).foregroundStyle(Theme.text2).frame(width: 104, alignment: .leading)
@@ -882,7 +882,7 @@ struct BodyView: View {
                             }
                         }
                         .frame(height: 8)
-                        Text("\(fmt(d.zones[i])) мин").font(F.caption).foregroundStyle(Theme.text3).frame(width: 58, alignment: .trailing)
+                        Text(LF("{0} мин", "\(fmt(d.zones[i]))")).font(F.caption).foregroundStyle(Theme.text3).frame(width: 58, alignment: .trailing)
                     }
                 }
             }
@@ -897,12 +897,12 @@ struct BodyView: View {
         f.locale = Locale(identifier: "ru_RU")
         f.dateFormat = "EE"
         return VStack(alignment: .leading, spacing: S.s) {
-            SectionLabel(title: "Неделя")
+            SectionLabel(title: L("Неделя"))
             Card {
                 VStack(alignment: .leading, spacing: S.m) {
-                    weekRow("Восстановление", days, f) { store.recovery($0).map { ($0 / 100, PulseUI.recoveryColor($0)) } }
-                    weekRow("Сон", days, f) { store.hrDay($0)?.sleepMin.map { (min($0 / 540, 1), Theme.protein) } }
-                    weekRow("Нагрузка", days, f) { store.strain($0).map { ($0 / 100, Theme.accent) } }
+                    weekRow(L("Восстановление"), days, f) { store.recovery($0).map { ($0 / 100, PulseUI.recoveryColor($0)) } }
+                    weekRow(L("Сон"), days, f) { store.hrDay($0)?.sleepMin.map { (min($0 / 540, 1), Theme.protein) } }
+                    weekRow(L("Нагрузка"), days, f) { store.strain($0).map { ($0 / 100, Theme.accent) } }
                 }
             }
         }
