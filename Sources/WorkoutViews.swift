@@ -25,7 +25,8 @@ struct WorkoutsView: View {
                     coachCard
                     logHowTo
                     stats
-                    RecoveryCard()
+                    StrengthCard()
+                    MuscleMapCard()
                     history
                 }
                 .appearIn(0)
@@ -140,7 +141,7 @@ struct WorkoutsView: View {
                     stat("\(week.count)", L("тренировок"))
                     stat(fmt(week.reduce(0) { $0 + $1.durationMin }), L("минут"))
                     stat(fmt(week.reduce(0) { $0 + $1.calories }), L("ккал"))
-                    stat("\(store.workoutStreakDays)", L("дней подряд"))
+                    stat("\(store.workoutStreakDays)", L("серия"))
                 }
                 Chart(days) { d in
                     BarMark(x: .value(L("День"), d.date, unit: .day), y: .value(L("мин"), max(d.minutes, hasData ? 0 : 1)), width: .ratio(0.5))

@@ -107,6 +107,7 @@ enum Strength {
 /// «Новый рекорд»: shown after a workout that beat earlier results.
 struct RecordsSheet: View {
     let records: [Strength.PR]
+    var rankUps: [Ranks.RankUp] = []
     @Environment(\.dismiss) private var dismiss
     @State private var shown = false
 
@@ -116,13 +117,13 @@ struct RecordsSheet: View {
             ZStack {
                 Circle().fill(Theme.accent.opacity(0.14)).frame(width: 150, height: 150).scaleEffect(shown ? 1 : 0.4)
                 Circle().stroke(Theme.accent.opacity(0.35), lineWidth: 2).frame(width: 118, height: 118).scaleEffect(shown ? 1 : 0.6)
-                Image(systemName: "trophy.fill").font(.system(size: 52, weight: .bold)).foregroundStyle(Theme.accent)
+                Image(systemName: records.isEmpty ? "shield.lefthalf.filled" : "trophy.fill").font(.system(size: 52, weight: .bold)).foregroundStyle(Theme.accent)
                     .scaleEffect(shown ? 1 : 0.3).rotationEffect(.degrees(shown ? 0 : -25))
             }
             VStack(spacing: 6) {
-                Text(records.count == 1 ? L("Новый рекорд") : LF("Новых рекордов: {0}", "\(records.count)"))
+                Text(records.isEmpty ? L("Новый ранг") : records.count == 1 ? L("Новый рекорд") : LF("Новых рекордов: {0}", "\(records.count)"))
                     .font(.system(size: 30, weight: .heavy)).foregroundStyle(Theme.text)
-                Text(L("Ты сделал больше, чем когда-либо раньше")).font(F.sub).foregroundStyle(Theme.text2)
+                Text(records.isEmpty ? L("Ты поднялся на новую ступень") : L("Ты сделал больше, чем когда-либо раньше")).font(F.sub).foregroundStyle(Theme.text2)
             }
             .opacity(shown ? 1 : 0)
             VStack(spacing: 0) {
@@ -146,6 +147,14 @@ struct RecordsSheet: View {
             }
             .background(RoundedRectangle(cornerRadius: S.radius, style: .continuous).fill(Theme.card))
             .overlay(RoundedRectangle(cornerRadius: S.radius, style: .continuous).stroke(Theme.stroke))
+            .opacity(records.isEmpty ? 0 : 1)
+            .frame(height: records.isEmpty ? 0 : nil)
+            if !rankUps.isEmpty {
+                VStack(spacing: 12) { ForEach(rankUps) { RankUpRow(up: $0) } }
+                    .padding(S.m)
+                    .background(RoundedRectangle(cornerRadius: S.radius, style: .continuous).fill(Theme.card))
+                    .overlay(RoundedRectangle(cornerRadius: S.radius, style: .continuous).stroke(Theme.stroke))
+            }
             Spacer(minLength: 0)
             GradientButton(title: L("Круто"), icon: "checkmark") { dismiss() }
         }

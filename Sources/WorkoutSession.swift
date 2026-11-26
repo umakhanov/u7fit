@@ -18,6 +18,8 @@ final class WorkoutSession: ObservableObject {
     @Published var restEnd: Date? = nil
     @Published var startedAt = Date()
     @Published var newRecords: [Strength.PR] = []
+    @Published var rankUps: [Ranks.RankUp] = []
+    var hasResults: Bool { !newRecords.isEmpty || !rankUps.isEmpty }
     var restSeconds: Double = 90
     weak var store: Store?
     private var activityID: String? = nil
@@ -106,7 +108,9 @@ final class WorkoutSession: ObservableObject {
                             exercises: performed.isEmpty ? exercises : performed, note: "", timed: true)
             let custom = store.db.customExercises ?? []
             let records = Strength.newRecords(in: w, history: store.db.workouts, custom: custom)
+            let before = Ranks.report(store: store)
             store.upsertWorkout(w)
+            rankUps = Ranks.ups(before: before, after: Ranks.report(store: store))
             newRecords = records
         }
         endActivity()

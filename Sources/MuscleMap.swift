@@ -1,0 +1,304 @@
+import SwiftUI
+
+// MARK: - Per-muscle numbers (all from logged workouts)
+
+struct MuscleStat {
+    let group: MuscleGroup
+    var setsWeek = 0
+    var setsMonth = 0
+    var last: Date? = nil
+    var weekly: [Int] = Array(repeating: 0, count: 8)   // oldest → this week
+    var exercises: [String: Int] = [:]                    // name → sets in 30 days
+
+    /// Same rule as the recovery card: hours since the last session against the group's recovery time.
+    var recovery: Double {
+        guard let last else { return 1 }
+        return min(1, max(0, Date().timeIntervalSince(last) / 3600 / group.recoveryHours))
+    }
+    var hoursLeft: Double { max(0, (1 - recovery) * group.recoveryHours) }
+}
+
+enum MuscleStats {
+    static let mapped: [MuscleGroup] = [.chest, .back, .shoulders, .biceps, .triceps, .forearms, .traps, .abs, .quads, .hamstrings, .glutes, .calves]
+
+    static func compute(_ store: Store) -> [MuscleGroup: MuscleStat] {
+        var out = Dictionary(uniqueKeysWithValues: mapped.map { ($0, MuscleStat(group: $0)) })
+        let custom = store.db.customExercises ?? []
+        let now = Date()
+        let weekStart = now.adding(days: -6).startOfDay
+        let monthStart = now.adding(days: -29).startOfDay
+        for w in store.db.workouts {
+            let age = now.timeIntervalSince(w.date) / 86400
+            for ex in w.exercises {
+                guard let g = ExerciseLibrary.group(for: ex.name, custom: custom), out[g] != nil else { continue }
+                let n = ex.sets.count
+                if w.date >= weekStart { out[g]!.setsWeek += n }
+                if w.date >= monthStart { out[g]!.setsMonth += n; out[g]!.exercises[Lang.canon(ex.name), default: 0] += n }
+                if w.date > (out[g]!.last ?? .distantPast) { out[g]!.last = w.date }
+                let wk = Int(age / 7)
+                if wk >= 0 && wk < 8 { out[g]!.weekly[7 - wk] += n }
+            }
+        }
+        return out
+    }
+}
+
+// MARK: - Map
+
+enum MapMode: String, CaseIterable, Identifiable {
+    case recovery, load, strength
+    var id: String { rawValue }
+    var title: String {
+        switch self { case .recovery: return L("Восстановление"); case .load: return L("Нагрузка"); case .strength: return L("Сила") }
+    }
+}
+
+struct BodyMapView: View {
+    let mode: MapMode
+    let stats: [MuscleGroup: MuscleStat]
+    let ranks: [MuscleGroup: GroupRank]
+    var selected: MuscleGroup? = nil
+    let onTap: (MuscleGroup) -> Void
+
+    func color(_ g: MuscleGroup) -> Color {
+        let st = stats[g]
+        switch mode {
+        case .recovery:
+            let r = st?.recovery ?? 1
+            if st?.last == nil { return Theme.card2 }
+            return r >= 0.99 ? Theme.good : r >= 0.5 ? Theme.fat : Theme.bad
+        case .load:
+            let n = st?.setsWeek ?? 0
+            if n == 0 { return Theme.card2 }
+            return Theme.accent.opacity(n >= 16 ? 1 : n >= 10 ? 0.78 : n >= 5 ? 0.55 : 0.32)
+        case .strength:
+            return ranks[g]?.tier.color ?? Theme.card2
+        }
+    }
+
+    var body: some View {
+        HStack(spacing: 6) {
+            side(BodyMap.front, L("спереди"))
+            side(BodyMap.back, L("сзади"))
+        }
+    }
+
+    private func side(_ shapes: [MapShape], _ label: String) -> some View {
+        VStack(spacing: 4) {
+            GeometryReader { geo in
+                let k = min(geo.size.width / 200, geo.size.height / 420)
+                let dx = (geo.size.width - 200 * k) / 2
+                ZStack(alignment: .topLeading) {
+                    ForEach(Array(shapes.enumerated()), id: \.offset) { _, s in
+                        let path = MapPath(shape: s, k: k, dx: dx)
+                        if let g = s.group {
+                            path.fill(color(g))
+                                .overlay(path.stroke(selected == g ? Theme.text : Theme.bg.opacity(0.85), lineWidth: selected == g ? 2 : 1))
+                                .contentShape(path)
+                                .onTapGesture { haptic(); onTap(g) }
+                                .accessibilityElement()
+                                .accessibilityLabel(g.title)
+                                .accessibilityAddTraits(.isButton)
+                        } else {
+                            path.fill(Theme.card.opacity(0.9)).overlay(path.stroke(Theme.stroke, lineWidth: 1))
+                        }
+                    }
+                }
+            }
+            .aspectRatio(200 / 420, contentMode: .fit)
+            Text(label).font(F.caption).foregroundStyle(Theme.text3)
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
+struct MapPath: Shape {
+    let shape: MapShape
+    let k: CGFloat
+    let dx: CGFloat
+    func path(in _: CGRect) -> Path {
+        if let e = shape.ellipse {
+            return Path(ellipseIn: CGRect(x: e.minX * k + dx, y: e.minY * k, width: e.width * k, height: e.height * k))
+        }
+        var p = Path()
+        guard let f = shape.points.first else { return p }
+        p.move(to: CGPoint(x: f.x * k + dx, y: f.y * k))
+        for pt in shape.points.dropFirst() { p.addLine(to: CGPoint(x: pt.x * k + dx, y: pt.y * k)) }
+        p.closeSubpath()
+        return p
+    }
+}
+
+/// Card on the Workouts tab: the body map with three modes, tap a muscle for details.
+struct MuscleMapCard: View {
+    @EnvironmentObject var store: Store
+    @State private var mode: MapMode = .recovery
+    @State private var picked: MuscleGroup? = nil
+
+    var body: some View {
+        let stats = MuscleStats.compute(store)
+        let report = Ranks.report(store: store)
+        let ranks = Dictionary(uniqueKeysWithValues: report.groups.map { ($0.group, $0) })
+        Card {
+            VStack(alignment: .leading, spacing: S.m) {
+                HStack {
+                    Text(L("Карта мышц")).font(F.headline).foregroundStyle(Theme.text)
+                    Spacer()
+                }
+                Picker("", selection: $mode) {
+                    ForEach(MapMode.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                BodyMapView(mode: mode, stats: stats, ranks: ranks, onTap: { picked = $0 })
+                    .frame(height: 300)
+                legend(stats, report)
+            }
+        }
+        .sheet(item: $picked) { g in
+            MuscleDetailSheet(group: g, stat: stats[g] ?? MuscleStat(group: g), rank: ranks[g], experience: report.experience)
+                .environmentObject(store)
+        }
+    }
+
+    @ViewBuilder
+    private func legend(_ stats: [MuscleGroup: MuscleStat], _ report: RankReport) -> some View {
+        switch mode {
+        case .recovery:
+            let ready = stats.values.filter { $0.last != nil && $0.recovery >= 0.99 }.map(\.group)
+            let tired = stats.values.filter { $0.recovery < 0.5 }.sorted { $0.recovery < $1.recovery }.map(\.group)
+            HStack(spacing: 14) { dot(Theme.good, L("готовы")); dot(Theme.fat, L("почти")); dot(Theme.bad, L("отдыхают")) }
+            Text(tired.isEmpty ? (ready.isEmpty ? L("Отметь тренировку — карта покажет, какие мышцы отдыхают.") : L("Все мышцы восстановлены — можно тренировать любые."))
+                 : L("Отдыхают: ") + tired.prefix(4).map { $0.title.lowercased() }.joined(separator: ", ") + ".")
+                .font(F.sub).foregroundStyle(Theme.text2).fixedSize(horizontal: false, vertical: true)
+        case .load:
+            let total = stats.values.reduce(0) { $0 + $1.setsWeek }
+            let none = MuscleStats.mapped.filter { (stats[$0]?.setsWeek ?? 0) == 0 && $0 != .forearms && $0 != .traps }
+            Text(LF("За 7 дней: {0} подходов.", "\(total)") + (none.isEmpty || total == 0 ? "" : L(" Не было: ") + none.prefix(4).map { $0.title.lowercased() }.joined(separator: ", ") + "."))
+                .font(F.sub).foregroundStyle(Theme.text2).fixedSize(horizontal: false, vertical: true)
+        case .strength:
+            Text(report.experience ? L("До 18 лет ранг мышцы растёт за выполненные подходы.")
+                 : report.groups.isEmpty ? L("Ранги появятся после базовых упражнений: жим, присед, становая, подтягивания, отжимания и другие.")
+                 : L("Цвет — ранг мышцы по нормативам. Серые — пока нет упражнений с нормативом."))
+                .font(F.sub).foregroundStyle(Theme.text2).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func dot(_ c: Color, _ t: String) -> some View {
+        HStack(spacing: 6) { Circle().fill(c).frame(width: 8, height: 8); Text(t).font(F.caption).foregroundStyle(Theme.text2) }
+    }
+}
+
+
+// MARK: - Muscle detail
+
+struct MuscleDetailSheet: View {
+    @EnvironmentObject var store: Store
+    let group: MuscleGroup
+    let stat: MuscleStat
+    let rank: GroupRank?
+    let experience: Bool
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: S.m) {
+                    HStack(spacing: 14) {
+                        if let rank { RankEmblem(tier: rank.tier, size: 54) }
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(group.title).font(F.title).foregroundStyle(Theme.text)
+                            Text(rank.map { $0.tier.name } ?? (experience ? L("ещё нет подходов") : L("нет упражнений с нормативом")))
+                                .font(F.sub.weight(.semibold)).foregroundStyle(rank?.tier.color ?? Theme.text3)
+                        }
+                    }
+                    if let rank, rank.tier.index < Tier.max {
+                        VStack(alignment: .leading, spacing: 6) {
+                            RankBar(progress: rank.progress, color: rank.tier.color)
+                            Text(LF("До {0}: {1}%", "\(Tier(index: rank.tier.index + 1).name)", "\(Int((1 - rank.progress) * 100))")).font(F.caption).foregroundStyle(Theme.text3)
+                        }
+                    }
+                    HStack(spacing: 10) {
+                        fact(L("7 дней"), LF("{0} подх.", "\(stat.setsWeek)"))
+                        fact(L("30 дней"), LF("{0} подх.", "\(stat.setsMonth)"))
+                        fact(L("Последняя"), stat.last.map { DF.dayTitle($0) } ?? "—")
+                    }
+                    Card {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(L("Подходы по неделям")).font(F.headline).foregroundStyle(Theme.text)
+                            WeekBars(values: stat.weekly)
+                        }
+                    }
+                    Card {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(L("Совет")).font(F.headline).foregroundStyle(Theme.text)
+                            Text(advice).font(F.body).foregroundStyle(Theme.text2).fixedSize(horizontal: false, vertical: true)
+                            Text(L("Восстановление — оценка по времени с последней тренировки, это не медицинское измерение."))
+                                .font(F.caption).foregroundStyle(Theme.text3).fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    if !stat.exercises.isEmpty {
+                        Card {
+                            VStack(alignment: .leading, spacing: 10) {
+                                Text(L("Упражнения за 30 дней")).font(F.headline).foregroundStyle(Theme.text)
+                                ForEach(stat.exercises.sorted { $0.value > $1.value }.prefix(8), id: \.key) { name, n in
+                                    let er = rank?.exercises.first { $0.name == name }
+                                    HStack(spacing: 10) {
+                                        if let er { RankEmblem(tier: er.tier, size: 24) }
+                                        Text(name.loc).font(F.body).foregroundStyle(Theme.text).lineLimit(1)
+                                        Spacer()
+                                        Text(LF("{0} подх.", "\(n)")).font(F.sub).foregroundStyle(Theme.text2)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                .padding(S.page)
+            }
+            .background(AppBackground())
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("Закрыть")) { dismiss() } } }
+        }
+        .presentationDetents([.large])
+    }
+
+    private var advice: String {
+        if stat.last == nil { return L("Эту мышцу ты ещё не тренировал. Добавь одно упражнение на неё в ближайшую тренировку.") }
+        if stat.recovery < 0.99 {
+            let h = Int(stat.hoursLeft.rounded())
+            return h < 1 ? L("Почти восстановилась — к следующей тренировке будет готова.") : LF("Ещё отдыхает, примерно {0} ч. Сегодня лучше нагрузить другие мышцы.", "\(h)")
+        }
+        if stat.setsWeek == 0 { return L("Восстановилась, а за неделю на неё не было ни одного подхода. Хорошее время её потренировать.") }
+        return L("Восстановилась — можно тренировать.")
+    }
+
+    private func fact(_ t: String, _ v: String) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(t).font(F.caption).foregroundStyle(Theme.text3)
+            Text(v).font(F.body.weight(.semibold)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.8)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.card))
+    }
+}
+
+struct WeekBars: View {
+    let values: [Int]
+    var body: some View {
+        let mx = max(1, values.max() ?? 1)
+        HStack(alignment: .bottom, spacing: 6) {
+            ForEach(Array(values.enumerated()), id: \.offset) { i, v in
+                VStack(spacing: 4) {
+                    Text(v > 0 ? "\(v)" : "").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.text3)
+                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                        .fill(i == values.count - 1 ? Theme.accent : Theme.accent.opacity(0.4))
+                        .frame(height: max(4, CGFloat(v) / CGFloat(mx) * 80))
+                    Text(i == values.count - 1 ? L("эта") : "−\(values.count - 1 - i)").font(.system(size: 10)).foregroundStyle(Theme.text3)
+                }
+                .frame(maxWidth: .infinity)
+            }
+        }
+        .frame(height: 112)
+    }
+}

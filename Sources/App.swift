@@ -120,8 +120,8 @@ struct MainTabs: View {
             if #available(iOS 26, *) { glassTabs } else { classicTabs }
         }
         .fullScreenCover(isPresented: $session.showScreen) { WorkoutSessionView() }
-        .sheet(isPresented: Binding(get: { !session.newRecords.isEmpty && !session.showScreen }, set: { if !$0 { session.newRecords = [] } })) {
-            RecordsSheet(records: session.newRecords)
+        .sheet(isPresented: Binding(get: { session.hasResults && !session.showScreen }, set: { if !$0 { session.newRecords = []; session.rankUps = [] } })) {
+            RecordsSheet(records: session.newRecords, rankUps: session.rankUps)
         }
         .fullScreenCover(isPresented: $nav.showCoach) { CoachView().environmentObject(store) }
         .onAppear {

@@ -892,12 +892,26 @@ final class Store: ObservableObject {
         return db.workouts.filter { $0.date >= from }
     }
 
+    /// Training streak: workouts in an unbroken chain. Rest days don't break it —
+    /// days off by the training plan, or (without a plan) up to 2 free days in a row.
     var workoutStreakDays: Int {
+        let plan = Set(db.profile.trainingDays ?? [])
         var count = 0
-        var day = Date()
-        if workouts(on: day).isEmpty { day = day.adding(days: -1) }
-        while !workouts(on: day).isEmpty {
-            count += 1
+        var gap = 0
+        var day = Date().startOfDay
+        if workouts(on: day).isEmpty { day = day.adding(days: -1) }   // today isn't over yet
+        for _ in 0..<730 {
+            if !workouts(on: day).isEmpty {
+                count += 1; gap = 0
+            } else {
+                let weekday = (Calendar.current.component(.weekday, from: day) + 5) % 7   // 0 = Mon
+                if !plan.isEmpty {
+                    if plan.contains(weekday) { break }    // a planned training day was missed
+                } else {
+                    gap += 1
+                    if gap > 2 { break }
+                }
+            }
             day = day.adding(days: -1)
         }
         return count
