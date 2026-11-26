@@ -17,7 +17,7 @@ struct StrengthCard: View {
                         Text(r.overall?.tier.name ?? L("Пока без ранга")).font(F.title).foregroundStyle(Theme.text)
                         if let o = r.overall, o.tier.index < Tier.max {
                             RankBar(progress: o.progress, color: o.tier.color)
-                            Text(LF("До {0} — {1}%", "\(Tier(index: o.tier.index + 1).name)", "\(Int((1 - o.progress) * 100))")).font(F.caption).foregroundStyle(Theme.text3)
+                            Text(LF("До {0} осталось {1}%", "\(Tier(index: o.tier.index + 1).name)", "\(Int((1 - o.progress) * 100))")).font(F.caption).foregroundStyle(Theme.text3)
                         } else if r.overall == nil {
                             Text(r.experience ? L("Запиши первую тренировку") : L("Сделай жим, присед, становую или подтягивания"))
                                 .font(F.caption).foregroundStyle(Theme.text3)
@@ -112,7 +112,7 @@ struct StrengthView: View {
                 Text(o.tier.name).font(.system(size: 30, weight: .heavy)).foregroundStyle(Theme.text)
                 if o.tier.index < Tier.max {
                     RankBar(progress: o.progress, color: o.tier.color).frame(maxWidth: 240)
-                    Text(LF("До {0} — {1}%", "\(Tier(index: o.tier.index + 1).name)", "\(Int((1 - o.progress) * 100))")).font(F.caption).foregroundStyle(Theme.text3)
+                    Text(LF("До {0} осталось {1}%", "\(Tier(index: o.tier.index + 1).name)", "\(Int((1 - o.progress) * 100))")).font(F.caption).foregroundStyle(Theme.text3)
                 }
                 Text(r.experience ? LF("По {0} мышцам и твоей регулярности", "\(r.groups.count)") : LF("По {0} мышцам с нормативами", "\(r.groups.count)"))
                     .font(F.caption).foregroundStyle(Theme.text3)

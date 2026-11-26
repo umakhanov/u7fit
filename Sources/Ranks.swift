@@ -37,7 +37,7 @@ struct Tier: Hashable, Comparable {
         if s >= 5 { return (Tier(index: 21), 1) }
         if s >= 4 { let x = (s - 4) * 9; return (Tier(index: 12 + Int(x)), x - floor(x)) }
         if s >= 1 { let x = (s - 1) * 3; return (Tier(index: 3 + Int(x)), x - floor(x)) }
-        let x = max(0, s) * 3
+        let x = Swift.max(0, s) * 3
         return (Tier(index: Int(x)), x - floor(x))
     }
     /// Lowest score of this tier.

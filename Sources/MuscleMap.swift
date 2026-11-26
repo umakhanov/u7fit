@@ -214,7 +214,7 @@ struct MuscleDetailSheet: View {
                     if let rank, rank.tier.index < Tier.max {
                         VStack(alignment: .leading, spacing: 6) {
                             RankBar(progress: rank.progress, color: rank.tier.color)
-                            Text(LF("До {0}: {1}%", "\(Tier(index: rank.tier.index + 1).name)", "\(Int((1 - rank.progress) * 100))")).font(F.caption).foregroundStyle(Theme.text3)
+                            Text(LF("До {0} осталось {1}%", "\(Tier(index: rank.tier.index + 1).name)", "\(Int((1 - rank.progress) * 100))")).font(F.caption).foregroundStyle(Theme.text3)
                         }
                     }
                     HStack(spacing: 10) {
