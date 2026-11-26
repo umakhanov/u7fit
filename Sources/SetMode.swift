@@ -215,6 +215,15 @@ struct ExerciseHistoryCard: View {
                                 .lineLimit(1).minimumScaleFactor(0.8)
                         }
                     }
+                    if mode == .weighted {
+                        let b = Strength.bests(name, in: store.db.workouts, custom: store.db.customExercises ?? [])
+                        if b.e1rm > 0 {
+                            HStack(spacing: 8) {
+                                Image(systemName: "bolt.fill").font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.accent)
+                                Text(LF("Расчётный максимум на 1 раз: {0} кг", "\(fmt(b.e1rm, 1))")).font(F.sub.weight(.semibold)).foregroundStyle(Theme.text)
+                            }
+                        }
+                    }
                     ForEach(Array(rows.enumerated()), id: \.offset) { i, r in
                         HStack(alignment: .firstTextBaseline, spacing: 10) {
                             Text(DF.dayTitle(r.date)).font(F.sub.weight(.semibold)).foregroundStyle(i == 0 ? Theme.text : Theme.text2)

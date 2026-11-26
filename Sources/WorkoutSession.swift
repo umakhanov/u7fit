@@ -17,9 +17,49 @@ final class WorkoutSession: ObservableObject {
     @Published var doneSets: Set<UUID> = []
     @Published var restEnd: Date? = nil
     @Published var startedAt = Date()
+    @Published var newRecords: [Strength.PR] = []
     var restSeconds: Double = 90
     weak var store: Store?
     private var activityID: String? = nil
+
+    // MARK: Autosave — an unfinished workout survives closing the app or a restart
+
+    private struct Saved: Codable {
+        var title: String; var type: WorkoutType; var exercises: [ExerciseEntry]
+        var exIndex: Int; var setIndex: Int; var done: [UUID]; var restEnd: Date?; var startedAt: Date; var restSeconds: Double
+    }
+    private static let saveKey = "flante.activeWorkout"
+
+    func persist() {
+        guard active else { UserDefaults.standard.removeObject(forKey: Self.saveKey); return }
+        let s = Saved(title: title, type: type, exercises: exercises, exIndex: exIndex, setIndex: setIndex,
+                      done: Array(doneSets), restEnd: restEnd, startedAt: startedAt, restSeconds: restSeconds)
+        if let d = try? JSONEncoder().encode(s) { UserDefaults.standard.set(d, forKey: Self.saveKey) }
+    }
+
+    /// Brings back a workout that was running when the app was closed. Older than 12 hours is dropped.
+    func restoreIfNeeded(store: Store) {
+        guard !active, let d = UserDefaults.standard.data(forKey: Self.saveKey), let s = try? JSONDecoder().decode(Saved.self, from: d) else { return }
+        guard Date().timeIntervalSince(s.startedAt) < 12 * 3600, !s.exercises.isEmpty else {
+            UserDefaults.standard.removeObject(forKey: Self.saveKey); return
+        }
+        self.store = store
+        title = s.title; type = s.type; exercises = s.exercises
+        exIndex = min(s.exIndex, s.exercises.count - 1); setIndex = s.setIndex
+        doneSets = Set(s.done); restSeconds = s.restSeconds; startedAt = s.startedAt
+        restEnd = (s.restEnd ?? .distantPast) > Date() ? s.restEnd : nil
+        active = true
+        showScreen = false
+        startActivity()
+    }
+
+    // MARK: Previous result
+
+    /// The same set number from the last time this exercise was done.
+    func previous(for ex: ExerciseEntry, set i: Int) -> WorkoutSet? {
+        guard let store, let last = store.history(for: Lang.canon(ex.name), limit: 1).first else { return nil }
+        return last.sets.indices.contains(i) ? last.sets[i] : last.sets.last
+    }
 
     var current: ExerciseEntry? { exercises.indices.contains(exIndex) ? exercises[exIndex] : nil }
     var currentSet: WorkoutSet? {
@@ -50,6 +90,7 @@ final class WorkoutSession: ObservableObject {
         active = true
         showScreen = true
         startActivity()
+        persist()
     }
 
     func finish(save: Bool) {
@@ -63,12 +104,16 @@ final class WorkoutSession: ObservableObject {
             let w = Workout(date: startedAt, type: type, title: title, durationMin: minutes,
                             calories: store.estimateCalories(type: type, minutes: minutes, exercises: performed.isEmpty ? exercises : performed),
                             exercises: performed.isEmpty ? exercises : performed, note: "", timed: true)
+            let custom = store.db.customExercises ?? []
+            let records = Strength.newRecords(in: w, history: store.db.workouts, custom: custom)
             store.upsertWorkout(w)
+            newRecords = records
         }
         endActivity()
         active = false
         showScreen = false
         restEnd = nil
+        persist()
     }
 
     // MARK: Sets
@@ -85,23 +130,27 @@ final class WorkoutSession: ObservableObject {
         } else {
             restEnd = nil
             updateActivity(finished: true)
+            persist()
             return
         }
         restEnd = Date().addingTimeInterval(restSeconds)
         scheduleRestEndAlert()
         updateActivity()
+        persist()
     }
 
     func skipRest() {
         restEnd = nil
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["flante.rest"])
         updateActivity()
+        persist()
     }
 
     func addRest(_ seconds: Double) {
         restEnd = max(Date(), restEnd ?? Date()).addingTimeInterval(seconds)
         scheduleRestEndAlert()
         updateActivity()
+        persist()
     }
 
     func select(exercise i: Int) {
@@ -110,12 +159,14 @@ final class WorkoutSession: ObservableObject {
         let firstOpen = exercises[i].sets.firstIndex { !doneSets.contains($0.id) } ?? 0
         setIndex = firstOpen
         updateActivity()
+        persist()
     }
 
     func updateCurrentSet(reps: Double? = nil, weight: Double? = nil) {
         guard exercises.indices.contains(exIndex), exercises[exIndex].sets.indices.contains(setIndex) else { return }
         if let reps { exercises[exIndex].sets[setIndex].reps = reps }
         if let weight { exercises[exIndex].sets[setIndex].weight = weight }
+        persist()
     }
 
     var nextText: String {
@@ -258,6 +309,7 @@ struct WorkoutSessionView: View {
                         valueStepper(mode == .weighted ? L("Вес") : L("Доп. вес"), value: set.weight, step: mode == .weighted ? 2.5 : 5, unit: L("кг"),
                                      zeroText: mode == .weighted ? nil : L("свой вес")) { session.updateCurrentSet(weight: $0) }
                     }
+                    setInfo(ex, set)
                 }
                 Button {
                     haptic(.heavy)
@@ -271,6 +323,39 @@ struct WorkoutSessionView: View {
                 }
                 .buttonStyle(.plain)
                 Text(session.nextText).font(.caption).foregroundStyle(Theme.text2).multilineTextAlignment(.center)
+            }
+        }
+    }
+
+    /// «В прошлый раз» and the estimated max of the set being entered.
+    @ViewBuilder
+    private func setInfo(_ ex: ExerciseEntry, _ set: WorkoutSet) -> some View {
+        let mode = SetMode.of(ex.name)
+        let prev = session.previous(for: ex, set: session.setIndex)
+        let e1 = mode == .weighted ? Strength.e1rm(weight: set.weight, reps: set.reps) : nil
+        if prev != nil || e1 != nil {
+            HStack(spacing: 8) {
+                if let prev {
+                    Button {
+                        haptic()
+                        session.updateCurrentSet(reps: prev.reps, weight: prev.weight)
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "clock.arrow.circlepath").font(.system(size: 12, weight: .bold))
+                            Text(LF("В прошлый раз: {0}", "\(SetFormat.short(prev, mode))")).font(F.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                        }
+                        .foregroundStyle(Theme.text)
+                        .padding(.horizontal, 11).padding(.vertical, 8)
+                        .background(Capsule().fill(Theme.card2))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint(L("Подставить прошлый результат"))
+                }
+                Spacer(minLength: 0)
+                if let e1 {
+                    Text(LF("1ПМ ≈ {0} кг", "\(fmt(e1, 1))")).font(F.caption.weight(.bold)).foregroundStyle(Theme.accent)
+                        .lineLimit(1)
+                }
             }
         }
     }

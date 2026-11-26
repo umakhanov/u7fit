@@ -954,7 +954,19 @@
 "план": "plan",
 "Запиши тренировку": "Log a workout",
 "Что мне делать завтра?": "What should I do tomorrow?",
-"Как прогрессировать быстрее?": "How do I progress faster?"
+"Как прогрессировать быстрее?": "How do I progress faster?",
+"Рабочий вес": "Working weight",
+"Расчётный максимум": "Estimated max",
+"+{0}": "+{0}",
+"+{0} с": "+{0} s",
+"Новый рекорд": "New record",
+"Новых рекордов: {0}": "New records: {0}",
+"Ты сделал больше, чем когда-либо раньше": "You beat your best ever",
+"Круто": "Nice",
+"В прошлый раз: {0}": "Last time: {0}",
+"Подставить прошлый результат": "Fill in last result",
+"1ПМ ≈ {0} кг": "1RM ≈ {0} kg",
+"Расчётный максимум на 1 раз: {0} кг": "Estimated one-rep max: {0} kg"
 },
 "ex": {
 "Уголок (L-sit)": "L-Sit",

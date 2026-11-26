@@ -66,7 +66,7 @@ struct RootView: View {
                     if store.token != nil { steps.refresh(store: store); HealthManager.shared.syncIfEnabled(store: store) }
                 }
             }
-            if phase == .background { steps.stop(); store.saveNow(); Task { await store.syncNow() } }
+            if phase == .background { steps.stop(); store.saveNow(); WorkoutSession.shared.persist(); Task { await store.syncNow() } }
         }
     }
 }
@@ -120,8 +120,14 @@ struct MainTabs: View {
             if #available(iOS 26, *) { glassTabs } else { classicTabs }
         }
         .fullScreenCover(isPresented: $session.showScreen) { WorkoutSessionView() }
+        .sheet(isPresented: Binding(get: { !session.newRecords.isEmpty && !session.showScreen }, set: { if !$0 { session.newRecords = [] } })) {
+            RecordsSheet(records: session.newRecords)
+        }
         .fullScreenCover(isPresented: $nav.showCoach) { CoachView().environmentObject(store) }
-        .onAppear { Reminders.schedule(profile: store.db.profile) }
+        .onAppear {
+            Reminders.schedule(profile: store.db.profile)
+            session.restoreIfNeeded(store: store)
+        }
         .onChange(of: tab) { t in ThemeSettings.shared.lastTab = min(t, 3) }
         .onChange(of: pulse.savedID != nil || health.enabled || store.hasPulseData) { on in if !on && tab == 4 { tab = 3 } }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
