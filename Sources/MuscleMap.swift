@@ -9,13 +9,29 @@ struct MuscleStat {
     var last: Date? = nil
     var weekly: [Int] = Array(repeating: 0, count: 8)   // oldest → this week
     var exercises: [String: Int] = [:]                    // name → sets in 30 days
+    var sessions: [(date: Date, sets: Int)] = []          // last 5 days, for recovery
 
-    /// Same rule as the recovery card: hours since the last session against the group's recovery time.
-    var recovery: Double {
-        guard let last else { return 1 }
-        return min(1, max(0, Date().timeIntervalSince(last) / 3600 / group.recoveryHours))
+    /// Fatigue left from recent sessions, 0…1. A session's load grows with its sets (10 sets = full load),
+    /// and a light session also wears off faster: recovery time = group time × (0.4 + 0.6 × load).
+    /// So one exercise of 3 sets leaves the muscle "almost ready", a full 10-set session needs the whole 48–72 h.
+    func fatigue(at t: Date = Date()) -> Double {
+        var f = 0.0
+        for s in sessions {
+            let load = min(1, Double(s.sets) / 10)
+            let span = group.recoveryHours * (0.4 + 0.6 * load)
+            let h = t.timeIntervalSince(s.date) / 3600
+            if h >= 0 { f += load * max(0, 1 - h / span) }
+        }
+        return min(1, f)
     }
-    var hoursLeft: Double { max(0, (1 - recovery) * group.recoveryHours) }
+    var recovery: Double { 1 - fatigue() }
+    /// Hours until the muscle is back in the green (fatigue ≤ 20%).
+    var hoursLeft: Double {
+        guard fatigue() > 0.2 else { return 0 }
+        for h in 1...120 where fatigue(at: Date().addingTimeInterval(Double(h) * 3600)) <= 0.2 { return Double(h) }
+        return 120
+    }
+    static let ready = 0.8
 }
 
 enum MuscleStats {
@@ -35,6 +51,7 @@ enum MuscleStats {
                 if w.date >= weekStart { out[g]!.setsWeek += n }
                 if w.date >= monthStart { out[g]!.setsMonth += n; out[g]!.exercises[Lang.canon(ex.name), default: 0] += n }
                 if w.date > (out[g]!.last ?? .distantPast) { out[g]!.last = w.date }
+                if age < 5 && n > 0 { out[g]!.sessions.append((w.date, n)) }
                 let wk = Int(age / 7)
                 if wk >= 0 && wk < 8 { out[g]!.weekly[7 - wk] += n }
             }
@@ -66,7 +83,7 @@ struct BodyMapView: View {
         case .recovery:
             let r = st?.recovery ?? 1
             if st?.last == nil { return Theme.card2 }
-            return r >= 0.99 ? Theme.good : r >= 0.5 ? Theme.fat : Theme.bad
+            return r >= MuscleStat.ready ? Theme.good : r >= 0.5 ? Theme.fat : Theme.bad
         case .load:
             let n = st?.setsWeek ?? 0
             if n == 0 { return Theme.card2 }
@@ -86,29 +103,39 @@ struct BodyMapView: View {
     private func side(_ shapes: [MapShape], _ label: String) -> some View {
         VStack(spacing: 4) {
             GeometryReader { geo in
-                let k = min(geo.size.width / 200, geo.size.height / 420)
-                let dx = (geo.size.width - 200 * k) / 2
+                let k = min(geo.size.width / BodyMap.width, geo.size.height / BodyMap.height)
+                let dx = (geo.size.width - BodyMap.width * k) / 2
                 ZStack(alignment: .topLeading) {
                     ForEach(Array(shapes.enumerated()), id: \.offset) { _, s in
                         let path = MapPath(shape: s, k: k, dx: dx)
-                        if let g = s.group {
-                            path.fill(color(g))
-                                .overlay(path.stroke(selected == g ? Theme.text : Theme.bg.opacity(0.85), lineWidth: selected == g ? 2 : 1))
+                        if !s.muscle {
+                            path.fill(LinearGradient(colors: [Theme.card2.opacity(0.9), Theme.card.opacity(0.9)], startPoint: .top, endPoint: .bottom))
+                                .overlay(path.stroke(Theme.stroke, lineWidth: 1))
+                        } else if let g = s.group {
+                            muscle(path, fill: color(g), selected: selected == g)
                                 .contentShape(path)
                                 .onTapGesture { haptic(); onTap(g) }
                                 .accessibilityElement()
                                 .accessibilityLabel(g.title)
                                 .accessibilityAddTraits(.isButton)
                         } else {
-                            path.fill(Theme.card.opacity(0.9)).overlay(path.stroke(Theme.stroke, lineWidth: 1))
+                            muscle(path, fill: Theme.card2.opacity(0.55), selected: false)
                         }
                     }
                 }
             }
-            .aspectRatio(200 / 420, contentMode: .fit)
+            .aspectRatio(BodyMap.width / BodyMap.height, contentMode: .fit)
             Text(label).font(F.caption).foregroundStyle(Theme.text3)
         }
         .frame(maxWidth: .infinity)
+    }
+
+    /// A muscle: colour, soft light from the top for volume, dark seam between muscles.
+    private func muscle(_ path: MapPath, fill: Color, selected: Bool) -> some View {
+        path.fill(fill)
+            .overlay(path.fill(LinearGradient(stops: [.init(color: .white.opacity(0.22), location: 0), .init(color: .white.opacity(0), location: 0.55),
+                                                     .init(color: .black.opacity(0.18), location: 1)], startPoint: .top, endPoint: .bottom)))
+            .overlay(path.stroke(selected ? Theme.text : Theme.bg, style: StrokeStyle(lineWidth: selected ? 2 : 1.2, lineJoin: .round)))
     }
 }
 
@@ -117,13 +144,13 @@ struct MapPath: Shape {
     let k: CGFloat
     let dx: CGFloat
     func path(in _: CGRect) -> Path {
-        if let e = shape.ellipse {
-            return Path(ellipseIn: CGRect(x: e.minX * k + dx, y: e.minY * k, width: e.width * k, height: e.height * k))
-        }
         var p = Path()
-        guard let f = shape.points.first else { return p }
-        p.move(to: CGPoint(x: f.x * k + dx, y: f.y * k))
-        for pt in shape.points.dropFirst() { p.addLine(to: CGPoint(x: pt.x * k + dx, y: pt.y * k)) }
+        guard let f = shape.d.first, f.count >= 2 else { return p }
+        func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x * k + dx, y: y * k) }
+        p.move(to: pt(f[0], f[1]))
+        for c in shape.d.dropFirst() where c.count == 6 {
+            p.addCurve(to: pt(c[4], c[5]), control1: pt(c[0], c[1]), control2: pt(c[2], c[3]))
+        }
         p.closeSubpath()
         return p
     }
@@ -150,7 +177,7 @@ struct MuscleMapCard: View {
                 }
                 .pickerStyle(.segmented)
                 BodyMapView(mode: mode, stats: stats, ranks: ranks, onTap: { picked = $0 })
-                    .frame(height: 300)
+                    .frame(height: 360)
                 legend(stats, report)
             }
         }
@@ -164,7 +191,7 @@ struct MuscleMapCard: View {
     private func legend(_ stats: [MuscleGroup: MuscleStat], _ report: RankReport) -> some View {
         switch mode {
         case .recovery:
-            let ready = stats.values.filter { $0.last != nil && $0.recovery >= 0.99 }.map(\.group)
+            let ready = stats.values.filter { $0.last != nil && $0.recovery >= MuscleStat.ready }.map(\.group)
             let tired = stats.values.filter { $0.recovery < 0.5 }.sorted { $0.recovery < $1.recovery }.map(\.group)
             HStack(spacing: 14) { dot(Theme.good, L("готовы")); dot(Theme.fat, L("почти")); dot(Theme.bad, L("отдыхают")) }
             Text(tired.isEmpty ? (ready.isEmpty ? L("Отметь тренировку — карта покажет, какие мышцы отдыхают.") : L("Все мышцы восстановлены — можно тренировать любые."))
@@ -264,7 +291,7 @@ struct MuscleDetailSheet: View {
 
     private var advice: String {
         if stat.last == nil { return L("Эту мышцу ты ещё не тренировал. Добавь одно упражнение на неё в ближайшую тренировку.") }
-        if stat.recovery < 0.99 {
+        if stat.recovery < MuscleStat.ready {
             let h = Int(stat.hoursLeft.rounded())
             return h < 1 ? L("Почти восстановилась — к следующей тренировке будет готова.") : LF("Ещё отдыхает, примерно {0} ч. Сегодня лучше нагрузить другие мышцы.", "\(h)")
         }

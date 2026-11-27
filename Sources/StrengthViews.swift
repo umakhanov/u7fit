@@ -51,7 +51,7 @@ struct StrengthView: View {
                     Card {
                         VStack(alignment: .leading, spacing: S.m) {
                             Picker("", selection: $mode) { ForEach(MapMode.allCases) { Text($0.title).tag($0) } }.pickerStyle(.segmented)
-                            BodyMapView(mode: mode, stats: stats, ranks: ranks, selected: picked, onTap: { picked = $0 }).frame(height: 320)
+                            BodyMapView(mode: mode, stats: stats, ranks: ranks, selected: picked, onTap: { picked = $0 }).frame(height: 380)
                         }
                     }
                     if !r.groups.isEmpty {
