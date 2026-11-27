@@ -208,6 +208,13 @@ struct MuscleMapCard: View {
         }
     }
 
+    private func recoverySummary(tired: [MuscleGroup], almost: [MuscleGroup], anyReady: Bool) -> String {
+        let names: ([MuscleGroup]) -> String = { $0.prefix(4).map { $0.title.lowercased() }.joined(separator: ", ") }
+        if !tired.isEmpty { return L("Отдыхают: ") + names(tired) + "." }
+        if !almost.isEmpty { return L("Почти восстановились: ") + names(almost) + L(". Лёгкая нагрузка на них — нормально.") }
+        return anyReady ? L("Все мышцы восстановлены — можно тренировать любые.") : L("Отметь тренировку — карта покажет, какие мышцы отдыхают.")
+    }
+
     @ViewBuilder
     private func legend(_ stats: [MuscleGroup: MuscleStat], _ report: RankReport) -> some View {
         switch mode {
@@ -216,9 +223,7 @@ struct MuscleMapCard: View {
             let tired = stats.values.filter { $0.recovery < 0.5 }.sorted { $0.recovery < $1.recovery }.map(\.group)
             HStack(spacing: 14) { dot(Theme.good, L("готовы")); dot(Theme.fat, L("почти")); dot(Theme.bad, L("отдыхают")) }
             let almost = stats.values.filter { $0.last != nil && $0.recovery >= 0.5 && $0.recovery < MuscleStat.ready }.sorted { $0.recovery < $1.recovery }.map(\.group)
-            Text(!tired.isEmpty ? L("Отдыхают: ") + tired.prefix(4).map { $0.title.lowercased() }.joined(separator: ", ") + "."
-                 : !almost.isEmpty ? L("Почти восстановились: ") + almost.prefix(4).map { $0.title.lowercased() }.joined(separator: ", ") + L(". Лёгкая нагрузка на них — нормально.")
-                 : (ready.isEmpty ? L("Отметь тренировку — карта покажет, какие мышцы отдыхают.") : L("Все мышцы восстановлены — можно тренировать любые.")))
+            Text(recoverySummary(tired: tired, almost: almost, anyReady: !ready.isEmpty))
                 .font(F.sub).foregroundStyle(Theme.text2).fixedSize(horizontal: false, vertical: true)
         case .load:
             let total = stats.values.reduce(0) { $0 + $1.setsWeek }
