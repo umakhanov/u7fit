@@ -215,8 +215,10 @@ struct MuscleMapCard: View {
             let ready = stats.values.filter { $0.last != nil && $0.recovery >= MuscleStat.ready }.map(\.group)
             let tired = stats.values.filter { $0.recovery < 0.5 }.sorted { $0.recovery < $1.recovery }.map(\.group)
             HStack(spacing: 14) { dot(Theme.good, L("готовы")); dot(Theme.fat, L("почти")); dot(Theme.bad, L("отдыхают")) }
-            Text(tired.isEmpty ? (ready.isEmpty ? L("Отметь тренировку — карта покажет, какие мышцы отдыхают.") : L("Все мышцы восстановлены — можно тренировать любые."))
-                 : L("Отдыхают: ") + tired.prefix(4).map { $0.title.lowercased() }.joined(separator: ", ") + ".")
+            let almost = stats.values.filter { $0.last != nil && $0.recovery >= 0.5 && $0.recovery < MuscleStat.ready }.sorted { $0.recovery < $1.recovery }.map(\.group)
+            Text(!tired.isEmpty ? L("Отдыхают: ") + tired.prefix(4).map { $0.title.lowercased() }.joined(separator: ", ") + "."
+                 : !almost.isEmpty ? L("Почти восстановились: ") + almost.prefix(4).map { $0.title.lowercased() }.joined(separator: ", ") + L(". Лёгкая нагрузка на них — нормально.")
+                 : (ready.isEmpty ? L("Отметь тренировку — карта покажет, какие мышцы отдыхают.") : L("Все мышцы восстановлены — можно тренировать любые.")))
                 .font(F.sub).foregroundStyle(Theme.text2).fixedSize(horizontal: false, vertical: true)
         case .load:
             let total = stats.values.reduce(0) { $0 + $1.setsWeek }
