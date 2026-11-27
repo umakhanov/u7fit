@@ -4,12 +4,12 @@ import SwiftUI
 
 struct MuscleStat {
     let group: MuscleGroup
-    var setsWeek = 0
-    var setsMonth = 0
+    var setsWeek = 0.0
+    var setsMonth = 0.0
     var last: Date? = nil
-    var weekly: [Int] = Array(repeating: 0, count: 8)   // oldest → this week
-    var exercises: [String: Int] = [:]                    // name → sets in 30 days
-    var sessions: [(date: Date, sets: Int)] = []          // last 5 days, for recovery
+    var weekly: [Double] = Array(repeating: 0, count: 8)  // oldest → this week; helper muscles count part of a set
+    var exercises: [String: Double] = [:]                 // name → sets in 30 days
+    var sessions: [(date: Date, sets: Double)] = []       // last 5 days, for recovery
 
     /// Fatigue left from recent sessions, 0…1. A session's load grows with its sets (10 sets = full load),
     /// and a light session also wears off faster: recovery time = group time × (0.4 + 0.6 × load).
@@ -17,7 +17,7 @@ struct MuscleStat {
     func fatigue(at t: Date = Date()) -> Double {
         var f = 0.0
         for s in sessions {
-            let load = min(1, Double(s.sets) / 10)
+            let load = min(1, s.sets / 10)
             let span = group.recoveryHours * (0.4 + 0.6 * load)
             let h = t.timeIntervalSince(s.date) / 3600
             if h >= 0 { f += load * max(0, 1 - h / span) }
@@ -34,6 +34,25 @@ struct MuscleStat {
     static let ready = 0.8
 }
 
+/// Muscles an exercise works: main group 1.0, helpers 0.5 (calves, forearms, lower back 0.25).
+/// Built from the exercise database (Resources/muscles.json); unknown names fall back to their main group.
+enum Muscles {
+    static let table: [String: [(MuscleGroup, Double)]] = {
+        guard let url = Bundle.main.url(forResource: "muscles", withExtension: "json"), let d = try? Data(contentsOf: url),
+              let raw = try? JSONSerialization.jsonObject(with: d) as? [String: [[Any]]] else { return [:] }
+        return raw.mapValues { $0.compactMap { r in
+            guard let g = r.first as? String, let m = MuscleGroup(rawValue: g), let w = (r.last as? NSNumber)?.doubleValue else { return nil }
+            return (m, w)
+        } }
+    }()
+    static func targets(_ name: String, custom: [LibExercise]) -> [(MuscleGroup, Double)] {
+        let n = Lang.canon(name)
+        if let t = table[n], !t.isEmpty { return t }
+        if let g = ExerciseLibrary.group(for: n, custom: custom) { return [(g, 1)] }
+        return []
+    }
+}
+
 enum MuscleStats {
     static let mapped: [MuscleGroup] = [.chest, .back, .shoulders, .biceps, .triceps, .forearms, .traps, .abs, .quads, .hamstrings, .glutes, .calves]
 
@@ -46,14 +65,16 @@ enum MuscleStats {
         for w in store.db.workouts {
             let age = now.timeIntervalSince(w.date) / 86400
             for ex in w.exercises {
-                guard let g = ExerciseLibrary.group(for: ex.name, custom: custom), out[g] != nil else { continue }
-                let n = ex.sets.count
-                if w.date >= weekStart { out[g]!.setsWeek += n }
-                if w.date >= monthStart { out[g]!.setsMonth += n; out[g]!.exercises[Lang.canon(ex.name), default: 0] += n }
-                if w.date > (out[g]!.last ?? .distantPast) { out[g]!.last = w.date }
-                if age < 5 && n > 0 { out[g]!.sessions.append((w.date, n)) }
-                let wk = Int(age / 7)
-                if wk >= 0 && wk < 8 { out[g]!.weekly[7 - wk] += n }
+                for (g, k) in Muscles.targets(ex.name, custom: custom) where out[g] != nil {
+                    let n = Double(ex.sets.count) * k          // helper muscles get part of the sets
+                    if n <= 0 { continue }
+                    if w.date >= weekStart { out[g]!.setsWeek += n }
+                    if w.date >= monthStart { out[g]!.setsMonth += n; out[g]!.exercises[Lang.canon(ex.name), default: 0] += n }
+                    if k >= 0.5 && w.date > (out[g]!.last ?? .distantPast) { out[g]!.last = w.date }
+                    if age < 5 { out[g]!.sessions.append((w.date, n)) }
+                    let wk = Int(age / 7)
+                    if wk >= 0 && wk < 8 { out[g]!.weekly[7 - wk] += n }
+                }
             }
         }
         return out
@@ -200,7 +221,7 @@ struct MuscleMapCard: View {
         case .load:
             let total = stats.values.reduce(0) { $0 + $1.setsWeek }
             let none = MuscleStats.mapped.filter { (stats[$0]?.setsWeek ?? 0) == 0 && $0 != .forearms && $0 != .traps }
-            Text(LF("За 7 дней: {0} подходов.", "\(total)") + (none.isEmpty || total == 0 ? "" : L(" Не было: ") + none.prefix(4).map { $0.title.lowercased() }.joined(separator: ", ") + "."))
+            Text(LF("За 7 дней: {0} подходов.", "\(fmt(total))") + (none.isEmpty || total == 0 ? "" : L(" Не было: ") + none.prefix(4).map { $0.title.lowercased() }.joined(separator: ", ") + "."))
                 .font(F.sub).foregroundStyle(Theme.text2).fixedSize(horizontal: false, vertical: true)
         case .strength:
             Text(report.experience ? L("До 18 лет ранг мышцы растёт за выполненные подходы.")
@@ -245,8 +266,8 @@ struct MuscleDetailSheet: View {
                         }
                     }
                     HStack(spacing: 10) {
-                        fact(L("7 дней"), LF("{0} подх.", "\(stat.setsWeek)"))
-                        fact(L("30 дней"), LF("{0} подх.", "\(stat.setsMonth)"))
+                        fact(L("7 дней"), LF("{0} подх.", "\(fmt(stat.setsWeek, 1))"))
+                        fact(L("30 дней"), LF("{0} подх.", "\(fmt(stat.setsMonth, 1))"))
                         fact(L("Последняя"), stat.last.map { DF.dayTitle($0) } ?? "—")
                     }
                     Card {
@@ -273,7 +294,8 @@ struct MuscleDetailSheet: View {
                                         if let er { RankEmblem(tier: er.tier, size: 24) }
                                         Text(name.loc).font(F.body).foregroundStyle(Theme.text).lineLimit(1)
                                         Spacer()
-                                        Text(LF("{0} подх.", "\(n)")).font(F.sub).foregroundStyle(Theme.text2)
+                                        Text(LF("{0} подх.", "\(fmt(n, 1))") + (Muscles.targets(name, custom: store.db.customExercises ?? []).first?.0 == group ? "" : L(" · вспом.")))
+                                            .font(F.sub).foregroundStyle(Theme.text2)
                                     }
                                 }
                             }
@@ -311,13 +333,13 @@ struct MuscleDetailSheet: View {
 }
 
 struct WeekBars: View {
-    let values: [Int]
+    let values: [Double]
     var body: some View {
         let mx = max(1, values.max() ?? 1)
         HStack(alignment: .bottom, spacing: 6) {
             ForEach(Array(values.enumerated()), id: \.offset) { i, v in
                 VStack(spacing: 4) {
-                    Text(v > 0 ? "\(v)" : "").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.text3)
+                    Text(v > 0 ? fmt(v) : "").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.text3)
                     RoundedRectangle(cornerRadius: 4, style: .continuous)
                         .fill(i == values.count - 1 ? Theme.accent : Theme.accent.opacity(0.4))
                         .frame(height: max(4, CGFloat(v) / CGFloat(mx) * 80))

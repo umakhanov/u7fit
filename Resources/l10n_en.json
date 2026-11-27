@@ -1025,7 +1025,8 @@
 "Поделиться": "Share",
 "Новый ранг": "New rank",
 "Ты поднялся на новую ступень": "You've reached a new step",
-"До {0} осталось {1}%": "{1}% left to {0}"
+"До {0} осталось {1}%": "{1}% left to {0}",
+" · вспом.": " · helper"
 },
 "ex": {
 "Уголок (L-sit)": "L-Sit",
@@ -1335,6 +1336,24 @@
 "Брусья с отягощением": "Parallel Bar Dip",
 "Отжимания на кольцах": "Suspended Push-Up",
 "Взрывные отжимания": "Explosive Push-Ups",
-"Подъём прямых ног в висе до перекладины": "Hanging Pike"
+"Подъём прямых ног в висе до перекладины": "Hanging Pike",
+"Подъём штанги перед собой": "Barbell front raise",
+"Подъём перед собой в кроссовере": "Cable front raise",
+"Подъём гантелей перед собой на наклонной": "Incline dumbbell front raise",
+"Махи гантелями сидя": "Seated lateral raise",
+"Разведения на заднюю дельту в кроссовере": "Cable rear delt fly",
+"Жимовой швунг": "Push press",
+"Тяга гантелей в наклоне двумя руками": "Bent-over two-dumbbell row",
+"Тяга Т-грифа лёжа": "Lying T-bar row",
+"Сгибания с гантелями поочерёдно": "Alternating dumbbell curl",
+"Сгибания с гантелями сидя": "Seated dumbbell curl",
+"Сгибания на скамье Скотта в блоке": "Cable preacher curl",
+"Сгибания с EZ-грифом узким хватом": "Close-grip EZ-bar curl",
+"Жим лёжа на полу": "Floor press",
+"Жим гантелей лёжа на полу": "Dumbbell floor press",
+"Жим гантели одной рукой лёжа": "One-arm dumbbell bench press",
+"Сведения в кроссовере одной рукой": "Single-arm cable crossover",
+"Приседания со штангой над головой": "Overhead squat",
+"Ягодичный мост со штангой на полу": "Barbell glute bridge"
 }
 }
