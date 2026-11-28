@@ -134,14 +134,15 @@ enum Ranks {
     static let levelNames = ["Beginner", "Novice", "Intermediate", "Advanced", "Elite"]
 
     /// Best result per ranked exercise from a list of workouts: e1RM for lifts, max clean reps for bodyweight.
-    private static func bests(_ workouts: [Workout], custom: [LibExercise]) -> [String: (value: Double, date: Date)] {
+    private static func bests(_ workouts: [Workout], custom: [LibExercise], bodyWeight bw: Double = 0) -> [String: (value: Double, date: Date)] {
         var out: [String: (Double, Date)] = [:]
         for w in workouts {
             for ex in w.exercises {
                 let name = Lang.canon(ex.name)
                 guard let (_, l) = Standards.lift(for: name) else { continue }
                 let v: Double
-                if l.unit == "reps" { v = ex.sets.filter { $0.weight == 0 }.map(\.reps).max() ?? 0 }
+                // weighted pull-ups / dips count as the clean reps they are worth
+                if l.unit == "reps" { v = ex.sets.map { Strength.cleanRepsEquivalent(reps: $0.reps, extra: $0.weight, bodyWeight: bw) }.max() ?? 0 }
                 else { v = Strength.bestE1RM(ex.sets) ?? 0 }
                 if v > (out[name]?.0 ?? 0) { out[name] = (v, w.date) }
             }
@@ -181,7 +182,7 @@ enum Ranks {
             return (t, p, s)
         }
 
-        let ex = exRanks(bests(workouts, custom: custom))
+        let ex = exRanks(bests(workouts, custom: custom, bodyWeight: bw))
         let groups = groupsOf(ex)
         // history: replay workouts in order and note every change of the overall step
         var hist: [RankHistoryItem] = []
@@ -190,7 +191,7 @@ enum Ranks {
         for w in workouts {
             acc.append(w)
             guard w.exercises.contains(where: { Standards.lift(for: $0.name) != nil }) else { continue }
-            if let o = overallOf(groupsOf(exRanks(bests(acc, custom: custom)))), o.0 != last {
+            if let o = overallOf(groupsOf(exRanks(bests(acc, custom: custom, bodyWeight: bw)))), o.0 != last {
                 hist.append(RankHistoryItem(date: w.date, from: last, to: o.0))
                 last = o.0
             }

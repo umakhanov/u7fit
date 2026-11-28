@@ -32,9 +32,11 @@ final class HealthManager: ObservableObject {
 
     private var readTypes: Set<HKObjectType> {
         var s = Set<HKObjectType>()
-        for id in [HKQuantityTypeIdentifier.heartRate, .restingHeartRate, .heartRateVariabilitySDNN, .activeEnergyBurned] {
+        for id in [HKQuantityTypeIdentifier.heartRate, .restingHeartRate, .heartRateVariabilitySDNN, .activeEnergyBurned,
+                   .respiratoryRate, .oxygenSaturation, .vo2Max] {
             if let t = HKObjectType.quantityType(forIdentifier: id) { s.insert(t) }
         }
+        s.insert(HKObjectType.workoutType())
         if let t = HKObjectType.categoryType(forIdentifier: .sleepAnalysis) { s.insert(t) }
         return s
     }
@@ -180,9 +182,54 @@ final class HealthManager: ObservableObject {
             }
         }
 
-        let got = !hrAvg.isEmpty || !sleep.isEmpty || !rest.isEmpty
+        // night vitals: breathing rate and blood oxygen (WHOOP, Oura, Apple Watch write them once per night)
+        func nightAvg(_ id: HKQuantityTypeIdentifier, _ unit: HKUnit, scale: Double = 1) async -> [String: Double] {
+            guard let t = HKObjectType.quantityType(forIdentifier: id) else { return [:] }
+            var acc: [String: (Double, Double)] = [:]
+            for s in await samples(t, from: from.addingTimeInterval(-6 * 3600)) {
+                guard let q = s as? HKQuantitySample else { continue }
+                let h = cal.component(.hour, from: q.startDate)
+                let day = h >= 18 ? q.startDate.adding(days: 1) : q.startDate
+                let key = Store.hrDayKey(day)
+                let old = acc[key] ?? (0, 0)
+                acc[key] = (old.0 + q.quantity.doubleValue(for: unit) * scale, old.1 + 1)
+                names.insert(q.sourceRevision.source.name)
+            }
+            return acc.mapValues { $0.0 / max($0.1, 1) }
+        }
+        var extra = HealthExtra()
+        extra.resp = await nightAvg(.respiratoryRate, HKUnit.count().unitDivided(by: .minute()))
+        extra.spo2 = await nightAvg(.oxygenSaturation, .percent(), scale: 100)
+        if let t = HKObjectType.quantityType(forIdentifier: .vo2Max) {
+            let u = HKUnit(from: "ml/kg*min")
+            for s in await samples(t, from: Date().adding(days: -60)) {
+                guard let q = s as? HKQuantitySample else { continue }
+                extra.vo2[Store.hrDayKey(q.startDate)] = q.quantity.doubleValue(for: u)
+            }
+        }
+        extra.kcal = active
+        // workouts the watch recorded (WHOOP «activities», Apple Watch workouts, Garmin…)
+        for s in await samples(HKObjectType.workoutType(), from: from) {
+            guard let w = s as? HKWorkout else { continue }
+            var kcal: Double? = nil
+            if let t = HKObjectType.quantityType(forIdentifier: .activeEnergyBurned) {
+                kcal = w.statistics(for: t)?.sumQuantity()?.doubleValue(for: .kilocalorie())
+            }
+            if kcal == nil { kcal = w.totalEnergyBurned?.doubleValue(for: .kilocalorie()) }
+            var avg: Double? = nil
+            if let t = HKObjectType.quantityType(forIdentifier: .heartRate) {
+                avg = w.statistics(for: t)?.averageQuantity()?.doubleValue(for: bpmUnit)
+            }
+            let act = HealthAct(start: w.startDate, min: (w.duration / 60).rounded(), kcal: kcal.map { $0.rounded() },
+                                avgHR: avg.map { $0.rounded() }, kind: HealthManager.actName(w.workoutActivityType),
+                                src: w.sourceRevision.source.name)
+            extra.acts[Store.hrDayKey(w.startDate), default: []].append(act)
+            names.insert(act.src)
+        }
+
+        let got = !hrAvg.isEmpty || !sleep.isEmpty || !rest.isEmpty || !extra.isEmpty
         if got {
-            store.mergeHealth(hr: hrAvg, sleep: sleep, sdnn: sdnn.mapValues { $0.0 / max($0.1, 1) }, rest: rest)
+            store.mergeHealth(hr: hrAvg, sleep: sleep, sdnn: sdnn.mapValues { $0.0 / max($0.1, 1) }, rest: rest, extra: extra)
             sources = names.sorted()
             UserDefaults.standard.set(sources, forKey: "flante.health.sources")
         }
@@ -191,11 +238,49 @@ final class HealthManager: ObservableObject {
     }
 }
 
+struct HealthExtra {
+    var resp: [String: Double] = [:]
+    var spo2: [String: Double] = [:]
+    var vo2: [String: Double] = [:]
+    var kcal: [String: Double] = [:]
+    var acts: [String: [HealthAct]] = [:]
+    var isEmpty: Bool { resp.isEmpty && spo2.isEmpty && vo2.isEmpty && kcal.isEmpty && acts.isEmpty }
+    var keys: Set<String> { Set(resp.keys).union(spo2.keys).union(vo2.keys).union(kcal.keys).union(acts.keys) }
+}
+
+extension HealthManager {
+    static func actName(_ t: HKWorkoutActivityType) -> String {
+        switch t {
+        case .running: return L("Бег")
+        case .walking: return L("Ходьба")
+        case .hiking: return L("Поход")
+        case .cycling: return L("Велосипед")
+        case .swimming: return L("Плавание")
+        case .traditionalStrengthTraining, .functionalStrengthTraining: return L("Силовая")
+        case .highIntensityIntervalTraining: return L("Интервальная")
+        case .crossTraining: return L("Кросс-тренинг")
+        case .yoga: return L("Йога")
+        case .boxing, .kickboxing, .martialArts, .wrestling: return L("Единоборства")
+        case .soccer: return L("Футбол")
+        case .basketball: return L("Баскетбол")
+        case .tennis: return L("Теннис")
+        case .dance, .socialDance, .cardioDance: return L("Танцы")
+        case .elliptical: return L("Эллипс")
+        case .rowing: return L("Гребля")
+        case .stairClimbing, .stairs: return L("Лестница")
+        case .jumpRope: return L("Скакалка")
+        case .coreTraining: return L("Пресс")
+        case .flexibility, .cooldown: return L("Растяжка")
+        default: return L("Активность")
+        }
+    }
+}
+
 extension Store {
     /// Writes Apple Health data into the same day records the Bluetooth band uses.
-    func mergeHealth(hr: [String: [Int: Int]], sleep: [String: HealthSleep], sdnn: [String: Double], rest: [String: Double]) {
+    func mergeHealth(hr: [String: [Int: Int]], sleep: [String: HealthSleep], sdnn: [String: Double], rest: [String: Double], extra: HealthExtra = HealthExtra()) {
         var all = db.hr ?? [:]
-        let keys = Set(hr.keys).union(sleep.keys).union(sdnn.keys).union(rest.keys).sorted()
+        let keys = Set(hr.keys).union(sleep.keys).union(sdnn.keys).union(rest.keys).union(extra.keys).sorted()
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
         f.dateFormat = "yyyy-MM-dd"
@@ -220,10 +305,22 @@ extension Store {
                 d.core = s.core > 0 ? s.core.rounded() : nil
             }
             if let v = sdnn[key] { d.sdnn = v }
+            if let v = extra.resp[key] { d.resp = (v * 10).rounded() / 10 }
+            if let v = extra.spo2[key] { d.spo2 = v.rounded() }
+            if let v = extra.vo2[key] { d.vo2 = (v * 10).rounded() / 10 }
+            if let v = extra.kcal[key], v > 0 { d.hkKcal = v.rounded() }
+            if let v = extra.acts[key] { d.acts = v.sorted { $0.start < $1.start } }
             let prevKey = f.date(from: key).map { Store.hrDayKey($0.adding(days: -1)) } ?? ""
             recalcDay(&d, prevMins: all[prevKey]?.mins)
-            if let r = rest[key], d.nightRest == nil { d.nightRest = r }
-            if let r = rest[key], d.rest == 0 { d.rest = r }
+            if let r = rest[key] {
+                d.hkRest = r.rounded()
+                // the watch saw the whole night; our own estimate needs most of the night recorded
+                let prev = all[prevKey]?.mins ?? []
+                let nightMins = (prev.count == 1440 ? prev[1260..<1440].filter { $0 > 0 }.count : 0)
+                    + (d.mins.map { $0[0..<660].filter { $0 > 0 }.count } ?? 0)
+                if d.nightRest == nil || nightMins < 240 { d.nightRest = r }
+                if d.rest == 0 { d.rest = r }
+            }
             all[key] = d
         }
         if all != (db.hr ?? [:]) { db.hr = all }

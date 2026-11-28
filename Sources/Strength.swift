@@ -10,12 +10,19 @@ enum Strength {
         return weight * (1 + reps / 30)
     }
 
+    /// Reps a weighted pull-up / dip / push-up set is worth without the belt weight:
+    /// same estimated max (Epley) with body weight alone. 8 reps +10 kg at 60 kg ≈ 14 clean reps.
+    static func cleanRepsEquivalent(reps: Double, extra: Double, bodyWeight bw: Double) -> Double {
+        guard extra > 0, bw > 20, reps >= 1, reps <= 12 else { return reps }
+        return max(reps, 30 * ((bw + extra) / bw * (1 + reps / 30) - 1)).rounded()
+    }
+
     /// Best e1RM among sets of a weighted exercise.
     static func bestE1RM(_ sets: [WorkoutSet]) -> Double? {
         sets.compactMap { e1rm(weight: $0.weight, reps: $0.reps) }.max()
     }
 
-    enum PRKind: String, Codable { case weight, e1rm, reps, hold }
+    enum PRKind: String, Codable { case weight, e1rm, reps, hold, extra }
 
     struct PR: Identifiable, Hashable {
         var id: String { name + kind.rawValue }
@@ -30,11 +37,13 @@ enum Strength {
             case .e1rm: return L("Расчётный максимум")
             case .reps: return L("Повторения")
             case .hold: return L("Время")
+            case .extra: return L("Доп. вес")
             }
         }
         var valueText: String {
             switch kind {
             case .weight, .e1rm: return LF("{0} кг", "\(fmt(value, 1))")
+            case .extra: return LF("+{0} кг", "\(fmt(value, 1))")
             case .reps: return LF("{0} раз", "\(fmt(value))")
             case .hold: return LF("{0} сек", "\(fmt(value))")
             }
@@ -43,7 +52,7 @@ enum Strength {
             guard let p = previous, p > 0 else { return nil }
             let d = value - p
             switch kind {
-            case .weight, .e1rm: return LF("+{0} кг", "\(fmt(d, 1))")
+            case .weight, .e1rm, .extra: return LF("+{0} кг", "\(fmt(d, 1))")
             case .reps: return LF("+{0}", "\(fmt(d))")
             case .hold: return LF("+{0} с", "\(fmt(d))")
             }
@@ -51,7 +60,7 @@ enum Strength {
     }
 
     /// Bests of one exercise across earlier workouts (bodyweight work: reps with no extra weight).
-    struct Bests { var weight = 0.0; var e1rm = 0.0; var reps = 0.0; var hold = 0.0 }
+    struct Bests { var weight = 0.0; var e1rm = 0.0; var reps = 0.0; var hold = 0.0; var extra = 0.0; var holdExtra = 0.0 }
 
     static func bests(_ name: String, in workouts: [Workout], excluding id: UUID? = nil, custom: [LibExercise]) -> Bests {
         let key = Lang.canon(name).lowercased().trimmingCharacters(in: .whitespaces)
@@ -71,9 +80,9 @@ enum Strength {
             b.weight = max(b.weight, s.weight)
             if let e = e1rm(weight: s.weight, reps: s.reps) { b.e1rm = max(b.e1rm, e) }
         case .bodyweight:
-            if s.weight == 0 { b.reps = max(b.reps, s.reps) }
+            if s.weight == 0 { b.reps = max(b.reps, s.reps) } else if s.reps >= 1 { b.extra = max(b.extra, s.weight) }
         case .hold:
-            if s.weight == 0 { b.hold = max(b.hold, s.reps) }
+            if s.weight == 0 { b.hold = max(b.hold, s.reps) } else if s.reps >= 5 { b.holdExtra = max(b.holdExtra, s.weight) }
         }
     }
 
@@ -96,8 +105,10 @@ enum Strength {
                 }
             case .bodyweight:
                 if old.reps > 0, now.reps > old.reps { out.append(PR(name: ex.name, kind: .reps, value: now.reps, previous: old.reps)) }
+                if old.extra > 0, now.extra > old.extra { out.append(PR(name: ex.name, kind: .extra, value: now.extra, previous: old.extra)) }
             case .hold:
                 if old.hold > 0, now.hold > old.hold { out.append(PR(name: ex.name, kind: .hold, value: now.hold, previous: old.hold)) }
+                if old.holdExtra > 0, now.holdExtra > old.holdExtra { out.append(PR(name: ex.name, kind: .extra, value: now.holdExtra, previous: old.holdExtra)) }
             }
         }
         return out

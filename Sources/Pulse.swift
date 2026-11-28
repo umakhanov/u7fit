@@ -29,6 +29,21 @@ struct HRDay: Codable, Equatable {
     var rmssdSum: Double? = nil     // night HRV accumulator (ms)
     var rmssdN: Double? = nil
     var rmssd: Double? { (rmssdN ?? 0) > 0 ? (rmssdSum ?? 0) / (rmssdN ?? 1) : nil }
+    var resp: Double? = nil         // breaths per minute during sleep (Apple Health)
+    var spo2: Double? = nil         // blood oxygen during sleep, % (Apple Health)
+    var vo2: Double? = nil          // VO₂ max, ml/kg/min (Apple Health, mostly Apple Watch)
+    var hkRest: Double? = nil       // resting pulse as the watch/ring computed it
+    var hkKcal: Double? = nil       // active energy the watch/ring counted for this day
+    var acts: [HealthAct]? = nil    // workouts the watch/ring recorded (WHOOP activities, Apple Watch workouts…)
+}
+
+struct HealthAct: Codable, Equatable, Hashable {
+    var start: Date
+    var min: Double
+    var kcal: Double?
+    var avgHR: Double?
+    var kind: String
+    var src: String
 }
 
 extension Store {
@@ -107,7 +122,8 @@ extension Store {
         for v in have {
             let r = max(0, min(1, (Double(v) - rest) / span))
             if r >= 0.5 { zones[min(4, Int((r - 0.5) * 10))] += 1 }
-            trimp += r * (male ? 0.64 * exp(1.92 * r) : 0.86 * exp(1.67 * r))
+            // only raised pulse makes load: sitting and slow walking all day must not add up to a «high» day
+            if r >= 0.3 { trimp += r * (male ? 0.64 * exp(1.92 * r) : 0.86 * exp(1.67 * r)) }
             if r >= 0.35 {
                 let hr = Double(v), w = currentWeight, a = Double(age)
                 let gross = male ? (-55.0969 + 0.6309 * hr + 0.1988 * w + 0.2017 * a) / 4.184
@@ -125,7 +141,14 @@ extension Store {
         let nightHave = night.filter { $0 > 0 }
         if nightHave.count >= 60, let low = lowest5(night[0...]) {
             d.nightRest = low
-            if d.sleepHK == true { return }
+            if d.sleepHK == true {
+                // sleep times came from the watch; pulse during that window is ours
+                if let a = d.sleepStart, let b = d.sleepEnd, a >= 0, b < night.count, b > a {
+                    let hrs = night[a...b].filter { $0 > 0 }
+                    d.sleepHR = hrs.count >= 30 ? Double(hrs.reduce(0, +)) / Double(hrs.count) : nil
+                }
+                return
+            }
             let limit = low + max(6, 0.1 * (hrMax - low))
             let asleep = night.map { $0 > 0 && Double($0) <= limit }
             // fell asleep: first minute after which 15 of the next 20 are calm; woke up: mirror of that
@@ -155,26 +178,61 @@ extension Store {
         }
     }
 
-    /// Day strain 0–100 from time spent at elevated pulse.
-    func strain(_ day: Date) -> Double? {
-        guard let d = hrDay(day), d.n >= 20 else { return nil }
-        return (100 * (1 - exp(-d.trimp / 150))).rounded()
+    /// Share of the day (so far) with pulse recorded. WHOOP, for example, passes pulse to «Здоровье» only during activities.
+    func hrCoverage(_ day: Date) -> Double {
+        guard let d = hrDay(day) else { return 0 }
+        let start = Calendar.current.startOfDay(for: day)
+        let elapsed = min(1440, max(60, Date().timeIntervalSince(start) / 60))
+        return min(1, d.n / elapsed)
     }
 
-    /// Recovery 1–99: tonight's resting pulse (and HRV if the band sends it) against your usual, plus sleep length.
+    /// Active calories the watch/ring counted, else our estimate from pulse.
+    func dayActiveKcal(_ day: Date) -> (kcal: Double, fromWatch: Bool)? {
+        let d = hrDay(day)
+        if let a = d?.hkKcal ?? db.activeKcal?[Store.activeDayKey(day)], a > 0 { return (a, true) }
+        if let d, d.kcal > 0, d.n >= 60 { return (d.kcal, false) }
+        return nil
+    }
+
+    /// Day strain 0–100. From raised pulse when the band was worn most of the day;
+    /// when pulse is patchy, also from the active calories the watch counted (activities, workouts).
+    func strain(_ day: Date) -> Double? {
+        let d = hrDay(day)
+        var fromHR: Double? = nil
+        if let d, d.n >= 20 { fromHR = 100 * (1 - exp(-d.trimp / 150)) }
+        var fromKcal: Double? = nil
+        if hrCoverage(day) < 0.5, let k = dayActiveKcal(day), k.fromWatch { fromKcal = 100 * (1 - exp(-k.kcal / 750)) }
+        let v = [fromHR, fromKcal].compactMap { $0 }.max()
+        return v.map { $0.rounded() }
+    }
+
+    /// How much sleep this age needs (hours): 13–17 → 9 (range 8–10), adults → 8 (range 7–9).
+    var sleepNeedHours: Double { age < 13 ? 10 : (age < 18 ? 9 : 8) }
+
+    /// Recovery 1–99 from tonight against your last two weeks:
+    /// resting pulse (lower = better), HRV (higher = better), breathing rate (a rise is a warning), and sleep against what your age needs.
     func recovery(_ day: Date) -> Double? {
         guard let d = hrDay(day), let rest = d.nightRest else { return nil }
         let key = Store.hrDayKey(day)
         let past = (db.hr ?? [:]).filter { $0.key < key && $0.value.nightRest != nil }.sorted { $0.key > $1.key }.prefix(14).map { $0.value }
         guard past.count >= 3 else { return nil }
         let base = past.compactMap { $0.nightRest }.reduce(0, +) / Double(past.count)
-        var score = 62 + (base - rest) * 5
+        var score = 58 + max(-25, min(16, (base - rest) * 3.5))
         let pastHRV = past.compactMap { $0.hrv }
         if let hrv = d.hrv, pastHRV.count >= 3 {
             let b = pastHRV.reduce(0, +) / Double(pastHRV.count)
-            if b > 0 { score += max(-20, min(20, (hrv / b - 1) * 50)) }
+            if b > 0 { score += max(-20, min(18, (hrv / b - 1) * 60)) }
         }
-        if let s = d.sleepMin { score += max(-12, min(8, (s / 60 - 7.5) * 4)) }
+        let pastResp = past.compactMap { $0.resp }
+        if let r = d.resp, pastResp.count >= 3 {
+            let b = pastResp.reduce(0, +) / Double(pastResp.count)
+            if r - b > 1 { score -= min(12, (r - b - 1) * 6) }
+        }
+        if let s = d.sleepMin {
+            let ratio = s / 60 / sleepNeedHours
+            score += max(-25, min(8, (ratio - 0.9) * 60))
+            if ratio < 0.8 { score = min(score, 75) }       // short sleep: never «fully recovered»
+        }
         return max(1, min(99, score.rounded()))
     }
 
@@ -190,11 +248,12 @@ extension Store {
 
     /// "Body age": your real age shifted by how your resting pulse (and HRV trend) compares with typical values.
     var fitnessAge: Double? {
-        let nights = (db.hr ?? [:]).values.compactMap { $0.nightRest }
+        let nights = (db.hr ?? [:]).values.compactMap { $0.hkRest ?? $0.nightRest }
         guard nights.count >= 3 else { return nil }
         let rest = nights.sorted()[nights.count / 2]
-        let typical: Double = db.profile.sex == .male ? 62 : 65
-        let shift = max(-12, min(15, (rest - typical) * 0.4))
+        // typical night resting pulse; teenagers' is a few beats higher than adults'
+        let typical: Double = (db.profile.sex == .male ? 62 : 65) + (age < 18 ? 3 : 0)
+        let shift = max(age < 18 ? -4 : -12, min(15, (rest - typical) * 0.4))
         return max(10, (Double(age) + shift).rounded())
     }
 
@@ -703,9 +762,10 @@ struct BodyView: View {
                     sleepCard(d)
                     strainCard(today, d)
                     vitals(d)
+                    if let acts = d?.acts, !acts.isEmpty { actsCard(acts) }
                     if let d, d.zones.reduce(0, +) > 0 { zonesCard(d) }
                     week
-                    Text(L("Все показатели Flante считает сам по пульсу с браслета. Это оценка для тренировок, а не медицинские данные."))
+                    Text(L("Восстановление, нагрузку и возраст тела Flante считает сам — по пульсу, сну и данным часов из «Здоровья». Это оценка для тренировок, а не медицинские данные."))
                         .font(F.caption).foregroundStyle(Theme.text3).fixedSize(horizontal: false, vertical: true)
                 }
                 .appearIn(0)
@@ -766,6 +826,18 @@ struct BodyView: View {
                         small(L("Пульс во сне"), d.sleepHR.map { fmt($0) } ?? "—")
                         small(L("Минимум"), d.nightRest.map { fmt($0) } ?? "—")
                         small(L("Пробуждения"), d.wakeUps.map { "\($0)" } ?? "—")
+                    }
+                    let inBed = Double(b - a)
+                    if inBed > 0, let m = d.sleepMin {
+                        HStack(spacing: 0) {
+                            small(L("В постели"), PulseUI.hours(inBed))
+                            small(L("Эффективность"), "\(Int(min(100, m / inBed * 100).rounded()))%")
+                            small(L("Норма"), LF("{0} ч", "\(fmt(store.sleepNeedHours))"))
+                        }
+                        let short = store.sleepNeedHours * 60 - m
+                        Text(short > 20 ? LF("До нормы для твоего возраста не хватило {0}. Недосып снижает восстановление и силу на тренировке.", PulseUI.hours(short))
+                                        : L("Норма сна для твоего возраста выполнена."))
+                            .font(F.sub).foregroundStyle(short > 20 ? Theme.fat : Theme.good).fixedSize(horizontal: false, vertical: true)
                     }
                     if d.deep != nil || d.rem != nil || d.core != nil {
                         HStack(spacing: 0) {
@@ -830,21 +902,87 @@ struct BodyView: View {
                 HStack {
                     Text(v.map { PulseUI.strainText($0) } ?? L("Пока мало данных за сегодня")).font(F.sub).foregroundStyle(Theme.text2)
                     Spacer()
-                    if let d, d.kcal > 0 {
-                        Text(LF("{0} ккал сожжено", "\(fmt(d.kcal))")).font(F.sub.weight(.semibold)).foregroundStyle(Theme.kcal)
+                    if let k = store.dayActiveKcal(day) {
+                        Text(LF("{0} ккал активности", "\(fmt(k.kcal))")).font(F.sub.weight(.semibold)).foregroundStyle(Theme.kcal)
                     }
+                }
+                if let note = loadNote(day, d) {
+                    Text(note).font(F.caption).foregroundStyle(Theme.text3).fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
     }
 
+    /// Where the load and calories came from, in plain words.
+    private func loadNote(_ day: Date, _ d: HRDay?) -> String? {
+        let cov = store.hrCoverage(day)
+        let k = store.dayActiveKcal(day)
+        if cov < 0.5 {
+            let mins = Int(d?.n ?? 0)
+            var t = mins > 0 ? LF("Пульс за сегодня есть только за {0}.", PulseUI.hours(Double(mins))) : L("Пульса за сегодня нет.")
+            t += k?.fromWatch == true ? L(" Нагрузка посчитана ещё и по калориям, которые записали часы.") : L(" Нагрузка и зоны пока неполные.")
+            if (store.hrDay(day)?.sleepSrc ?? "").lowercased().contains("whoop") {
+                t += L(" WHOOP отдаёт в «Здоровье» пульс только во время активностей — для полного дня включи на нём трансляцию пульса и подключи по Bluetooth.")
+            }
+            return t
+        }
+        return k?.fromWatch == true ? L("Калории — по данным часов.") : nil
+    }
+
     // MARK: Vitals
 
     private func vitals(_ d: HRDay?) -> some View {
-        HStack(spacing: 10) {
-            vital(L("Пульс покоя"), d.flatMap { $0.rest > 0 ? fmt($0.nightRest ?? $0.rest) : nil } ?? "—", L("уд/мин"), "heart.fill")
-            vital(L("Возраст тела"), store.fitnessAge.map { fmt($0) } ?? "—", store.fitnessAge != nil ? LF("при твоих {0}", "\(store.age)") : L("нужно 3 ночи"), "figure.walk")
-            vital(L("Вариабельность"), d?.hrv.map { fmt($0) } ?? "—", d?.hrv != nil ? L("мс") : L("нет данных"), "waveform.path.ecg")
+        let rest = d.flatMap { $0.hkRest ?? ($0.rest > 0 ? ($0.nightRest ?? $0.rest) : nil) }
+        let vo2 = latestVO2
+        var extra: [(String, String, String, String)] = []
+        if let r = d?.resp { extra.append((L("Дыхание во сне"), fmt(r, 1), L("вд/мин"), "lungs.fill")) }
+        if let o = d?.spo2 { extra.append((L("Кислород"), fmt(o), "%", "drop.fill")) }
+        if let v = vo2 { extra.append((L("VO₂ max"), fmt(v, 1), L("мл/кг/мин"), "wind")) }
+        return VStack(spacing: 10) {
+            HStack(spacing: 10) {
+                vital(L("Пульс покоя"), rest.map { fmt($0) } ?? "—", L("уд/мин"), "heart.fill")
+                vital(L("Возраст тела"), store.fitnessAge.map { fmt($0) } ?? "—", store.fitnessAge != nil ? LF("при твоих {0}", "\(store.age)") : L("нужно 3 ночи"), "figure.walk")
+                vital(L("Вариабельность"), d?.hrv.map { fmt($0) } ?? "—", d?.hrv != nil ? L("мс") : L("нет данных"), "waveform.path.ecg")
+            }
+            if !extra.isEmpty {
+                HStack(spacing: 10) {
+                    ForEach(extra.indices, id: \.self) { i in vital(extra[i].0, extra[i].1, extra[i].2, extra[i].3) }
+                    ForEach(0..<(3 - extra.count), id: \.self) { _ in Color.clear.frame(maxWidth: .infinity) }
+                }
+            }
+        }
+    }
+
+    private var latestVO2: Double? {
+        (store.db.hr ?? [:]).filter { $0.value.vo2 != nil }.max { $0.key < $1.key }?.value.vo2
+    }
+
+    // MARK: Watch activities
+
+    private func actsCard(_ acts: [HealthAct]) -> some View {
+        let tf = DateFormatter()
+        tf.dateFormat = "H:mm"
+        return Card {
+            VStack(alignment: .leading, spacing: 12) {
+                Label(L("Активности с часов"), systemImage: "figure.mixed.cardio").font(F.headline).foregroundStyle(Theme.text)
+                ForEach(Array(acts.enumerated()), id: \.offset) { i, a in
+                    if i > 0 { RowDivider() }
+                    HStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(a.kind).font(F.body.weight(.semibold)).foregroundStyle(Theme.text)
+                            Text("\(tf.string(from: a.start)) · \(a.src)").font(F.caption).foregroundStyle(Theme.text3).lineLimit(1)
+                        }
+                        Spacer()
+                        VStack(alignment: .trailing, spacing: 2) {
+                            Text(LF("{0} мин", "\(fmt(a.min))")).font(F.number(16)).foregroundStyle(Theme.text)
+                            Text([a.kcal.map { LF("{0} ккал", "\(fmt($0))") }, a.avgHR.map { LF("пульс {0}", "\(fmt($0))") }].compactMap { $0 }.joined(separator: " · "))
+                                .font(F.caption).foregroundStyle(Theme.kcal)
+                        }
+                    }
+                }
+                Text(L("Эти записи не добавляются в «Тренировки» сами, чтобы калории не посчитались дважды.")).font(F.caption).foregroundStyle(Theme.text3)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 
