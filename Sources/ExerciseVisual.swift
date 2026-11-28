@@ -283,6 +283,7 @@ enum ExercisePhotos {
         "Сгибания в тренажёре Скотта": "Machine_Preacher_Curls",
         "Сгибания гантели на скамье Скотта": "One_Arm_Dumbbell_Preacher_Curl",
         "Сгибания запястий": "Palms-Up_Barbell_Wrist_Curl_Over_A_Bench",
+        "Сгибания запястий стоя с гантелями": "Seated_Dumbbell_Palms-Up_Wrist_Curl",
         "Сгибания запястий за спиной": "Standing_Palms-Up_Barbell_Behind_The_Back_Wrist_Curl",
         "Сгибания запястий на блоке": "Cable_Wrist_Curl",
         "Сгибания на верхнем блоке": "High_Cable_Curls",
