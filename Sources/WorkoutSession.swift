@@ -110,7 +110,9 @@ final class WorkoutSession: ObservableObject {
             let records = Strength.newRecords(in: w, history: store.db.workouts, custom: custom)
             let before = Ranks.report(store: store)
             store.upsertWorkout(w)
-            rankUps = Ranks.ups(before: before, after: Ranks.report(store: store))
+            let after = Ranks.report(store: store)
+            rankUps = Ranks.changes(before: before, after: after)
+            RankWatcher.shared.set(after, store: store)
             newRecords = records
         }
         endActivity()

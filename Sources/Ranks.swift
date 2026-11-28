@@ -204,7 +204,7 @@ enum Ranks {
     /// Under 18: no comparison with adults' maxima. Each exercise climbs with sessions of it,
     /// a muscle group with completed sets, the overall rank with workouts.
     private static func experience(_ workouts: [Workout], custom: [LibExercise]) -> RankReport {
-        var sessions: [String: (Int, Date)] = [:]
+        var sessions: [String: (Int, Date)] = [:]     // exercise → sets done with it (all time), last date
         var sets: [MuscleGroup: Int] = [:]
         var hist: [RankHistoryItem] = []
         var last: Tier? = nil
@@ -213,7 +213,7 @@ enum Ranks {
             count += 1
             for ex in w.exercises {
                 let n = Lang.canon(ex.name)
-                sessions[n] = ((sessions[n]?.0 ?? 0) + 1, w.date)
+                sessions[n] = ((sessions[n]?.0 ?? 0) + ex.sets.count, w.date)
                 if let g = ExerciseLibrary.group(for: n, custom: custom), g != .cardio { sets[g, default: 0] += ex.sets.count }
             }
             let t = Tier(index: min(Tier.max, count / 3))
@@ -225,9 +225,10 @@ enum Ranks {
             return (Tier(index: i), i >= Tier.max ? 1 : x - floor(x), x)
         }
         let ex = sessions.map { n, r -> ExerciseRank in
-            let (t, p, s) = step(Double(r.0), per: 2)
+            // every set counts: a couple of extra sets move the bar, removing sets moves it back
+            let (t, p, s) = step(Double(r.0), per: 6)
             return ExerciseRank(name: n, group: ExerciseLibrary.group(for: n, custom: custom), tier: t, progress: p, score: s, value: Double(r.0),
-                                isReps: false, anchors: [], nextValue: t.index < Tier.max ? Double((t.index + 1) * 2) : nil, date: r.1)
+                                isReps: false, anchors: [], nextValue: t.index < Tier.max ? Double((t.index + 1) * 6) : nil, date: r.1)
         }.sorted { $0.score > $1.score }
         let groups = sets.map { g, n -> GroupRank in
             let (t, p, s) = step(Double(n), per: 12)
@@ -237,7 +238,22 @@ enum Ranks {
         return RankReport(experience: true, exercises: ex, groups: groups, overall: o.map { (tier: $0.0, progress: $0.1, score: $0.2) }, history: hist.reversed())
     }
 
-    struct RankUp: Identifiable, Hashable { var id: String { what }; let what: String; let from: Tier; let to: Tier }
+    struct RankUp: Identifiable, Hashable {
+        var id: String { what }
+        let what: String; let from: Tier; let to: Tier
+        var isDown: Bool { to < from }
+    }
+
+    /// Every step that moved, up or down: overall, muscles, exercises. Used after saving or editing workouts.
+    static func changes(before: RankReport, after: RankReport) -> [RankUp] {
+        var out: [RankUp] = []
+        if let a = after.overall?.tier, let b = before.overall?.tier, a != b { out.append(RankUp(what: L("Общий ранг"), from: b, to: a)) }
+        let og = Dictionary(uniqueKeysWithValues: before.groups.map { ($0.group, $0.tier) })
+        for g in after.groups { if let b = og[g.group], g.tier != b { out.append(RankUp(what: g.group.title, from: b, to: g.tier)) } }
+        let old = Dictionary(uniqueKeysWithValues: before.exercises.map { ($0.name, $0.tier) })
+        for e in after.exercises { if let b = old[e.name], e.tier != b { out.append(RankUp(what: e.name, from: b, to: e.tier)) } }
+        return out.sorted { ($0.isDown ? 1 : 0) < ($1.isDown ? 1 : 0) }
+    }
 
     /// Steps gained by saving a workout: overall and per exercise.
     static func ups(before: RankReport, after: RankReport) -> [RankUp] {
@@ -246,6 +262,25 @@ enum Ranks {
         let old = Dictionary(uniqueKeysWithValues: before.exercises.map { ($0.name, $0.tier) })
         for e in after.exercises { if let b = old[e.name], e.tier > b { out.append(RankUp(what: e.name, from: b, to: e.tier)) } }
         return out
+    }
+}
+
+/// Notices rank changes from any change to saved workouts (editing sets, weights, deleting) — not only from the timer.
+final class RankWatcher {
+    static let shared = RankWatcher()
+    private var last: RankReport? = nil
+    private var ids: Set<UUID> = []
+
+    func prime(_ store: Store) { last = Ranks.report(store: store); ids = Set(store.db.workouts.map(\.id)) }
+    func set(_ report: RankReport, store: Store) { last = report; ids = Set(store.db.workouts.map(\.id)) }
+
+    /// Changes since the last look. A sync or a new login that swaps many workouts at once is not reported.
+    func check(_ store: Store) -> [Ranks.RankUp] {
+        let now = Ranks.report(store: store)
+        let nowIDs = Set(store.db.workouts.map(\.id))
+        defer { last = now; ids = nowIDs }
+        guard let prev = last, ids.symmetricDifference(nowIDs).count <= 2 else { return [] }
+        return Ranks.changes(before: prev, after: now)
     }
 }
 

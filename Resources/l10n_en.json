@@ -1012,7 +1012,6 @@
 "Понижение: {0}": "Dropped: {0}",
 "Как считается ранг": "How the rank is calculated",
 "Для жима, приседа, становой, тяг, подтягиваний, отжиманий и брусьев берём твой лучший результат: расчётный максимум на 1 раз (формула Эпли, подходы до 12 повторений) или чистые повторения без доп. веса. Сравниваем с нормативами Strength Level для твоего пола и веса тела: Beginner — сильнее примерно 5% атлетов, Novice — 20%, Intermediate — 50%, Advanced — 80%, Elite — 95%. До Beginner — Bronze, дальше по ступеням Silver, Gold, Platinum; отрезок от Advanced до Elite делится на Diamond, Elite и Master; Elite и выше — Legend. Ранг мышцы — среднее её упражнений, общий ранг — среднее мышц. Упражнения без норматива в ранг не входят.": "For the bench press, squat, deadlift, rows, pull-ups, push-ups and dips we take your best result: estimated one-rep max (Epley formula, sets up to 12 reps) or clean reps without added weight. It is compared with Strength Level standards for your sex and bodyweight: Beginner — stronger than about 5% of lifters, Novice — 20%, Intermediate — 50%, Advanced — 80%, Elite — 95%. Below Beginner is Bronze, then Silver, Gold, Platinum; the range from Advanced to Elite is split into Diamond, Elite and Master; Elite and above is Legend. A muscle's rank is the average of its exercises, the overall rank is the average of muscles. Exercises without a standard don't count.",
-"До 18 лет ранг не сравнивает тебя со взрослыми и не зависит от веса на штанге. Упражнение поднимается на ступень за каждые 2 тренировки с ним, мышца — за каждые 12 подходов, общий ранг — за каждые 3 тренировки. Растёшь за регулярность, а не за рекордные веса.": "Under 18, the rank doesn't compare you with adults and doesn't depend on the weight on the bar. An exercise goes up a step every 2 workouts with it, a muscle every 12 sets, the overall rank every 3 workouts. You grow by training regularly, not by chasing record weights.",
 "По {0} мышцам и твоей регулярности": "Based on {0} muscles and your consistency",
 "По {0} мышцам с нормативами": "Based on {0} muscles with standards",
 "Запиши первую тренировку — ранг появится сразу.": "Log your first workout — the rank appears right away.",
@@ -1072,7 +1071,13 @@
 "Отметить выполненным": "Mark as done",
 "Кружок слева — отметить подход сделанным или снять отметку.": "Tap the circle on the left to mark a set done or undo it.",
 "Делать сейчас": "Do it now",
-"Техника и описание": "Technique and details"
+"Техника и описание": "Technique and details",
+"Ранг понижен": "Rank down",
+"Ранг изменился": "Rank changed",
+"После изменений в тренировках результат стал меньше": "After your workout edits the result went down",
+"Где-то вырос, где-то стало меньше": "Up in some places, down in others",
+"Понятно": "Got it",
+"До 18 лет ранг не сравнивает тебя со взрослыми и не зависит от веса на штанге. Упражнение поднимается на ступень за каждые 6 подходов с ним, мышца — за каждые 12 подходов, общий ранг — за каждые 3 тренировки. Если исправишь тренировку и подходов станет больше или меньше, ранг сдвинется. Растёшь за регулярность, а не за рекордные веса.": "Under 18 the rank doesn't compare you with adults and doesn't depend on the weight on the bar. An exercise goes up a step every 6 sets, a muscle every 12 sets, the overall rank every 3 workouts. If you edit a workout and the sets go up or down, the rank moves. You grow by consistency, not by record weights."
 },
 "ex": {
 "Уголок (L-sit)": "L-Sit",

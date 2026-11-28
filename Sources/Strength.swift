@@ -120,6 +120,8 @@ struct RecordsSheet: View {
     let records: [Strength.PR]
     var rankUps: [Ranks.RankUp] = []
     @Environment(\.dismiss) private var dismiss
+    private var anyDown: Bool { rankUps.contains { $0.isDown } }
+    private var onlyDown: Bool { records.isEmpty && !rankUps.isEmpty && rankUps.allSatisfy { $0.isDown } }
     @State private var shown = false
 
     var body: some View {
@@ -128,13 +130,16 @@ struct RecordsSheet: View {
             ZStack {
                 Circle().fill(Theme.accent.opacity(0.14)).frame(width: 150, height: 150).scaleEffect(shown ? 1 : 0.4)
                 Circle().stroke(Theme.accent.opacity(0.35), lineWidth: 2).frame(width: 118, height: 118).scaleEffect(shown ? 1 : 0.6)
-                Image(systemName: records.isEmpty ? "shield.lefthalf.filled" : "trophy.fill").font(.system(size: 52, weight: .bold)).foregroundStyle(Theme.accent)
+                Image(systemName: !records.isEmpty ? "trophy.fill" : (onlyDown ? "arrow.down.circle.fill" : "shield.lefthalf.filled")).font(.system(size: 52, weight: .bold)).foregroundStyle(Theme.accent)
                     .scaleEffect(shown ? 1 : 0.3).rotationEffect(.degrees(shown ? 0 : -25))
             }
             VStack(spacing: 6) {
-                Text(records.isEmpty ? L("Новый ранг") : records.count == 1 ? L("Новый рекорд") : LF("Новых рекордов: {0}", "\(records.count)"))
+                Text(!records.isEmpty ? (records.count == 1 ? L("Новый рекорд") : LF("Новых рекордов: {0}", "\(records.count)"))
+                     : onlyDown ? L("Ранг понижен") : (anyDown ? L("Ранг изменился") : L("Новый ранг")))
                     .font(.system(size: 30, weight: .heavy)).foregroundStyle(Theme.text)
-                Text(records.isEmpty ? L("Ты поднялся на новую ступень") : L("Ты сделал больше, чем когда-либо раньше")).font(F.sub).foregroundStyle(Theme.text2)
+                Text(!records.isEmpty ? L("Ты сделал больше, чем когда-либо раньше")
+                     : onlyDown ? L("После изменений в тренировках результат стал меньше") : (anyDown ? L("Где-то вырос, где-то стало меньше") : L("Ты поднялся на новую ступень")))
+                    .font(F.sub).foregroundStyle(Theme.text2).multilineTextAlignment(.center)
             }
             .opacity(shown ? 1 : 0)
             VStack(spacing: 0) {
@@ -167,13 +172,13 @@ struct RecordsSheet: View {
                     .overlay(RoundedRectangle(cornerRadius: S.radius, style: .continuous).stroke(Theme.stroke))
             }
             Spacer(minLength: 0)
-            GradientButton(title: L("Круто"), icon: "checkmark") { dismiss() }
+            GradientButton(title: onlyDown ? L("Понятно") : L("Круто"), icon: "checkmark") { dismiss() }
         }
         .padding(S.page)
         .background(AppBackground())
         .presentationDetents([.large])
         .onAppear {
-            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            UINotificationFeedbackGenerator().notificationOccurred(onlyDown ? .warning : .success)
             withAnimation(.spring(response: 0.55, dampingFraction: 0.62)) { shown = true }
         }
     }

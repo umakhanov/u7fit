@@ -124,7 +124,13 @@ struct MainTabs: View {
             RecordsSheet(records: session.newRecords, rankUps: session.rankUps)
         }
         .fullScreenCover(isPresented: $nav.showCoach) { CoachView().environmentObject(store) }
+        .onChange(of: store.db.workouts) { _ in
+            // edited a saved workout (more sets, other weight, deleted one) → the rank may move either way
+            let ch = RankWatcher.shared.check(store)
+            if !ch.isEmpty && !session.showScreen && session.newRecords.isEmpty { session.rankUps = ch }
+        }
         .onAppear {
+            RankWatcher.shared.prime(store)
             Reminders.schedule(profile: store.db.profile)
             session.restoreIfNeeded(store: store)
         }

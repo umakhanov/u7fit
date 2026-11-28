@@ -102,7 +102,7 @@ struct StrengthView: View {
     }
 
     static let adultText = L("Для жима, приседа, становой, тяг, подтягиваний, отжиманий и брусьев берём твой лучший результат: расчётный максимум на 1 раз (формула Эпли, подходы до 12 повторений) или чистые повторения без доп. веса. Сравниваем с нормативами Strength Level для твоего пола и веса тела: Beginner — сильнее примерно 5% атлетов, Novice — 20%, Intermediate — 50%, Advanced — 80%, Elite — 95%. До Beginner — Bronze, дальше по ступеням Silver, Gold, Platinum; отрезок от Advanced до Elite делится на Diamond, Elite и Master; Elite и выше — Legend. Ранг мышцы — среднее её упражнений, общий ранг — среднее мышц. Упражнения без норматива в ранг не входят.")
-    static let teenText = L("До 18 лет ранг не сравнивает тебя со взрослыми и не зависит от веса на штанге. Упражнение поднимается на ступень за каждые 2 тренировки с ним, мышца — за каждые 12 подходов, общий ранг — за каждые 3 тренировки. Растёшь за регулярность, а не за рекордные веса.")
+    static let teenText = L("До 18 лет ранг не сравнивает тебя со взрослыми и не зависит от веса на штанге. Упражнение поднимается на ступень за каждые 6 подходов с ним, мышца — за каждые 12 подходов, общий ранг — за каждые 3 тренировки. Если исправишь тренировку и подходов станет больше или меньше, ранг сдвинется. Растёшь за регулярность, а не за рекордные веса.")
 
     @ViewBuilder
     private func hero(_ r: RankReport) -> some View {
@@ -129,7 +129,7 @@ struct StrengthView: View {
     }
 
     private func exerciseLine(_ e: ExerciseRank, _ teen: Bool) -> String {
-        if teen { return LF("{0} трен.", "\(Int(e.value))") + (e.nextValue.map { LF(" · следующая ступень на {0}", "\(Int($0))") } ?? "") }
+        if teen { return LF("{0} подх.", "\(Int(e.value))") + (e.nextValue.map { LF(" · следующая ступень на {0}", "\(Int($0))") } ?? "") }
         let v = e.isReps ? LF("{0} раз", "\(fmt(e.value))") : LF("1ПМ {0} кг", "\(fmt(e.value, 1))")
         guard let n = e.nextValue else { return v }
         return v + (e.isReps ? LF(" · до след.: {0} раз", "\(Int(ceil(n)))") : LF(" · до след.: {0} кг", "\(fmt(ceil(n * 2) / 2, 1))"))
@@ -231,9 +231,11 @@ struct RankUpRow: View {
             RankEmblem(tier: up.to, size: 40).scaleEffect(shown ? 1 : 0.5).rotationEffect(.degrees(shown ? 0 : -15))
             VStack(alignment: .leading, spacing: 2) {
                 Text(up.what.loc).font(F.body.weight(.semibold)).foregroundStyle(Theme.text).lineLimit(1)
-                Text("\(up.from.name) → \(up.to.name)").font(F.caption.weight(.bold)).foregroundStyle(up.to.color)
+                Text("\(up.from.name) → \(up.to.name)").font(F.caption.weight(.bold)).foregroundStyle(up.isDown ? Theme.text2 : up.to.color)
             }
             Spacer()
+            Image(systemName: up.isDown ? "arrow.down" : "arrow.up").font(.system(size: 14, weight: .heavy))
+                .foregroundStyle(up.isDown ? Theme.bad : Theme.good)
         }
         .onAppear { withAnimation(.spring(response: 0.5, dampingFraction: 0.55).delay(0.2)) { shown = true } }
     }
