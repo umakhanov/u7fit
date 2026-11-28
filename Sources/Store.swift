@@ -829,11 +829,12 @@ final class Store: ObservableObject {
         let mode = SetMode.of(ex.name, custom: custom)
         let rom = rangeFactor(ex.name)
         let share = bodyShare(ex.name)
+        let hands: Double = mode == .weighted && SetMode.dumbbellPair(ex.name) ? 2 : 1   // weight field = one dumbbell
         return ex.sets.reduce(0.0) { sum, s in
             let reps = min(max(s.reps, 0), 100)
             switch mode {
             case .weighted:
-                return sum + min(max(s.weight, 0), 400) * reps * kcalPerKgRep * rom
+                return sum + min(max(s.weight, 0), 400) * hands * reps * kcalPerKgRep * rom
             case .bodyweight:
                 return sum + (bw * share + min(max(s.weight, 0), 200)) * reps * kcalPerKgRep * rom
             case .hold:

@@ -166,6 +166,36 @@ final class WorkoutSession: ObservableObject {
         persist()
     }
 
+    /// Done ↔ not done for any set (fix a set you ticked by mistake, or mark one you did without the timer).
+    func toggleDone(exercise i: Int, set j: Int) {
+        guard exercises.indices.contains(i), exercises[i].sets.indices.contains(j) else { return }
+        let id = exercises[i].sets[j].id
+        if doneSets.contains(id) { doneSets.remove(id) } else { doneSets.insert(id) }
+        if i == exIndex { setIndex = exercises[i].sets.firstIndex { !doneSets.contains($0.id) } ?? setIndex }
+        updateActivity()
+        persist()
+    }
+
+    func addSet(exercise i: Int) {
+        guard exercises.indices.contains(i) else { return }
+        let last = exercises[i].sets.last ?? WorkoutSet()
+        exercises[i].sets.append(WorkoutSet(reps: last.reps, weight: last.weight))
+        if i == exIndex, let open = exercises[i].sets.firstIndex(where: { !doneSets.contains($0.id) }) { setIndex = open }
+        updateActivity()
+        persist()
+    }
+
+    func removeSet(exercise i: Int, set j: Int) {
+        guard exercises.indices.contains(i), exercises[i].sets.indices.contains(j), exercises[i].sets.count > 1 else { return }
+        doneSets.remove(exercises[i].sets[j].id)
+        exercises[i].sets.remove(at: j)
+        if i == exIndex {
+            setIndex = exercises[i].sets.firstIndex { !doneSets.contains($0.id) } ?? max(0, exercises[i].sets.count - 1)
+        }
+        updateActivity()
+        persist()
+    }
+
     func updateCurrentSet(reps: Double? = nil, weight: Double? = nil) {
         guard exercises.indices.contains(exIndex), exercises[exIndex].sets.indices.contains(setIndex) else { return }
         if let reps { exercises[exIndex].sets[setIndex].reps = reps }
@@ -240,7 +270,10 @@ final class WorkoutSession: ObservableObject {
 
 struct WorkoutSessionView: View {
     @ObservedObject var session = WorkoutSession.shared
+    @EnvironmentObject var store: Store
     @State private var confirmFinish = false
+    @State private var editing: EditIndex? = nil
+    struct EditIndex: Identifiable { let id: Int }
 
     var body: some View {
         NavigationStack {
@@ -269,6 +302,7 @@ struct WorkoutSessionView: View {
                     Button(L("Завершить")) { confirmFinish = true }.fontWeight(.semibold)
                 }
             }
+            .sheet(item: $editing) { e in SessionExerciseSheet(index: e.id).environmentObject(store) }
             .confirmationDialog(L("Завершить тренировку?"), isPresented: $confirmFinish, titleVisibility: .visible) {
                 Button(L("Сохранить и завершить")) { session.finish(save: true) }
                 Button(L("Завершить без сохранения"), role: .destructive) { session.finish(save: false) }
@@ -297,20 +331,27 @@ struct WorkoutSessionView: View {
     private func currentCard(_ ex: ExerciseEntry, _ set: WorkoutSet) -> some View {
         Card(padding: 20) {
             VStack(spacing: 16) {
-                HStack {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(ex.name.loc).font(.title2.weight(.heavy)).foregroundStyle(Theme.text)
-                        Text(LF("Подход {0} / {1}", "\(session.setIndex + 1)", "\(ex.sets.count)")).font(.subheadline).foregroundStyle(Theme.accent)
+                Button { haptic(); editing = EditIndex(id: session.exIndex) } label: {
+                    HStack(spacing: 12) {
+                        ExerciseVisual(name: ex.name, size: 54, corner: 13)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(ex.name.loc).font(.title3.weight(.heavy)).foregroundStyle(Theme.text).multilineTextAlignment(.leading)
+                            Text(LF("Подход {0} / {1}", "\(session.setIndex + 1)", "\(ex.sets.count)")).font(.subheadline).foregroundStyle(Theme.accent)
+                        }
+                        Spacer()
+                        Image(systemName: "slider.horizontal.3").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.text2)
+                            .frame(width: 34, height: 34).background(Circle().fill(Theme.card2))
                     }
-                    Spacer()
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
                 if let end = session.restEnd, end > Date() {
                     restView(end)
                 } else {
                     HStack(spacing: 12) {
                         let mode = SetMode.of(ex.name)
                         valueStepper(mode == .hold ? L("Секунды") : L("Повторения"), value: set.reps, step: mode == .hold ? 5 : 1, unit: mode == .hold ? L("с") : "") { session.updateCurrentSet(reps: $0) }
-                        valueStepper(mode == .weighted ? L("Вес") : L("Доп. вес"), value: set.weight, step: mode == .weighted ? 2.5 : 5, unit: L("кг"),
+                        valueStepper(mode == .weighted ? (SetMode.dumbbellPair(ex.name) ? L("1 гантель") : L("Вес")) : L("Доп. вес"), value: set.weight, step: mode == .weighted ? 2.5 : 5, unit: L("кг"),
                                      zeroText: mode == .weighted ? nil : L("свой вес")) { session.updateCurrentSet(weight: $0) }
                     }
                     setInfo(ex, set)
@@ -424,10 +465,14 @@ struct WorkoutSessionView: View {
 
     private var exerciseList: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(L("План")).font(.headline).foregroundStyle(Theme.text)
+            HStack {
+                Text(L("План")).font(.headline).foregroundStyle(Theme.text)
+                Spacer()
+                Text(L("нажми, чтобы изменить")).font(.caption).foregroundStyle(Theme.text3)
+            }
             ForEach(Array(session.exercises.enumerated()), id: \.element.id) { i, ex in
                 let done = ex.sets.filter { session.doneSets.contains($0.id) }.count
-                Button { session.select(exercise: i) } label: {
+                Button { haptic(); editing = EditIndex(id: i) } label: {
                     HStack(spacing: 12) {
                         ZStack {
                             Circle().fill(done == ex.sets.count ? Theme.accent : (i == session.exIndex ? Theme.accent.opacity(0.2) : Theme.card2))
@@ -440,9 +485,11 @@ struct WorkoutSessionView: View {
                         }
                         VStack(alignment: .leading, spacing: 2) {
                             Text(ex.name.loc).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                            Text(LF("{0} / {1} подходов", "\(done)", "\(ex.sets.count)")).font(.caption).foregroundStyle(Theme.text2)
+                            Text(LF("{0} / {1} подходов", "\(done)", "\(ex.sets.count)") + " · " + SetFormat.summary(ex.sets, SetMode.of(ex.name)))
+                                .font(.caption).foregroundStyle(Theme.text2).lineLimit(1)
                         }
                         Spacer()
+                        Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.text3)
                     }
                     .padding(12)
                     .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.card))
@@ -457,6 +504,117 @@ struct WorkoutSessionView: View {
         let s = Int(t.rounded(.down))
         let h = s / 3600, m = (s % 3600) / 60, sec = s % 60
         return h > 0 ? String(format: "%d:%02d:%02d", h, m, sec) : String(format: "%02d:%02d", m, sec)
+    }
+}
+
+/// One exercise of the running workout: photo, every set editable (did more or less than planned),
+/// tick / untick sets, add or remove a set, jump to it, technique and history.
+struct SessionExerciseSheet: View {
+    let index: Int
+    @ObservedObject var session = WorkoutSession.shared
+    @EnvironmentObject var store: Store
+    @Environment(\.dismiss) private var dismiss
+    @State private var showInfo = false
+
+    var body: some View {
+        NavigationStack {
+            ScrollView(showsIndicators: false) {
+                if session.exercises.indices.contains(index) {
+                    content(session.exercises[index])
+                }
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .background(AppBackground())
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button(L("Готово")) { session.persist(); dismiss() }.fontWeight(.semibold) }
+            }
+            .keyboardDoneButton()
+            .sheet(isPresented: $showInfo) {
+                if session.exercises.indices.contains(index) {
+                    ExerciseInfoSheet(name: session.exercises[index].name, group: nil).environmentObject(store)
+                }
+            }
+            .onDisappear { session.persist() }
+        }
+        .presentationDetents([.large])
+        .preferredColorScheme(Theme.isDark ? .dark : .light)
+    }
+
+    @ViewBuilder private func content(_ ex: ExerciseEntry) -> some View {
+        let custom = store.db.customExercises ?? []
+        let mode = SetMode.of(ex.name, custom: custom)
+        let group = ExerciseLibrary.group(for: ex.name, custom: custom)
+        VStack(alignment: .leading, spacing: S.l) {
+            GeometryReader { g in
+                ExerciseVisual(name: ex.name, group: group, size: g.size.width, corner: S.radius, animate: true)
+            }
+            .aspectRatio(1.5, contentMode: .fit)
+            VStack(alignment: .leading, spacing: 6) {
+                if let group { Eyebrow(group.title, color: Theme.accent) }
+                Text(ex.name.loc).font(F.title).foregroundStyle(Theme.text)
+                Text(L("Сделал больше или меньше, чем в плане? Поправь цифры — сохранится именно так."))
+                    .font(F.sub).foregroundStyle(Theme.text2).fixedSize(horizontal: false, vertical: true)
+            }
+            Card {
+                VStack(alignment: .leading, spacing: 12) {
+                    Eyebrow(L("Подходы"))
+                    SetColumns(mode: mode, repsWidth: 66, weightWidth: 78, name: ex.name)
+                    ForEach(Array(ex.sets.enumerated()), id: \.element.id) { j, s in
+                        let done = session.doneSets.contains(s.id)
+                        HStack(spacing: 10) {
+                            Button { haptic(); session.toggleDone(exercise: index, set: j) } label: {
+                                ZStack {
+                                    Circle().fill(done ? Theme.accent : Theme.card2).frame(width: 26, height: 26)
+                                    if done { Image(systemName: "checkmark").font(.system(size: 11, weight: .heavy)).foregroundStyle(Theme.onAccent) }
+                                    else { Text("\(j + 1)").font(.caption.weight(.bold)).foregroundStyle(Theme.text) }
+                                }
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(done ? L("Отметить невыполненным") : L("Отметить выполненным"))
+                            SetFields(mode: mode, set: binding(j), bodyWeight: store.currentWeight,
+                                      wholeBody: SetMode.liftsWholeBody(ex.name), repsWidth: 66, weightWidth: 78, vPad: 8)
+                            Spacer(minLength: 0)
+                            if ex.sets.count > 1 {
+                                Button { withAnimation(Motion.snappy) { session.removeSet(exercise: index, set: j) } } label: {
+                                    Image(systemName: "minus.circle").font(.system(size: 18)).foregroundStyle(Theme.text3)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel(L("Убрать подход"))
+                            }
+                        }
+                    }
+                    Button { haptic(); withAnimation(Motion.snappy) { session.addSet(exercise: index) } } label: {
+                        Label(L("Подход"), systemImage: "plus").font(F.sub.weight(.semibold)).foregroundStyle(Theme.accent)
+                    }
+                    .buttonStyle(.plain)
+                    Text(L("Кружок слева — отметить подход сделанным или снять отметку."))
+                        .font(F.caption).foregroundStyle(Theme.text3)
+                    SetModeHint(mode: mode, bodyWeight: store.currentWeight, hasWeighIn: !store.sortedWeights.isEmpty)
+                    DumbbellHint(name: ex.name, mode: mode)
+                }
+            }
+            if index != session.exIndex {
+                PrimaryButton(title: L("Делать сейчас"), icon: "play.fill") {
+                    session.select(exercise: index); dismiss()
+                }
+            }
+            SecondaryButton(title: L("Техника и описание"), icon: "info.circle") { showInfo = true }
+            ExerciseHistoryCard(name: ex.name)
+        }
+        .padding(S.page)
+    }
+
+    private func binding(_ j: Int) -> Binding<WorkoutSet> {
+        Binding(
+            get: {
+                guard session.exercises.indices.contains(index), session.exercises[index].sets.indices.contains(j) else { return WorkoutSet() }
+                return session.exercises[index].sets[j]
+            },
+            set: { v in
+                guard session.exercises.indices.contains(index), session.exercises[index].sets.indices.contains(j) else { return }
+                session.exercises[index].sets[j] = v
+            })
     }
 }
 

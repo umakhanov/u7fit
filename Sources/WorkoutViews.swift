@@ -510,7 +510,7 @@ struct EditWorkoutSheet: View {
                             TextField(L("Упражнение"), text: $ex.name).font(.headline)
                         }
                         let mode = SetMode.of(ex.name, custom: store.db.customExercises ?? [])
-                        SetColumns(mode: mode)
+                        SetColumns(mode: mode, name: ex.name)
                         ForEach($ex.sets) { $s in
                             HStack(spacing: 10) {
                                 Text("\((ex.sets.firstIndex(where: { $0.id == s.id }) ?? 0) + 1)")

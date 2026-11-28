@@ -1061,7 +1061,18 @@
 "Гребля": "Rowing",
 "Лестница": "Stairs",
 "Скакалка": "Jump rope",
-"Восстановление, нагрузку и возраст тела Flante считает сам — по пульсу, сну и данным часов из «Здоровья». Это оценка для тренировок, а не медицинские данные.": "Flante calculates recovery, load and body age itself — from pulse, sleep and watch data in Apple Health. It's a training estimate, not medical data."
+"Восстановление, нагрузку и возраст тела Flante считает сам — по пульсу, сну и данным часов из «Здоровья». Это оценка для тренировок, а не медицинские данные.": "Flante calculates recovery, load and body age itself — from pulse, sleep and watch data in Apple Health. It's a training estimate, not medical data.",
+"1 гантель, кг": "1 dumbbell, kg",
+"1 гантель": "1 dumbbell",
+"Пиши вес одной гантели: две по 12,5 кг — это 12,5. Калории и тоннаж посчитаются за обе руки.": "Enter the weight of one dumbbell: two 12.5 kg dumbbells = 12.5. Calories and volume count both hands.",
+"нажми, чтобы изменить": "tap to edit",
+"Сделал больше или меньше, чем в плане? Поправь цифры — сохранится именно так.": "Did more or less than planned? Fix the numbers — that's what gets saved.",
+"Подходы": "Sets",
+"Отметить невыполненным": "Mark as not done",
+"Отметить выполненным": "Mark as done",
+"Кружок слева — отметить подход сделанным или снять отметку.": "Tap the circle on the left to mark a set done or undo it.",
+"Делать сейчас": "Do it now",
+"Техника и описание": "Technique and details"
 },
 "ex": {
 "Уголок (L-sit)": "L-Sit",

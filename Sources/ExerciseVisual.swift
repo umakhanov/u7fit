@@ -552,7 +552,7 @@ struct ExerciseLogSheet: View {
                                         .font(F.caption).foregroundStyle(Theme.text3).lineLimit(1)
                                 }
                             }
-                            SetColumns(mode: mode, repsWidth: 66, weightWidth: 78)
+                            SetColumns(mode: mode, repsWidth: 66, weightWidth: 78, name: name)
                             ForEach($sets) { $s in
                                 HStack(spacing: 10) {
                                     Text("\((sets.firstIndex(where: { $0.id == s.id }) ?? 0) + 1)").font(.caption.weight(.bold))
@@ -580,6 +580,7 @@ struct ExerciseLogSheet: View {
                             }
                             .buttonStyle(.plain)
                             SetModeHint(mode: mode, bodyWeight: store.currentWeight, hasWeighIn: !store.sortedWeights.isEmpty)
+                            DumbbellHint(name: name, mode: mode)
                         }
                     }
                     ExerciseHistoryCard(name: name)

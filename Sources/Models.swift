@@ -412,7 +412,8 @@ struct ExerciseEntry: Codable, Identifiable, Hashable {
     var sets: [WorkoutSet] = [WorkoutSet()]
     /// Tonnage of barbell/dumbbell/machine work. Pull-ups, push-ups and holds don't count here:
     /// their weight field is only the extra weight on a belt.
-    var volume: Double { SetMode.of(name) == .weighted ? sets.reduce(0) { $0 + $1.reps * $1.weight } : 0 }
+    /// Dumbbells in both hands: the field is one dumbbell, tonnage counts both.
+    var volume: Double { SetMode.of(name) == .weighted ? sets.reduce(0) { $0 + $1.reps * $1.weight } * (SetMode.dumbbellPair(name) ? 2 : 1) : 0 }
 }
 
 struct Workout: Codable, Identifiable, Hashable {

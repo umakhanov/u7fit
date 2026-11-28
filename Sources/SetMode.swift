@@ -43,6 +43,14 @@ enum SetMode {
             .contains { n.contains($0) }
     }
 
+    /// Exercises done with a dumbbell in each hand. The weight field is ONE dumbbell (as gyms and strength tables count it);
+    /// calories and tonnage count both.
+    static func dumbbellPair(_ name: String) -> Bool {
+        let n = Lang.canon(name).lowercased()
+        if n.contains(L("одной рук")) || n.contains(L("французск")) || n.contains(L("на блоке")) { return false }
+        return n.contains(L("гантелями")) || n.contains(L("гантелей")) || n.hasPrefix(L("молотки"))
+    }
+
     var repsTitle: String { self == .hold ? L("сек") : L("раз") }
     var repsPlaceholder: String { self == .hold ? L("сек") : L("раз") }
     var weightTitle: String { self == .weighted ? L("вес, кг") : L("доп. вес") }
@@ -106,11 +114,13 @@ struct SetColumns: View {
     var mode: SetMode
     var repsWidth: CGFloat = 64
     var weightWidth: CGFloat = 76
+    var name: String = ""
     var body: some View {
         HStack(spacing: 10) {
             Text("№").frame(width: 24)
             Text(mode.repsTitle).frame(width: repsWidth)
-            Text(mode.weightTitle).frame(width: weightWidth)
+            Text(mode == .weighted && SetMode.dumbbellPair(name) ? L("1 гантель, кг") : mode.weightTitle)
+                .lineLimit(1).minimumScaleFactor(0.7).fixedSize().frame(minWidth: weightWidth)
             Spacer()
         }
         .font(F.caption).foregroundStyle(Theme.text3)
@@ -156,6 +166,25 @@ struct SetFields: View {
                 Text(mode == .hold ? L("без веса") : L("свой вес")).font(F.caption).foregroundStyle(Theme.text3)
                     .lineLimit(1).minimumScaleFactor(0.8)
             }
+        }
+    }
+}
+
+/// «Пиши вес одной гантели» under two-dumbbell exercises.
+struct DumbbellHint: View {
+    var name: String
+    var mode: SetMode
+    var body: some View {
+        if mode == .weighted && SetMode.dumbbellPair(name) {
+            HStack(alignment: .top, spacing: 8) {
+                Image(systemName: "dumbbell.fill").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.accent)
+                    .frame(width: 18).padding(.top, 1)
+                Text(L("Пиши вес одной гантели: две по 12,5 кг — это 12,5. Калории и тоннаж посчитаются за обе руки."))
+                    .font(F.caption).foregroundStyle(Theme.text2).fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.accent.opacity(0.08)))
         }
     }
 }

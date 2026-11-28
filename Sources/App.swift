@@ -119,7 +119,7 @@ struct MainTabs: View {
         Group {
             if #available(iOS 26, *) { glassTabs } else { classicTabs }
         }
-        .fullScreenCover(isPresented: $session.showScreen) { WorkoutSessionView() }
+        .fullScreenCover(isPresented: $session.showScreen) { WorkoutSessionView().environmentObject(store) }
         .sheet(isPresented: Binding(get: { session.hasResults && !session.showScreen }, set: { if !$0 { session.newRecords = []; session.rankUps = [] } })) {
             RecordsSheet(records: session.newRecords, rankUps: session.rankUps)
         }
