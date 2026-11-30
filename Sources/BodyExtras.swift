@@ -45,7 +45,12 @@ extension Store {
     /// Stress 0–3 in 15-minute steps from pulse above resting, outside workouts.
     /// Only when the band recorded most of the day: with patchy pulse it would be a guess.
     func stressSeries(_ day: Date) -> [(min: Int, v: Double)]? {
-        guard let d = hrDay(day), let mins = d.mins, mins.count == 1440, hrCoverage(day) >= 0.4 else { return nil }
+        guard let d = hrDay(day), let mins = d.mins, mins.count == 1440 else { return nil }
+        // the daytime (8:00–22:00) must be mostly recorded: WHOOP via Apple Health gives pulse only in sleep and workouts
+        let cal = Calendar.current
+        let nowMin = cal.isDateInToday(day) ? cal.component(.hour, from: Date()) * 60 + cal.component(.minute, from: Date()) : 1440
+        let hi = min(1320, nowMin)
+        guard hi - 480 >= 120, Double(mins[480..<hi].filter { $0 > 0 }.count) >= 0.4 * Double(hi - 480) else { return nil }
         let rest = d.hkRest ?? d.nightRest ?? hrBaseline
         let span = max(20, 0.4 * (hrMax - rest))
         let start = Calendar.current.startOfDay(for: day)
