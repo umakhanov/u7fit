@@ -13,6 +13,8 @@ struct HealthSleep {
     var core: Double
     var wakeUps: Int
     var source: String
+    var awake: Double = 0
+    var segs: [[Int]] = []
 }
 
 final class HealthManager: ObservableObject {
@@ -37,6 +39,7 @@ final class HealthManager: ObservableObject {
             if let t = HKObjectType.quantityType(forIdentifier: id) { s.insert(t) }
         }
         s.insert(HKObjectType.workoutType())
+        if #available(iOS 16.0, *), let t = HKObjectType.quantityType(forIdentifier: .appleSleepingWristTemperature) { s.insert(t) }
         if let t = HKObjectType.categoryType(forIdentifier: .sleepAnalysis) { s.insert(t) }
         return s
     }
@@ -95,7 +98,9 @@ final class HealthManager: ObservableObject {
         defer { busy = false }
         if status != .ok { status = .syncing }
         let cal = Calendar.current
-        let from = cal.startOfDay(for: Date().adding(days: -3))
+        // first syncs pull a month so baselines, the calendar and trends have something to stand on
+        let back = (store.db.hr ?? [:]).values.filter { $0.nightRest != nil }.count < 14 ? 30 : 3
+        let from = cal.startOfDay(for: Date().adding(days: -back))
         let bpmUnit = HKUnit.count().unitDivided(by: .minute())
         var names = Set<String>()
 
@@ -153,29 +158,41 @@ final class HealthManager: ObservableObject {
         var sleep: [String: HealthSleep] = [:]
         if let t = HKObjectType.categoryType(forIdentifier: .sleepAnalysis) {
             let all = (await samples(t, from: from.addingTimeInterval(-8 * 3600))).compactMap { $0 as? HKCategorySample }
-            for back in 0...3 {
-                let day = cal.startOfDay(for: Date().adding(days: -back))
+            for b in 0...back {
+                let day = cal.startOfDay(for: Date().adding(days: -b))
                 let lo = day.addingTimeInterval(-6 * 3600), hi = day.addingTimeInterval(15 * 3600)
                 let night = all.filter { $0.endDate > lo && $0.endDate <= hi }
                 var best: HealthSleep? = nil
                 for (src, list) in Dictionary(grouping: night, by: { $0.sourceRevision.source.name }) {
-                    var asleep = 0.0, deep = 0.0, rem = 0.0, core = 0.0, wakes = 0
+                    var asleep = 0.0, deep = 0.0, rem = 0.0, core = 0.0, wakes = 0, awake = 0.0
                     var first: Date? = nil, last: Date? = nil
-                    for s in list {
+                    let base = day.addingTimeInterval(-3 * 3600)          // 21:00 the evening before
+                    var segs: [[Int]] = []
+                    for s in list.sorted(by: { $0.startDate < $1.startDate }) {
                         let min = s.endDate.timeIntervalSince(s.startDate) / 60
+                        let a = Int((s.startDate.timeIntervalSince(base) / 60).rounded()), b = Int((s.endDate.timeIntervalSince(base) / 60).rounded())
                         switch s.value {
                         case 1, 3, 4, 5:
                             asleep += min
                             if s.value == 4 { deep += min } else if s.value == 5 { rem += min } else if s.value == 3 { core += min }
                             if first == nil || s.startDate < first! { first = s.startDate }
                             if last == nil || s.endDate > last! { last = s.endDate }
-                        case 2: if min >= 2 { wakes += 1 }
+                            if b > a { segs.append([a, b, s.value]) }
+                        case 2:
+                            if min >= 2 { wakes += 1 }
+                            awake += min
+                            if b > a { segs.append([a, b, 2]) }
                         default: break
                         }
                     }
                     guard asleep >= 30, let a = first, let b = last else { continue }
                     if best == nil || asleep > best!.asleepMin {
-                        best = HealthSleep(start: a, end: b, asleepMin: asleep, deep: deep, rem: rem, core: core, wakeUps: wakes, source: src)
+                        // awake parts that fall outside the sleep window (getting up, before bed) are not «awake in bed»
+                        let lo = Int((a.timeIntervalSince(base) / 60).rounded()), hi = Int((b.timeIntervalSince(base) / 60).rounded())
+                        let inside = segs.filter { $0[1] > lo && $0[0] < hi }
+                        let awakeIn = inside.filter { $0[2] == 2 }.reduce(0) { $0 + Double(min($1[1], hi) - max($1[0], lo)) }
+                        best = HealthSleep(start: a, end: b, asleepMin: asleep, deep: deep, rem: rem, core: core, wakeUps: wakes, source: src,
+                                           awake: awakeIn, segs: inside)
                     }
                 }
                 if let best { sleep[Store.hrDayKey(day)] = best; names.insert(best.source) }
@@ -200,6 +217,7 @@ final class HealthManager: ObservableObject {
         var extra = HealthExtra()
         extra.resp = await nightAvg(.respiratoryRate, HKUnit.count().unitDivided(by: .minute()))
         extra.spo2 = await nightAvg(.oxygenSaturation, .percent(), scale: 100)
+        if #available(iOS 16.0, *) { extra.temp = await nightAvg(.appleSleepingWristTemperature, .degreeCelsius()) }
         if let t = HKObjectType.quantityType(forIdentifier: .vo2Max) {
             let u = HKUnit(from: "ml/kg*min")
             for s in await samples(t, from: Date().adding(days: -60)) {
@@ -242,10 +260,11 @@ struct HealthExtra {
     var resp: [String: Double] = [:]
     var spo2: [String: Double] = [:]
     var vo2: [String: Double] = [:]
+    var temp: [String: Double] = [:]
     var kcal: [String: Double] = [:]
     var acts: [String: [HealthAct]] = [:]
-    var isEmpty: Bool { resp.isEmpty && spo2.isEmpty && vo2.isEmpty && kcal.isEmpty && acts.isEmpty }
-    var keys: Set<String> { Set(resp.keys).union(spo2.keys).union(vo2.keys).union(kcal.keys).union(acts.keys) }
+    var isEmpty: Bool { resp.isEmpty && spo2.isEmpty && vo2.isEmpty && temp.isEmpty && kcal.isEmpty && acts.isEmpty }
+    var keys: Set<String> { Set(resp.keys).union(spo2.keys).union(vo2.keys).union(temp.keys).union(kcal.keys).union(acts.keys) }
 }
 
 extension HealthManager {
@@ -303,11 +322,14 @@ extension Store {
                 d.deep = s.deep > 0 ? s.deep.rounded() : nil
                 d.rem = s.rem > 0 ? s.rem.rounded() : nil
                 d.core = s.core > 0 ? s.core.rounded() : nil
+                d.awake = s.awake.rounded()
+                d.segs = s.segs.isEmpty ? nil : s.segs
             }
             if let v = sdnn[key] { d.sdnn = v }
             if let v = extra.resp[key] { d.resp = (v * 10).rounded() / 10 }
             if let v = extra.spo2[key] { d.spo2 = v.rounded() }
             if let v = extra.vo2[key] { d.vo2 = (v * 10).rounded() / 10 }
+            if let v = extra.temp[key] { d.temp = (v * 100).rounded() / 100 }
             if let v = extra.kcal[key], v > 0 { d.hkKcal = v.rounded() }
             if let v = extra.acts[key] { d.acts = v.sorted { $0.start < $1.start } }
             let prevKey = f.date(from: key).map { Store.hrDayKey($0.adding(days: -1)) } ?? ""
@@ -323,6 +345,9 @@ extension Store {
             }
             all[key] = d
         }
+        // per-minute pulse is kept for a week only (it is big and goes to sync)
+        let keep = Store.hrDayKey(Date().adding(days: -7))
+        for (k, v) in all where k < keep && v.mins != nil { var x = v; x.mins = nil; all[k] = x }
         if all != (db.hr ?? [:]) { db.hr = all }
     }
 }

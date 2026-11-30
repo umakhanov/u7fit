@@ -35,6 +35,9 @@ struct HRDay: Codable, Equatable {
     var hkRest: Double? = nil       // resting pulse as the watch/ring computed it
     var hkKcal: Double? = nil       // active energy the watch/ring counted for this day
     var acts: [HealthAct]? = nil    // workouts the watch/ring recorded (WHOOP activities, Apple Watch workouts…)
+    var awake: Double? = nil        // minutes awake inside the sleep window (Apple Health)
+    var segs: [[Int]]? = nil        // sleep timeline: [start, end, kind] minutes after 21:00; kind 1 asleep, 2 awake, 3 light, 4 deep, 5 REM
+    var temp: Double? = nil         // wrist temperature during sleep, °C (Apple Watch)
 }
 
 struct HealthAct: Codable, Equatable, Hashable {
@@ -182,7 +185,7 @@ extension Store {
     func hrCoverage(_ day: Date) -> Double {
         guard let d = hrDay(day) else { return 0 }
         let start = Calendar.current.startOfDay(for: day)
-        let elapsed = min(1440, max(60, Date().timeIntervalSince(start) / 60))
+        let elapsed = Calendar.current.isDateInToday(day) ? min(1440, max(60, Date().timeIntervalSince(start) / 60)) : 1440
         return min(1, d.n / elapsed)
     }
 
@@ -735,9 +738,11 @@ struct BodyView: View {
     @ObservedObject var pulse = PulseManager.shared
     @ObservedObject var health = HealthManager.shared
     @State private var showConnect = false
+    @State private var day = Date()
+    @State private var showSleep = false
 
     var body: some View {
-        let today = Date()
+        let today = day
         let d = store.hrDay(today)
         return NavigationStack {
             ScrollView(showsIndicators: false) {
@@ -758,13 +763,17 @@ struct BodyView: View {
                         }
                         .buttonStyle(.plain)
                     }
+                    BodyDayBar(day: $day)
                     recoveryCard(today)
-                    sleepCard(d)
+                    Button { haptic(); showSleep = true } label: { sleepCard(d) }.buttonStyle(.plain)
                     strainCard(today, d)
+                    HealthMonitorCard(day: today)
                     vitals(d)
+                    StressCard(day: today)
                     if let acts = d?.acts, !acts.isEmpty { actsCard(acts) }
                     if let d, d.zones.reduce(0, +) > 0 { zonesCard(d) }
-                    week
+                    StrainRecoveryCard(day: today)
+                    BodyDashboard(day: today)
                     Text(L("Восстановление, нагрузку и возраст тела Flante считает сам — по пульсу, сну и данным часов из «Здоровья». Это оценка для тренировок, а не медицинские данные."))
                         .font(F.caption).foregroundStyle(Theme.text3).fixedSize(horizontal: false, vertical: true)
                 }
@@ -776,6 +785,7 @@ struct BodyView: View {
             .background(AppBackground())
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $showConnect) { PulseSheet().environmentObject(store) }
+            .sheet(isPresented: $showSleep) { SleepDetailSheet(day: day).environmentObject(store) }
             .onAppear { health.syncIfEnabled(store: store) }
         }
     }
@@ -816,6 +826,7 @@ struct BodyView: View {
                     Label(L("Сон"), systemImage: "moon.fill").font(F.headline).foregroundStyle(Theme.text)
                     Spacer()
                     if let m = d?.sleepMin { Text(PulseUI.hours(m)).font(F.number(20)).foregroundStyle(Theme.text) }
+                    Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.text3)
                 }
                 if let d, let a = d.sleepStart, let b = d.sleepEnd {
                     HStack(spacing: 10) {
@@ -900,7 +911,7 @@ struct BodyView: View {
                 }
                 .frame(height: 10)
                 HStack {
-                    Text(v.map { PulseUI.strainText($0) } ?? L("Пока мало данных за сегодня")).font(F.sub).foregroundStyle(Theme.text2)
+                    Text(v.map { PulseUI.strainText($0) } ?? L("Мало данных за этот день")).font(F.sub).foregroundStyle(Theme.text2)
                     Spacer()
                     if let k = store.dayActiveKcal(day) {
                         Text(LF("{0} ккал активности", "\(fmt(k.kcal))")).font(F.sub.weight(.semibold)).foregroundStyle(Theme.kcal)
@@ -919,7 +930,7 @@ struct BodyView: View {
         let k = store.dayActiveKcal(day)
         if cov < 0.5 {
             let mins = Int(d?.n ?? 0)
-            var t = mins > 0 ? LF("Пульс за сегодня есть только за {0}.", PulseUI.hours(Double(mins))) : L("Пульса за сегодня нет.")
+            var t = mins > 0 ? LF("Пульс за этот день есть только за {0}.", PulseUI.hours(Double(mins))) : L("Пульса за этот день нет.")
             t += k?.fromWatch == true ? L(" Нагрузка посчитана ещё и по калориям, которые записали часы.") : L(" Нагрузка и зоны пока неполные.")
             if (store.hrDay(day)?.sleepSrc ?? "").lowercased().contains("whoop") {
                 t += L(" WHOOP отдаёт в «Здоровье» пульс только во время активностей — для полного дня включи на нём трансляцию пульса и подключи по Bluetooth.")
@@ -1008,7 +1019,7 @@ struct BodyView: View {
         let total = max(d.zones.reduce(0, +), 1)
         return Card {
             VStack(alignment: .leading, spacing: 10) {
-                Text(L("Зоны пульса сегодня")).font(F.headline).foregroundStyle(Theme.text)
+                Text(Calendar.current.isDateInToday(day) ? L("Зоны пульса сегодня") : L("Зоны пульса за день")).font(F.headline).foregroundStyle(Theme.text)
                 ForEach(0..<5, id: \.self) { i in
                     HStack(spacing: 10) {
                         Text(names[i]).font(F.caption).foregroundStyle(Theme.text2).frame(width: 104, alignment: .leading)
