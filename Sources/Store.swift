@@ -13,6 +13,7 @@ struct DB: Codable {
     var steps: [String: Double]? = nil
     var posts: [JournalPost]? = nil
     var customExercises: [LibExercise]? = nil
+    var templates: [WorkoutTemplate]? = nil
     var pledges: [String: Bool]? = nil
     var flags: [String]? = nil
     var hr: [String: HRDay]? = nil
@@ -485,7 +486,7 @@ final class Store: ObservableObject {
         let n = name.lowercased()
         for w in db.workouts.sorted(by: { $0.date > $1.date }) {
             if let ex = w.exercises.first(where: { $0.name.lowercased() == n }), !ex.sets.isEmpty {
-                return ex.sets.map { WorkoutSet(reps: $0.reps, weight: $0.weight) }
+                return ex.sets.copied
             }
         }
         return nil
@@ -550,7 +551,7 @@ final class Store: ObservableObject {
                 let key = ex.name.lowercased().trimmingCharacters(in: .whitespaces)
                 guard !key.isEmpty else { continue }
                 let mode = SetMode.of(ex.name, custom: custom)
-                for s in ex.sets where (mode == .weighted ? s.weight > 0 : s.reps > 0) {
+                for s in ex.sets.working where (mode == .weighted ? s.weight > 0 : s.reps > 0) {
                     let r = Record(name: ex.name, weight: s.weight, reps: s.reps, date: w.date, mode: mode)
                     if let cur = best[key], !better(r, than: cur) { continue }
                     best[key] = r

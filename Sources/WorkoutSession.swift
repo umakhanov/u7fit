@@ -19,7 +19,13 @@ final class WorkoutSession: ObservableObject {
     @Published var startedAt = Date()
     @Published var newRecords: [Strength.PR] = []
     @Published var rankUps: [Ranks.RankUp] = []
-    var hasResults: Bool { !newRecords.isEmpty || !rankUps.isEmpty }
+    /// the workout just saved: its results are shown once
+    @Published var summary: Workout? = nil
+    /// results wait until the editor has closed
+    var holdResults = false
+    var hasResults: Bool { !holdResults && (summary != nil || !newRecords.isEmpty || !rankUps.isEmpty) }
+    func clearResults() { summary = nil; newRecords = []; rankUps = [] }
+    @Published var restTotal: Double = 90
     var restSeconds: Double = 90
     weak var store: Store?
     private var activityID: String? = nil
@@ -114,6 +120,7 @@ final class WorkoutSession: ObservableObject {
             rankUps = Ranks.changes(before: before, after: after)
             RankWatcher.shared.set(after, store: store)
             newRecords = records
+            summary = w
         }
         endActivity()
         active = false
@@ -128,19 +135,24 @@ final class WorkoutSession: ObservableObject {
         guard active, let ex = current, ex.sets.indices.contains(setIndex) else { return }
         doneSets.insert(ex.sets[setIndex].id)
         UINotificationFeedbackGenerator().notificationOccurred(.success)
-        if setIndex + 1 < ex.sets.count {
-            setIndex += 1
-        } else if exIndex + 1 < exercises.count {
-            exIndex += 1
-            setIndex = 0
+        let done = exercises.map { e in e.sets.map { doneSets.contains($0.id) } }
+        var straight = false
+        if let n = TrainLogic.next(done: done, ss: exercises.map(\.ss), ex: exIndex, set: setIndex) {
+            exIndex = n.ex; setIndex = n.set; straight = n.now
         } else {
             restEnd = nil
             updateActivity(finished: true)
             persist()
             return
         }
-        restEnd = Date().addingTimeInterval(restSeconds)
-        scheduleRestEndAlert()
+        if straight {   // superset: the next exercise right away
+            restEnd = nil
+            UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["flante.rest"])
+        } else {
+            restTotal = ex.rest ?? restSeconds
+            restEnd = Date().addingTimeInterval(restTotal)
+            scheduleRestEndAlert()
+        }
         updateActivity()
         persist()
     }
@@ -181,7 +193,7 @@ final class WorkoutSession: ObservableObject {
     func addSet(exercise i: Int) {
         guard exercises.indices.contains(i) else { return }
         let last = exercises[i].sets.last ?? WorkoutSet()
-        exercises[i].sets.append(WorkoutSet(reps: last.reps, weight: last.weight))
+        exercises[i].sets.append(WorkoutSet(reps: last.reps, weight: last.weight, kind: last.isWarm ? nil : last.kind))
         if i == exIndex, let open = exercises[i].sets.firstIndex(where: { !doneSets.contains($0.id) }) { setIndex = open }
         updateActivity()
         persist()
@@ -347,7 +359,7 @@ struct WorkoutSessionView: View {
                         ExerciseVisual(name: ex.name, size: 54, corner: 13)
                         VStack(alignment: .leading, spacing: 4) {
                             Text(ex.name.loc).font(.title3.weight(.heavy)).foregroundStyle(Theme.text).multilineTextAlignment(.leading)
-                            Text(LF("Подход {0} / {1}", "\(session.setIndex + 1)", "\(ex.sets.count)")).font(.subheadline).foregroundStyle(Theme.accent)
+                            Text((SetKind(set).map { $0.title + " · " } ?? "") + (ex.ss != nil ? L("суперсет") + " · " : "") + LF("Подход {0} / {1}", "\(session.setIndex + 1)", "\(ex.sets.count)")).font(.subheadline).foregroundStyle(Theme.accent)
                         }
                         Spacer()
                         Image(systemName: "slider.horizontal.3").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.text2)
@@ -362,7 +374,7 @@ struct WorkoutSessionView: View {
                     HStack(spacing: 12) {
                         let mode = SetMode.of(ex.name)
                         valueStepper(mode == .hold ? L("Секунды") : L("Повторения"), value: set.reps, step: mode == .hold ? 5 : 1, unit: mode == .hold ? L("с") : "") { session.updateCurrentSet(reps: $0) }
-                        valueStepper(mode == .weighted ? (SetMode.dumbbellPair(ex.name) ? L("1 гантель") : L("Вес")) : L("Доп. вес"), value: set.weight, step: mode == .weighted ? 2.5 : 5, unit: L("кг"),
+                        valueStepper(mode == .weighted ? (SetMode.dumbbellPair(ex.name) ? L("1 гантель") : L("Вес")) : L("Доп. вес"), value: set.weight, step: mode == .weighted ? WeightStep.value : 5, unit: L("кг"),
                                      zeroText: mode == .weighted ? nil : L("свой вес")) { session.updateCurrentSet(weight: $0) }
                     }
                     setInfo(ex, set)
@@ -425,7 +437,7 @@ struct WorkoutSessionView: View {
             let left = max(0, end.timeIntervalSinceNow)
             VStack(spacing: 10) {
                 ZStack {
-                    RingView(progress: left / max(session.restSeconds, 1), colors: [Theme.accent2, Theme.accent], lineWidth: 10)
+                    RingView(progress: left / max(session.restTotal, 1), colors: [Theme.accent2, Theme.accent], lineWidth: 10)
                     VStack(spacing: 0) {
                         Text(Self.clock(left)).font(.system(size: 34, weight: .bold)).monospacedDigit()
                         Text(L("отдых")).font(.caption).foregroundStyle(Theme.text2)
@@ -450,7 +462,7 @@ struct WorkoutSessionView: View {
                 Button { haptic(); set(max(0, value - step)) } label: {
                     Image(systemName: "minus").frame(width: 34, height: 34).background(Circle().fill(Theme.card2))
                 }
-                Text(value == 0 && zeroText != nil ? zeroText! : (zeroText != nil ? "+" : "") + fmt(value, 1) + (unit.isEmpty ? "" : " \(unit)"))
+                Text(value == 0 && zeroText != nil ? zeroText! : (zeroText != nil ? "+" : "") + fmt(value, 2) + (unit.isEmpty ? "" : " \(unit)"))
                     .font(value == 0 && zeroText != nil ? .subheadline.weight(.bold) : .title3.weight(.heavy))
                     .foregroundStyle(value == 0 && zeroText != nil ? Theme.text2 : Theme.text)
                     .lineLimit(1).minimumScaleFactor(0.7)

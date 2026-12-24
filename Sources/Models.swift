@@ -400,20 +400,42 @@ enum WorkoutType: String, Codable, CaseIterable, Identifiable {
     }
 }
 
+/// A saved list of exercises to start from.
+struct WorkoutTemplate: Codable, Identifiable, Hashable {
+    var id = UUID()
+    var title: String
+    var type: WorkoutType = .strength
+    var exercises: [ExerciseEntry]
+}
+
 struct WorkoutSet: Codable, Identifiable, Hashable {
     var id = UUID()
     var reps: Double = 10
     var weight: Double = 0
+    /// nil — working set; "warm", "fail", "drop" (same words on the website)
+    var kind: String? = nil
+    var isWarm: Bool { kind == SetKind.warm.rawValue }
+}
+
+extension Array where Element == WorkoutSet {
+    /// Sets that count for records and tonnage: everything but warm-ups.
+    var working: [WorkoutSet] { filter { !$0.isWarm } }
+    /// Same numbers, new identity.
+    var copied: [WorkoutSet] { map { WorkoutSet(reps: $0.reps, weight: $0.weight, kind: $0.kind) } }
 }
 
 struct ExerciseEntry: Codable, Identifiable, Hashable {
     var id = UUID()
     var name: String
     var sets: [WorkoutSet] = [WorkoutSet()]
+    /// own rest between sets, seconds (nil — the common setting)
+    var rest: Double? = nil
+    /// superset number: neighbours with the same number are done back to back
+    var ss: Int? = nil
     /// Tonnage of barbell/dumbbell/machine work. Pull-ups, push-ups and holds don't count here:
     /// their weight field is only the extra weight on a belt.
     /// Dumbbells in both hands: the field is one dumbbell, tonnage counts both.
-    var volume: Double { SetMode.of(name) == .weighted ? sets.reduce(0) { $0 + $1.reps * $1.weight } * (SetMode.dumbbellPair(name) ? 2 : 1) : 0 }
+    var volume: Double { SetMode.of(name) == .weighted ? sets.working.reduce(0) { $0 + $1.reps * $1.weight } * (SetMode.dumbbellPair(name) ? 2 : 1) : 0 }
 }
 
 struct Workout: Codable, Identifiable, Hashable {

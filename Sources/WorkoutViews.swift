@@ -25,6 +25,7 @@ struct WorkoutsView: View {
                     coachCard
                     logHowTo
                     stats
+                    TemplatesCard()
                     StrengthCard()
                     MuscleMapCard()
                     history
@@ -257,6 +258,7 @@ struct WorkoutDetailView: View {
     var id: UUID
     @State private var editing = false
     @State private var confirmDelete = false
+    @State private var templated = false
 
     var body: some View {
         if let w = store.db.workouts.first(where: { $0.id == id }) {
@@ -288,7 +290,8 @@ struct WorkoutDetailView: View {
                             haptic(.medium)
                             var x = w
                             x.durationMin = store.estimateMinutes(w.exercises)
-                            x.calories = store.estimateCalories(type: w.type, minutes: x.durationMin, exercises: w.exercises)
+                            x.calories = store.estimateCalories(type: w.type, minutes: x.durationMin, exercises: w.exercises, bodyWeight: store.weight(at: w.date))
+                            x.netKcal = true
                             withAnimation { store.upsertWorkout(x) }
                         } label: {
                             HStack(alignment: .top, spacing: 12) {
@@ -328,10 +331,7 @@ struct WorkoutDetailView: View {
                                 let mode = SetMode.of(ex.name, custom: store.db.customExercises ?? [])
                                 ForEach(Array(ex.sets.enumerated()), id: \.element.id) { i, s in
                                     HStack {
-                                        Text("\(i + 1)")
-                                            .font(.caption.weight(.bold))
-                                            .frame(width: 24, height: 24)
-                                            .background(Circle().fill(Theme.card2))
+                                        SetBadge(number: SetKind.number(ex.sets, i), kind: SetKind(s), size: 24)
                                         Text(mode == .hold ? LF("{0} сек", "\(fmt(s.reps))") : mode == .bodyweight ? LF("{0} раз", "\(fmt(s.reps))") : LF("{0} повт.", "\(fmt(s.reps))"))
                                             .font(.subheadline)
                                         Spacer()
@@ -393,7 +393,7 @@ struct WorkoutDetailView: View {
                             copy.id = UUID()
                             copy.date = Date()
                             copy.timed = nil
-                            copy.exercises = w.exercises.map { ExerciseEntry(name: $0.name, sets: $0.sets.map { WorkoutSet(reps: $0.reps, weight: $0.weight) }) }
+                            copy.exercises = w.exercises.map { ExerciseEntry(name: $0.name, sets: $0.sets.copied, rest: $0.rest, ss: $0.ss) }
                             if copy.manual != true {
                                 copy.durationMin = store.estimateMinutes(copy.exercises)
                                 copy.calories = store.estimateCalories(type: copy.type, minutes: copy.durationMin, exercises: copy.exercises)
@@ -401,6 +401,14 @@ struct WorkoutDetailView: View {
                             store.upsertWorkout(copy)
                             haptic(.medium)
                             dismiss()
+                        }
+                    }
+
+                    if !w.exercises.isEmpty {
+                        SecondaryButton(title: templated ? L("Сохранено в шаблоны") : L("Сохранить как шаблон"), icon: templated ? "checkmark" : "bookmark") {
+                            guard !templated else { return }
+                            store.addTemplate(title: w.displayTitle, type: w.type, exercises: w.exercises)
+                            withAnimation(Motion.snappy) { templated = true }
                         }
                     }
 
@@ -449,286 +457,6 @@ struct WorkoutDetailView: View {
     }
 }
 
-// MARK: - Edit / add
-
-struct EditWorkoutSheet: View {
-    @EnvironmentObject var store: Store
-    @Environment(\.dismiss) private var dismiss
-    var workout: Workout?
-
-    @State private var type: WorkoutType = .strength
-    @State private var title = ""
-    @State private var date = Date()
-    @State private var duration: Double = 30
-    @State private var calories: Double = 0
-    @State private var manual = false
-    @State private var timed = false
-    @State private var exercises: [ExerciseEntry] = []
-    @State private var note = ""
-    @State private var showPicker = false
-    @State private var loaded = false
-    @State private var infoName: String? = nil
-
-    private var setsCount: Int { exercises.reduce(0) { $0 + $1.sets.count } }
-    private var setBased: Bool { setsCount > 0 }
-    private var minutes: Double { setBased && !timed && !manual ? store.estimateMinutes(exercises) : duration }
-    private var bodyWeight: Double { store.weight(at: date) }
-    private var estimated: Double { store.estimateCalories(type: type, minutes: minutes, exercises: exercises, bodyWeight: bodyWeight) }
-    @State private var question: String? = nil
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            ForEach(WorkoutType.allCases) { t in
-                                Button {
-                                    haptic()
-                                    withAnimation(.spring(response: 0.3)) { type = t }
-                                } label: {
-                                    VStack(spacing: 6) {
-                                        Image(systemName: t.icon).font(.system(size: 18, weight: .semibold))
-                                        Text(t.title).font(.caption2.weight(.semibold))
-                                    }
-                                    .frame(width: 78, height: 64)
-                                    .foregroundStyle(type == t ? .white : t.color)
-                                    .background(RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                        .fill(type == t ? t.color : t.color.opacity(0.14)))
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                        .padding(.vertical, 4)
-                    }
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets())
-                }
-
-                Section {
-                    TextField(L("Название (необязательно)"), text: $title)
-                    DatePicker(L("Когда"), selection: $date, in: ...Date().addingTimeInterval(86400))
-                }
-                .listRowBackground(Theme.card)
-
-                ForEach($exercises) { $ex in
-                    Section {
-                        HStack(spacing: 12) {
-                            ExerciseVisual(name: ex.name, size: 46, corner: 11)
-                                .onTapGesture { if !ex.name.isEmpty { infoName = ex.name } }
-                            TextField(L("Упражнение"), text: $ex.name).font(.headline)
-                        }
-                        let mode = SetMode.of(ex.name, custom: store.db.customExercises ?? [])
-                        SetColumns(mode: mode, name: ex.name)
-                        ForEach($ex.sets) { $s in
-                            HStack(spacing: 10) {
-                                Text("\((ex.sets.firstIndex(where: { $0.id == s.id }) ?? 0) + 1)")
-                                    .font(.caption.weight(.bold))
-                                    .frame(width: 24, height: 24)
-                                    .background(Circle().fill(Theme.card2))
-                                SetFields(mode: mode, set: $s, bodyWeight: store.currentWeight,
-                                          wholeBody: SetMode.liftsWholeBody(ex.name), vPad: 6, name: ex.name)
-                                Spacer(minLength: 0)
-                            }
-                        }
-                        .onDelete { ex.sets.remove(atOffsets: $0) }
-                        SetIssuesView(name: ex.name, sets: $ex.sets)
-                        if !ex.sets.isEmpty {
-                            HStack {
-                                Text(L("Работа в упражнении")).font(F.caption).foregroundStyle(Theme.text3)
-                                Spacer()
-                                Text(LF("≈ {0} ккал", fmt(store.exerciseKcal(ex, bodyWeight: bodyWeight)))).font(F.number(14)).foregroundStyle(Theme.kcal)
-                            }
-                        }
-                        if mode != .weighted {
-                            SetModeHint(mode: mode, bodyWeight: store.currentWeight, hasWeighIn: !store.sortedWeights.isEmpty)
-                        }
-                        HStack {
-                            Button {
-                                haptic()
-                                let last = ex.sets.last ?? WorkoutSet()
-                                ex.sets.append(WorkoutSet(reps: last.reps, weight: last.weight))
-                            } label: {
-                                Label(L("Подход"), systemImage: "plus")
-                            }
-                            .buttonStyle(.borderless)
-                            Spacer()
-                            Button(role: .destructive) {
-                                let id = ex.id
-                                withAnimation { exercises.removeAll { $0.id == id } }
-                            } label: {
-                                Image(systemName: "trash")
-                            }
-                            .buttonStyle(.borderless)
-                        }
-                        .font(.subheadline.weight(.semibold))
-                    }
-                    .listRowBackground(Theme.card)
-                }
-
-                if exercises.isEmpty && (type == .strength || type == .other) {
-                    Section {
-                        VStack(spacing: 14) {
-                            Image(systemName: "dumbbell.fill").font(.system(size: 24, weight: .semibold))
-                                .foregroundStyle(Theme.accent)
-                                .frame(width: 60, height: 60)
-                                .background(Circle().fill(Theme.accent.opacity(0.14)))
-                            VStack(spacing: 5) {
-                                Text(L("Упражнений пока нет")).font(F.headline).foregroundStyle(Theme.text)
-                                Text(L("Выбери из базы с фото, что делал. Подходы и вес впишешь сразу после."))
-                                    .font(F.sub).foregroundStyle(Theme.text2)
-                                    .multilineTextAlignment(.center)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-                            GradientButton(title: L("Добавить упражнения"), icon: "plus") { haptic(); showPicker = true }
-                            Text(L("Или напиши тренеру словами: «жим лёжа 3 по 10 на 60» — он запишет сам."))
-                                .font(F.caption).foregroundStyle(Theme.text3)
-                                .multilineTextAlignment(.center)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 12)
-                    } header: {
-                        FormHeader(L("Упражнения"))
-                    }
-                    .listRowBackground(Theme.card)
-                } else {
-                    Section {
-                        Button { haptic(); showPicker = true } label: {
-                            HStack(spacing: 10) {
-                                Image(systemName: "plus").font(.system(size: 16, weight: .heavy))
-                                Text(exercises.isEmpty ? L("Добавить упражнения") : L("Добавить ещё упражнение"))
-                                    .font(F.headline)
-                            }
-                            .foregroundStyle(Theme.accent)
-                            .frame(maxWidth: .infinity, minHeight: 54)
-                            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Theme.accent.opacity(0.14)))
-                            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                .strokeBorder(Theme.accent.opacity(0.55), style: StrokeStyle(lineWidth: 1.5, dash: [6, 5])))
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .listRowBackground(Color.clear)
-                        .listRowInsets(EdgeInsets())
-                    }
-                }
-
-                Section {
-                    if manual && setBased && exercises != (workout?.exercises ?? []) {
-                        Button { haptic(); withAnimation { manual = false; timed = true } } label: {
-                            Label(LF("Подходы изменились. Пересчитать: ≈ {0} ккал", fmt(store.estimateCalories(type: type, minutes: duration, exercises: exercises, bodyWeight: bodyWeight))), systemImage: "arrow.triangle.2.circlepath")
-                                .font(F.sub.weight(.semibold)).foregroundStyle(Theme.accent)
-                        }
-                    }
-                    if manual {
-                        FieldRow(title: L("Время"), value: $duration, unit: L("мин"), integer: true)
-                        FieldRow(title: L("Сожжено"), value: $calories, unit: L("ккал"), integer: true)
-                        Button(L("Считать само")) { withAnimation { manual = false } }
-                            .font(F.sub.weight(.semibold))
-                    } else if setBased {
-                        summaryRow(left: timed ? L("По таймеру") : L("Посчитано само"),
-                                   value: LF("≈ {0} мин · {1} ккал", "\(fmt(minutes))", "\(fmt(estimated))"))
-                        Button(L("Указать время и калории вручную")) {
-                            duration = minutes; calories = estimated
-                            withAnimation { manual = true }
-                        }
-                        .font(F.sub.weight(.semibold))
-                    } else {
-                        FieldRow(title: L("Время"), value: $duration, unit: L("мин"), integer: true)
-                        summaryRow(left: L("Сожжено ≈"), value: LF("{0} ккал", "\(fmt(estimated))"))
-                        Button(L("Указать калории вручную")) { calories = estimated; withAnimation { manual = true } }
-                            .font(F.sub.weight(.semibold))
-                    }
-                } footer: {
-                    Text(setBased && !manual && !timed
-                         ? LF("Для силовых время не нужно: {0} {1} × ~2 мин с отдыхом + 5 мин разминки. Калории — по весу, повторам, мышцам и твоему весу {2} кг.", "\(setsCount)", "\(Workout.word(setsCount, L("подход"), L("подхода"), L("подходов")))", "\(fmt(store.currentWeight, 1))")
-                         : LF("Калории считаются по типу тренировки, времени и твоему весу {0} кг.", "\(fmt(store.currentWeight, 1))"))
-                }
-                .listRowBackground(Theme.card)
-
-                Section(header: FormHeader(L("Заметка"))) {
-                    TextField(L("Самочувствие, рекорды…"), text: $note, axis: .vertical)
-                        .lineLimit(2...5)
-                }
-                .listRowBackground(Theme.card)
-
-                Section {
-                    GradientButton(title: workout == nil ? L("Сохранить тренировку") : L("Сохранить изменения"), icon: "checkmark") { trySave() }
-                        .disabled(SetCheck.wrong(exercises, store: store)).opacity(SetCheck.wrong(exercises, store: store) ? 0.45 : 1)
-                        .listRowBackground(Color.clear)
-                        .listRowInsets(EdgeInsets())
-                }
-            }
-            .darkForm()
-            .keyboardDoneButton()
-            .navigationTitle(workout == nil ? L("Новая тренировка") : L("Изменить"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(L("Отмена")) { dismiss() } }
-            }
-            .sheet(isPresented: $showPicker) {
-                ExerciseLibraryPicker { names in
-                    withAnimation {
-                        for n in names {
-                            let sets = store.lastSets(for: n) ?? [WorkoutSet(reps: 10), WorkoutSet(reps: 10), WorkoutSet(reps: 10)]
-                            exercises.append(ExerciseEntry(name: n, sets: sets))
-                        }
-                    }
-                }
-                .environmentObject(store)
-            }
-            .sheet(item: Binding(get: { infoName.map { NameBox(id: $0) } }, set: { infoName = $0?.id })) { b in
-                ExerciseInfoSheet(name: b.id, group: nil)
-            }
-            .onAppear(perform: load)
-            .alert(L("Проверь вес"), isPresented: Binding(get: { question != nil }, set: { if !$0 { question = nil } })) {
-                Button(L("Да, верно")) { save() }
-                Button(L("Исправить"), role: .cancel) {}
-            } message: { Text(question ?? "") }
-        }
-    }
-
-    private func trySave() {
-        if exercises != (workout?.exercises ?? []), let q = SetCheck.question(exercises, store: store) { question = q } else { save() }
-    }
-
-    private func summaryRow(left: String, value: String) -> some View {
-        HStack {
-            Text(left)
-            Spacer()
-            Text(value).font(.body.weight(.semibold)).foregroundStyle(Theme.kcal)
-        }
-    }
-
-    private func load() {
-        guard !loaded else { return }
-        loaded = true
-        guard let w = workout else { return }
-        type = w.type; title = w.title; date = w.date; duration = w.durationMin
-        calories = w.calories; exercises = w.exercises; note = w.note
-        timed = w.timed == true
-        manual = w.manual == true
-    }
-
-    private func save() {
-        let cleaned = exercises
-            .filter { !$0.name.trimmingCharacters(in: .whitespaces).isEmpty }
-            .map { ex -> ExerciseEntry in
-                var e = ex
-                e.sets = ex.sets.filter { $0.reps > 0 || $0.weight > 0 }
-                return e
-            }
-        let w = Workout(id: workout?.id ?? UUID(), date: date, type: type,
-                        title: title.trimmingCharacters(in: .whitespaces),
-                        durationMin: manual ? duration : minutes, calories: manual ? calories : estimated,
-                        exercises: cleaned, note: note,
-                        timed: timed ? true : nil, manual: manual ? true : nil)
-        store.upsertWorkout(w)
-        UINotificationFeedbackGenerator().notificationOccurred(.success)
-        dismiss()
-    }
-}
-
 struct ExercisePicker: View {
     @Environment(\.dismiss) private var dismiss
     var onPick: (String) -> Void
@@ -771,4 +499,3 @@ struct ExercisePicker: View {
     }
 }
 
-private struct NameBox: Identifiable { let id: String }

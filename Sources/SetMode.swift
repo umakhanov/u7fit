@@ -41,20 +41,20 @@ enum SetFormat {
     static func line(_ s: WorkoutSet, _ mode: SetMode) -> String {
         switch mode {
         case .weighted:
-            return s.weight > 0 ? LF("{0} × {1} кг", "\(fmt(s.reps))", "\(fmt(s.weight, 1))") : LF("{0} повт.", "\(fmt(s.reps))")
+            return s.weight > 0 ? LF("{0} × {1} кг", "\(fmt(s.reps))", "\(fmt(s.weight, 2))") : LF("{0} повт.", "\(fmt(s.reps))")
         case .bodyweight:
-            return LF("{0} раз · ", "\(fmt(s.reps))") + (s.weight > 0 ? LF("+{0} кг", "\(fmt(s.weight, 1))") : L("свой вес"))
+            return LF("{0} раз · ", "\(fmt(s.reps))") + (s.weight > 0 ? LF("+{0} кг", "\(fmt(s.weight, 2))") : L("свой вес"))
         case .hold:
-            return LF("{0} сек", "\(fmt(s.reps))") + (s.weight > 0 ? LF(" · +{0} кг", "\(fmt(s.weight, 1))") : "")
+            return LF("{0} сек", "\(fmt(s.reps))") + (s.weight > 0 ? LF(" · +{0} кг", "\(fmt(s.weight, 2))") : "")
         }
     }
 
     /// Compact form for one-line summaries: "10×60", "12", "8 (+10 кг)", "30 с".
     static func short(_ s: WorkoutSet, _ mode: SetMode) -> String {
         switch mode {
-        case .weighted: return fmt(s.reps) + (s.weight > 0 ? "×\(fmt(s.weight, 1))" : "")
-        case .bodyweight: return fmt(s.reps) + (s.weight > 0 ? LF(" (+{0} кг)", "\(fmt(s.weight, 1))") : "")
-        case .hold: return LF("{0} с", "\(fmt(s.reps))") + (s.weight > 0 ? LF(" (+{0} кг)", "\(fmt(s.weight, 1))") : "")
+        case .weighted: return fmt(s.reps) + (s.weight > 0 ? "×\(fmt(s.weight, 2))" : "")
+        case .bodyweight: return fmt(s.reps) + (s.weight > 0 ? LF(" (+{0} кг)", "\(fmt(s.weight, 2))") : "")
+        case .hold: return LF("{0} с", "\(fmt(s.reps))") + (s.weight > 0 ? LF(" (+{0} кг)", "\(fmt(s.weight, 2))") : "")
         }
     }
 
@@ -64,8 +64,8 @@ enum SetFormat {
         if sets.allSatisfy({ $0.reps == first.reps && $0.weight == first.weight }) {
             let r = mode == .hold ? LF("{0} с", "\(fmt(first.reps))") : fmt(first.reps)
             switch mode {
-            case .weighted: return "\(sets.count)×\(r)" + (first.weight > 0 ? LF(" · {0} кг", "\(fmt(first.weight, 1))") : "")
-            case .bodyweight, .hold: return "\(sets.count)×\(r)" + (first.weight > 0 ? LF(" · +{0} кг", "\(fmt(first.weight, 1))") : (mode == .bodyweight ? L(" · свой вес") : ""))
+            case .weighted: return "\(sets.count)×\(r)" + (first.weight > 0 ? LF(" · {0} кг", "\(fmt(first.weight, 2))") : "")
+            case .bodyweight, .hold: return "\(sets.count)×\(r)" + (first.weight > 0 ? LF(" · +{0} кг", "\(fmt(first.weight, 2))") : (mode == .bodyweight ? L(" · свой вес") : ""))
             }
         }
         return sets.map { short($0, mode) }.joined(separator: ", ")
@@ -76,7 +76,7 @@ enum SetFormat {
         switch mode {
         case .weighted:
             let top = sets.map(\.weight).max() ?? 0
-            return top > 0 ? LF("до {0} кг", "\(fmt(top, 1))") : nil
+            return top > 0 ? LF("до {0} кг", "\(fmt(top, 2))") : nil
         case .bodyweight:
             let r = sets.reduce(0) { $0 + $1.reps }
             return r > 0 ? LF("{0} раз", "\(fmt(r))") : nil

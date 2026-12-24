@@ -120,14 +120,18 @@ struct MainTabs: View {
             if #available(iOS 26, *) { glassTabs } else { classicTabs }
         }
         .fullScreenCover(isPresented: $session.showScreen) { WorkoutSessionView().environmentObject(store) }
-        .sheet(isPresented: Binding(get: { session.hasResults && !session.showScreen }, set: { if !$0 { session.newRecords = []; session.rankUps = [] } })) {
-            RecordsSheet(records: session.newRecords, rankUps: session.rankUps)
+        .sheet(isPresented: Binding(get: { session.hasResults && !session.showScreen }, set: { if !$0 { session.clearResults() } })) {
+            if let w = session.summary {
+                WorkoutSummarySheet(workout: w, records: session.newRecords, rankUps: session.rankUps).environmentObject(store)
+            } else {
+                RecordsSheet(records: session.newRecords, rankUps: session.rankUps)
+            }
         }
         .fullScreenCover(isPresented: $nav.showCoach) { CoachView().environmentObject(store) }
         .onChange(of: store.db.workouts) { _ in
             // edited a saved workout (more sets, other weight, deleted one) → the rank may move either way
             let ch = RankWatcher.shared.check(store)
-            if !ch.isEmpty && !session.showScreen && session.newRecords.isEmpty { session.rankUps = ch }
+            if !ch.isEmpty && !session.showScreen && (session.newRecords.isEmpty || session.summary != nil) { session.rankUps = ch }
         }
         .onAppear {
             RankWatcher.shared.prime(store)

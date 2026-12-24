@@ -516,7 +516,7 @@ func fmt(_ v: Double, _ digits: Int = 0) -> String {
 
 func fmtPlain(_ v: Double) -> String {
     if v == v.rounded() { return String(Int(v)) }
-    return String(format: "%.1f", v).replacingOccurrences(of: ".", with: ",")
+    return String(format: abs(v * 10 - (v * 10).rounded()) < 0.001 ? "%.1f" : "%.2f", v).replacingOccurrences(of: ".", with: ",")
 }
 
 func hideKeyboard() {

@@ -142,8 +142,8 @@ enum Ranks {
                 guard let (_, l) = Standards.lift(for: name) else { continue }
                 let v: Double
                 // weighted pull-ups / dips count as the clean reps they are worth
-                if l.unit == "reps" { v = ex.sets.map { Strength.cleanRepsEquivalent(reps: $0.reps, extra: $0.weight, bodyWeight: bw) }.max() ?? 0 }
-                else { v = Strength.bestE1RM(ex.sets) ?? 0 }
+                if l.unit == "reps" { v = ex.sets.working.map { Strength.cleanRepsEquivalent(reps: $0.reps, extra: $0.weight, bodyWeight: bw) }.max() ?? 0 }
+                else { v = Strength.bestE1RM(ex.sets.working) ?? 0 }
                 if v > (out[name]?.0 ?? 0) { out[name] = (v, w.date) }
             }
         }

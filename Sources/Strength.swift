@@ -68,7 +68,7 @@ enum Strength {
         var b = Bests()
         for w in workouts where w.id != id {
             for ex in w.exercises where Lang.canon(ex.name).lowercased().trimmingCharacters(in: .whitespaces) == key {
-                for s in ex.sets { add(s, mode, &b) }
+                for s in ex.sets.working { add(s, mode, &b) }
             }
         }
         return b
@@ -95,7 +95,7 @@ enum Strength {
             let mode = SetMode.of(ex.name, custom: custom)
             let old = bests(ex.name, in: earlier, custom: custom)
             var now = Bests()
-            for s in ex.sets { add(s, mode, &now) }
+            for s in ex.sets.working { add(s, mode, &now) }
             switch mode {
             case .weighted:
                 if old.weight > 0, now.weight > old.weight {

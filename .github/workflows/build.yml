@@ -17,7 +17,7 @@ jobs:
           [ -n "$X" ] && sudo xcode-select -s "$X"
           xcodebuild -version
       - name: Calorie tests
-        run: swiftc -O Sources/Kcal.swift Tests/main.swift -o /tmp/kcaltest && /tmp/kcaltest Resources/kcal.json Tests/kcal_cases.json
+        run: swiftc -O Sources/Kcal.swift Sources/TrainLogic.swift Tests/main.swift -o /tmp/kcaltest && /tmp/kcaltest Resources/kcal.json Tests/kcal_cases.json
       - name: Install XcodeGen
         run: brew install xcodegen
       - name: Generate project

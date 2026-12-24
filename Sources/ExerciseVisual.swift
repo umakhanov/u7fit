@@ -458,6 +458,7 @@ struct ExerciseInfoSheet: View {
                             Text(g.title).font(F.sub).foregroundStyle(Theme.text2)
                         }
                     }
+                    ExerciseProgressCard(name: name)
                     ExerciseHistoryCard(name: name)
                     Card {
                         VStack(alignment: .leading, spacing: 10) {

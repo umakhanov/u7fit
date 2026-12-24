@@ -244,7 +244,7 @@ enum SetCheck {
         var out: [SetIssue] = []
         let top = sets.map(\.weight).max() ?? 0, limit = maxWeight(name, mode)
         if top > limit {
-            out.append(.init(kind: .wrong, text: LF("{0} кг здесь не бывает — проверь вес. Для этого упражнения можно до {1} кг.", fmt(top, 1), fmt(limit))))
+            out.append(.init(kind: .wrong, text: LF("{0} кг здесь не бывает — проверь вес. Для этого упражнения можно до {1} кг.", fmt(top, 2), fmt(limit))))
         }
         let reps = sets.map(\.reps).max() ?? 0
         if reps > maxReps(mode) {
@@ -256,7 +256,7 @@ enum SetCheck {
         let ids = Set(sets.map(\.id))
         let before = store.history(for: name).filter { h in !h.sets.contains { ids.contains($0.id) } }.flatMap(\.sets).map(\.weight).max() ?? 0
         if top <= limit, before > 0, top > before * 1.5, top - before >= 15 {
-            out.append(.init(kind: .ask, text: LF("Точно {0} кг? В прошлый раз было {1} кг.", fmt(top, 1), fmt(before, 1))))
+            out.append(.init(kind: .ask, text: LF("Точно {0} кг? В прошлый раз было {1} кг.", fmt(top, 2), fmt(before, 2))))
         }
         if mode == .weighted, usesBarbell(name), sets.contains(where: { $0.weight == 0 && $0.reps > 0 }) {
             out.append(.init(kind: .hint, text: L("Вес пустой. Гриф тоже считается: олимпийский весит 20 кг.")))
