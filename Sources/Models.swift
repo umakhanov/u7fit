@@ -289,26 +289,18 @@ struct ScannedProduct: Codable, Hashable, Identifiable {
     var quantity: String? = nil
     var source: String? = nil
     var complete: Bool? = nil
+    var fixed: String? = nil        // "kj" — the server turned kilojoules into kilocalories
 
     var displayName: String {
         let n = (name ?? "").trimmingCharacters(in: .whitespaces)
         return n.isEmpty ? LF("Товар {0}", "\(code)") : n
     }
 
-    /// Weight of the whole pack parsed from "500 g", "0,5 кг", "330 ml", "1 l".
-    var packGrams: Double? {
-        guard let q = quantity?.lowercased().replacingOccurrences(of: ",", with: ".") else { return nil }
-        guard let r = q.range(of: #"(\d+(\.\d+)?)\s*(kg|кг|g|г|гр|ml|мл|l|л|cl)\b"#, options: .regularExpression) else { return nil }
-        let part = String(q[r])
-        guard let numRange = part.range(of: #"\d+(\.\d+)?"#, options: .regularExpression),
-              let value = Double(part[numRange]) else { return nil }
-        let unit = part[numRange.upperBound...].trimmingCharacters(in: .whitespaces)
-        switch unit {
-        case "kg", L("кг"), "l", L("л"): return value * 1000
-        case "cl": return value * 10
-        default: return value
-        }
-    }
+    /// Weight of the whole pack: "500 g", "0,5 кг", "6 x 330 ml", "12 oz".
+    var packGrams: Double? { let g = FoodCheck.pack(quantity).grams; return g > 0 ? g : nil }
+    /// Sold by volume — show ml instead of grams.
+    var isLiquid: Bool { FoodCheck.pack(quantity).ml }
+    var unit: String { isLiquid ? L("мл") : L("г") }
 
     var asFoodItem: FoodItem {
         FoodItem(name: displayName, kcal: kcal ?? 0, protein: protein ?? 0, fat: fat ?? 0, carbs: carbs ?? 0,

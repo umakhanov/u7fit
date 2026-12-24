@@ -11,6 +11,7 @@ struct FoodView: View {
     @State private var showScanner = false
     @State private var showAI = false
     @State private var showDetails = false
+    @State private var showNorm = false
     @State private var deleted: FoodEntry? = nil
     @State private var toastToken = UUID()
 
@@ -29,6 +30,7 @@ struct FoodView: View {
                     if Calendar.current.isDateInToday(date) {
                         NextMealCard(date: date, onScan: { showScanner = true }, onAdd: { addMeal = MealType.byTime() })
                     }
+                    dayAsYesterday
                     VStack(spacing: 12) {
                         ForEach(MealType.allCases) { meal in
                             MealCard(meal: meal, date: date,
@@ -69,6 +71,7 @@ struct FoodView: View {
             .sheet(item: $editing) { e in
                 EntryEditSheet(entry: e) { delete(e) }.environmentObject(store)
             }
+            .sheet(isPresented: $showNorm) { NormSheet(date: date).environmentObject(store) }
             .fullScreenCover(isPresented: $showScanner) {
                 ScanFlowView(date: date, meal: MealType.byTime()) { showScanner = false }
                     .environmentObject(store)
@@ -90,6 +93,29 @@ struct FoodView: View {
         toastToken = token
         DispatchQueue.main.asyncAfter(deadline: .now() + 4) {
             if toastToken == token { withAnimation { deleted = nil } }
+        }
+    }
+
+    /// One tap to log everything eaten yesterday, while today is still empty.
+    @ViewBuilder private var dayAsYesterday: some View {
+        let prev = date.adding(days: -1)
+        let items = store.entries(on: date).isEmpty ? store.entries(on: prev) : []
+        if !items.isEmpty {
+            Button {
+                haptic(.medium)
+                withAnimation(Motion.snappy) { for m in MealType.allCases { store.copyMeal(m, from: prev, to: date) } }
+            } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "arrow.counterclockwise").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.accent)
+                    Text(L("Весь день как вчера")).font(F.headline).foregroundStyle(Theme.text)
+                    Spacer()
+                    Text(LF("{0} ккал", fmt(items.reduce(0) { $0 + $1.kcal }))).font(F.sub).foregroundStyle(Theme.text2)
+                }
+                .padding(.horizontal, S.m).frame(minHeight: 54)
+                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Theme.card))
+                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Theme.stroke))
+            }
+            .buttonStyle(PressStyle())
         }
     }
 
@@ -130,14 +156,20 @@ struct FoodView: View {
                     VStack(alignment: .leading, spacing: 12) {
                         foodStat(L("Съедено"), t.kcal, Theme.text)
                         foodStat(L("Сожжено"), burned, Theme.kcal)
-                        foodStat(L("Норма"), goal, Theme.text2)
+                        foodStat(L("Можно всего"), store.allowance(on: date), Theme.text2)
                     }
                     Spacer(minLength: 0)
                 }
-                if let note = store.burnedNote(on: date) {
-                    Text(note)
-                        .font(F.caption).foregroundStyle(Theme.text3).fixedSize(horizontal: false, vertical: true)
+                Button { haptic(); showNorm = true } label: {
+                    HStack {
+                        Text(store.bonus(on: date) > 0 ? LF("{0} норма + {1} за активность", fmt(goal), fmt(store.bonus(on: date))) : LF("{0} норма", fmt(goal)))
+                            .font(F.sub).foregroundStyle(Theme.text2)
+                        Spacer()
+                        Text(L("Почему столько")).font(F.sub.weight(.semibold)).foregroundStyle(Theme.accent)
+                    }
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
                 HStack(spacing: S.m) {
                     MacroBar(title: L("Белки"), value: t.protein, goal: store.proteinGoal, color: Theme.protein)
                     MacroBar(title: L("Жиры"), value: t.fat, goal: store.fatGoal, color: Theme.fat)
@@ -275,7 +307,7 @@ struct MealCard: View {
                 ForEach(items) { e in
                     RowDivider()
                     SwipeToDelete(onDelete: { onDelete(e) }) {
-                        FoodRow(entry: e)
+                        FoodRow(entry: e, onExact: { onOpen(e) })
                             .contentShape(Rectangle())
                             .onTapGesture { onOpen(e) }
                     }
@@ -332,6 +364,7 @@ struct MealCard: View {
 /// One eaten item: name and grams on the left, kcal on the right.
 struct FoodRow: View {
     var entry: FoodEntry
+    var onExact: (() -> Void)? = nil
     var body: some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
@@ -341,8 +374,11 @@ struct FoodRow: View {
                     }
                     Text(entry.name).font(F.body.weight(.medium)).foregroundStyle(Theme.text).lineLimit(1)
                 }
-                Text(LF("{0} г · Б {1} · Ж {2} · У {3}", "\(fmt(entry.grams))", "\(fmt(entry.protein, 1))", "\(fmt(entry.fat, 1))", "\(fmt(entry.carbs, 1))"))
-                    .font(F.caption).foregroundStyle(Theme.text3).lineLimit(1)
+                HStack(spacing: 7) {
+                    if let onExact { GramsMenu(entry: entry, onExact: onExact) } else { Text(LF("{0} г", fmt(entry.grams, 1))).font(F.caption).foregroundStyle(Theme.text3) }
+                    Text(LF("Б {0} · Ж {1} · У {2}", fmt(entry.protein, 1), fmt(entry.fat, 1), fmt(entry.carbs, 1)))
+                        .font(F.caption).foregroundStyle(Theme.text3).lineLimit(1)
+                }
             }
             Spacer(minLength: 8)
             Text(fmt(entry.kcal)).font(F.number(16)).foregroundStyle(Theme.text)
@@ -640,7 +676,7 @@ struct AddFoodSheet: View {
                             }
                         }
                     }
-                    if !library.isEmpty { items(L("Мои блюда"), library, mine: true) }
+                    if !library.isEmpty { items(L("Избранное и мои блюда"), library, mine: true) }
                     if !recent.isEmpty { items(L("Недавние"), recent) }
                     if !presets.isEmpty { items(L("База продуктов"), presets) }
                     if !query.isEmpty && library.isEmpty && presets.isEmpty && scanned.isEmpty {
@@ -761,6 +797,20 @@ struct AddFoodSheet: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    if !mine {
+                        let fav = store.db.library.contains { $0.name.lowercased() == item.name.lowercased() }
+                        Button {
+                            haptic()
+                            withAnimation(Motion.snappy) {
+                                if fav { store.db.library.removeAll { $0.name.lowercased() == item.name.lowercased() } } else { store.saveToLibrary(item) }
+                            }
+                        } label: {
+                            Image(systemName: fav ? "heart.fill" : "heart").font(.system(size: 18)).foregroundStyle(fav ? Theme.bad : Theme.text3)
+                                .frame(width: 32, height: 36).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(fav ? L("Убрать из избранного") : L("В избранное"))
+                    }
                     Button {
                         guard !added.contains(item.id) else { return }
                         store.addFood(item, grams: item.defaultGrams, meal: meal, day: date)
@@ -918,6 +968,8 @@ struct CustomFoodView: View {
                     .foregroundStyle(Theme.accent)
                     .padding(.horizontal, 4)
                 }
+
+                FoodWarning(kcal: kcal, protein: protein, fat: fat, carbs: carbs, fiber: fiber, scale: perPortion ? grams / 100 : 1) { kcal = $0 }
 
                 NutritionHero(kcal: kcal * factor, protein: protein * factor, fat: fat * factor, carbs: carbs * factor)
 

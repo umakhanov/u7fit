@@ -114,7 +114,7 @@ struct ProductImage: View {
 
 struct ProductView: View {
     @EnvironmentObject var store: Store
-    var product: ScannedProduct
+    @State var product: ScannedProduct
     @Binding var meal: MealType
     var date: Date
     var onDone: () -> Void
@@ -144,6 +144,11 @@ struct ProductView: View {
             VStack(spacing: 14) {
                 header
                 portionCard
+                if product.fixed == "kj" {
+                    Label(L("В базе были килоджоули — пересчитаны в килокалории."), systemImage: "checkmark.circle.fill").font(F.caption).foregroundStyle(Theme.good)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                FoodWarning(kcal: product.kcal ?? 0, protein: product.protein ?? 0, fat: product.fat ?? 0, carbs: product.carbs ?? 0, fiber: product.fiber ?? 0) { product.kcal = $0 }
                 if let warn = warnings, !warn.isEmpty { warningsRow(warn) }
                 nutritionTable
                 if (product.nutriscore ?? "").isEmpty == false || (product.nova ?? 0) > 0 { scoresCard }
@@ -224,9 +229,9 @@ struct ProductView: View {
 
                 // 1. Unit
                 HStack(spacing: 8) {
-                    unitChip(.pack, title: L("Упаковка"), sub: packGrams > 0 ? LF("{0} г", "\(fmt(packGrams))") : L("указать вес"))
+                    unitChip(.pack, title: L("Упаковка"), sub: packGrams > 0 ? fmt(packGrams) + " " + product.unit : L("указать вес"))
                     if let sv = product.serving, sv > 0 {
-                        unitChip(.serving, title: L("Порция"), sub: LF("{0} г", "\(fmt(sv))"))
+                        unitChip(.serving, title: L("Порция"), sub: fmt(sv) + " " + product.unit)
                     }
                     unitChip(.grams, title: L("Свой вес"), sub: L("в граммах"))
                 }
@@ -268,9 +273,9 @@ struct ProductView: View {
                 // 3. Result
                 HStack(alignment: .lastTextBaseline) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(count == 1 ? L("Итого") : LF("{0} × {1} г", "\(fmt(count, 1))", "\(fmt(unitGrams))"))
+                        Text(count == 1 ? L("Итого") : fmt(count, 1) + " × " + fmt(unitGrams) + " " + product.unit)
                             .font(.caption).foregroundStyle(Theme.text2)
-                        Text(LF("{0} г", "\(fmt(grams))")).font(.title3.weight(.heavy))
+                        Text(fmt(grams) + " " + product.unit).font(.title3.weight(.heavy))
                     }
                     Spacer()
                     VStack(alignment: .trailing, spacing: 0) {
@@ -557,6 +562,7 @@ struct ManualBarcodeView: View {
                 FieldRow(title: L("   сахар"), value: $sugar, unit: L("г"))
                 FieldRow(title: L("Клетчатка"), value: $fiber, unit: L("г"))
                 FieldRow(title: L("Соль"), value: $salt, unit: L("г"))
+                FoodWarning(kcal: kcal, protein: protein, fat: fat, carbs: carbs, fiber: fiber) { kcal = $0 }
                 if kcal == 0 && (protein + fat + carbs) > 0 {
                     Button(L("Посчитать калории из БЖУ")) { kcal = (protein * 4 + fat * 9 + carbs * 4).rounded() }
                         .font(.subheadline)

@@ -47,6 +47,18 @@ ok("plates 100", p1.side == [25, 15] && p1.left == 0)
 ok("plates 62.5", TrainLogic.plates(total: 62.5, bar: 20).side == [20, 1.25])
 ok("plates left", abs(TrainLogic.plates(total: 61, bar: 20).left - 1) < 0.01)
 ok("lighter than the bar", TrainLogic.plates(total: 10, bar: 20).left < 0)
+// ---- pack sizes and label checks (shared with the website and the server)
+if a.count > 3, let o = try JSONSerialization.jsonObject(with: Data(contentsOf: URL(fileURLWithPath: a[3]))) as? [String: [[Any]]] {
+    func d(_ x: Any) -> Double { (x as? NSNumber)?.doubleValue ?? 0 }
+    for r in o["pack"] ?? [] {
+        let v = FoodCheck.pack(r[0] as? String)
+        ok("pack \(r[0]) \(v)", abs(v.grams - d(r[1])) < 0.11 && v.ml == (d(r[2]) == 1))
+    }
+    for r in o["food"] ?? [] {
+        let v = FoodCheck.check(kcal: d(r[0]), protein: d(r[1]), fat: d(r[2]), carbs: d(r[3]), fiber: d(r[4]))
+        ok("food \(r) \(String(describing: v))", v?.kind.rawValue == (r[5] as? String) && (v?.fix ?? 0) == d(r[6]))
+    }
+}
 print("logic: \(logic) checks")
 print("kcal: \(f.cases.count + f.names.count) checks, \(bad) failed")
 exit(bad == 0 ? 0 : 1)
