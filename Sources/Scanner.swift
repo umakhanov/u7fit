@@ -189,7 +189,8 @@ final class ScannerVC: UIViewController, AVCaptureMetadataOutputObjectsDelegate 
     }
 
     func setTorch(_ on: Bool) {
-        guard let device, device.hasTorch, device.isTorchAvailable else { return }
+        guard let device, device.hasTorch else { return }
+        if on && (paused || !device.isTorchAvailable) { return }
         if (device.torchMode == .on) == on { return }
         do {
             try device.lockForConfiguration()
@@ -208,6 +209,7 @@ final class ScannerVC: UIViewController, AVCaptureMetadataOutputObjectsDelegate 
             if lastCode == gtin { return }
             lastCode = gtin
             paused = true
+            setTorch(false)
             onCode?(gtin)
             return
         }
@@ -229,9 +231,11 @@ struct CameraScanner: UIViewControllerRepresentable {
     func updateUIViewController(_ vc: ScannerVC, context: Context) {
         vc.onCode = onCode
         vc.paused = paused
-        vc.setTorch(torch)
+        vc.setTorch(torch && !paused)
         vc.setZoom(zoom)
     }
+
+    static func dismantleUIViewController(_ vc: ScannerVC, coordinator: ()) { vc.setTorch(false) }
 }
 
 // MARK: - Scan flow
@@ -253,6 +257,7 @@ struct ScanFlowView: View {
     @State private var phase: Phase = .scanning
     @State private var path: [ScanRoute] = []
     @State private var torch = false
+    @Environment(\.scenePhase) private var scenePhase
     @State private var zoom: CGFloat = 1
     @State private var laser = false
     @State private var flash = false
@@ -289,6 +294,10 @@ struct ScanFlowView: View {
                     ManualBarcodeView(code: code, partial: partial, meal: $meal, date: date) { onAdded() }
                 }
             }
+            // the light goes off as soon as scanning stops and stays off until it is switched on again
+            .onChange(of: paused) { p in if p { torch = false } }
+            .onChange(of: scenePhase) { p in if p != .active { torch = false } }
+            .onDisappear { torch = false }
             .onChange(of: path) { newValue in
                 if newValue.isEmpty { phase = .scanning }
             }
@@ -524,6 +533,7 @@ struct ScanFlowView: View {
             withAnimation { phase = .error(L("Не похоже на штрих-код товара")) }
             return
         }
+        torch = false
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         withAnimation(.easeOut(duration: 0.15)) { flash = true }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { flash = false }

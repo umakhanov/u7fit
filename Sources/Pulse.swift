@@ -131,7 +131,7 @@ extension Store {
                 let hr = Double(v), w = currentWeight, a = Double(age)
                 let gross = male ? (-55.0969 + 0.6309 * hr + 0.1988 * w + 0.2017 * a) / 4.184
                                  : (-20.4022 + 0.4472 * hr - 0.1263 * w + 0.074 * a) / 4.184
-                kcal += max(0, gross - restPerMin)
+                kcal += max(0, gross - restPerMin)      // same as hrMinuteKcal
             }
         }
         d.zones = zones

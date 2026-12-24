@@ -150,18 +150,18 @@ final class Store: ObservableObject {
     /// Workouts where the person typed time/kcal by hand are left alone.
     @MainActor
     func migrateKcalIfNeeded() {
-        guard !(db.flags ?? []).contains("kcal2") else { return }
+        guard !(db.flags ?? []).contains("kcal3") else { return }
         var list = db.workouts
         for i in list.indices {
             let w = list[i]
             guard w.manual != true, w.type == .strength || w.type == .other, w.setsCount > 0 else { continue }
             let minutes = w.timed == true ? w.durationMin : estimateMinutes(w.exercises)
             list[i].durationMin = minutes
-            list[i].calories = estimateCalories(type: w.type, minutes: minutes, exercises: w.exercises)
+            list[i].calories = estimateCalories(type: w.type, minutes: minutes, exercises: w.exercises, bodyWeight: weight(at: w.date))
             list[i].netKcal = true
         }
         db.workouts = list
-        db.flags = (db.flags ?? []) + ["kcal2"]
+        db.flags = (db.flags ?? []) + ["kcal3"]
     }
 
     private func schedulePush() {
@@ -694,29 +694,13 @@ final class Store: ObservableObject {
         db.workouts.filter { $0.date.isSameDay(day) }.sorted { $0.date < $1.date }
     }
 
-    /// Extra calories burned on top of normal life: workouts (net, without resting burn) + steps above the usual.
-    func burned(on day: Date) -> Double {
-        let w = workouts(on: day).reduce(0.0) { sum, x in
-            // workouts saved before 3.8 stored gross MET kcal — take the resting part out
-            let net = (x.manual == true || x.netKcal == true) ? x.calories : x.calories * max(0, x.type.met - 1) / x.type.met
-            return sum + net
-        }
-        // a pulse band worn most of the day measures activity better than steps and estimates
-        if let h = hrActiveKcal(on: day) { return max(h, w).rounded() }
-        // a watch or ring in Apple Health: its active energy, minus the everyday walking the lifestyle level already covers
-        if db.profile.countSteps != false, let a = db.activeKcal?[Store.dayKey.string(from: day)], a > 0 {
-            let everyday = db.profile.activity.baseSteps * currentWeight * 0.0004
-            return max(a - everyday, w).rounded()
-        }
-        return (w + (db.profile.countSteps != false ? stepsKcal(on: day) : 0)).rounded()
-    }
-
     /// Plain words under «Сожжено»: what was counted, and why few steps show 0.
     func burnedNote(on day: Date) -> String? {
         var parts: [String] = []
         let b = burned(on: day)
         if b > 0 {
-            parts.append(LF("Сожжено сверх обычного дня: {0} ккал, к норме добавлено {1} — расход всегда считается с запасом, поэтому не всё.", "\(fmt(b))", "\(fmt(bonus(on: day)))"))
+            if let split = burnSplit(on: day) { parts.append(LF("Сожжено ≈ {0} ккал: {1}.", fmt(b), split)) }
+            parts.append(LF("К норме добавлено {0} — расход считается с запасом, поэтому не всё.", fmt(bonus(on: day))))
         }
         if db.profile.countSteps != false, hrActiveKcal(on: day) == nil {
             let st = steps(on: day), base = db.profile.activity.baseSteps
@@ -805,80 +789,12 @@ final class Store: ObservableObject {
 
     func deleteWorkout(_ id: UUID) { db.workouts.removeAll { $0.id == id } }
 
-    /// Calories above resting.
-    /// Cardio, yoga, sports: MET × body weight × time.
-    /// Strength with sets: light activity between sets (2 MET above rest × time) plus the work itself —
-    /// every kilogram lifted per rep costs ≈0.0088 kcal (bar travel ~0.45 m at ~12% muscle efficiency,
-    /// including the anaerobic part and recovery breathing; lab studies show total cost rises in a
-    /// straight line with work done). Bodyweight moves count the share of body weight you lift.
-    func estimateCalories(type: WorkoutType, minutes: Double, exercises: [ExerciseEntry] = []) -> Double {
-        let bw = currentWeight
-        let hasSets = exercises.contains { !$0.sets.isEmpty }
-        guard hasSets, type == .strength || type == .other else {
-            return (max(0, type.met - 1) * bw * minutes / 60).rounded()
-        }
-        let custom = db.customExercises ?? []
-        let base = 2.0 * bw * minutes / 60
-        let work = exercises.reduce(0.0) { $0 + Store.workKcal($1, bodyWeight: bw, custom: custom) }
-        return (base + work).rounded()
-    }
-
-    static let kcalPerKgRep = 0.0088
-
-    static func workKcal(_ ex: ExerciseEntry, bodyWeight bw: Double, custom: [LibExercise] = []) -> Double {
-        let mode = SetMode.of(ex.name, custom: custom)
-        let rom = rangeFactor(ex.name)
-        let share = bodyShare(ex.name)
-        let hands: Double = mode == .weighted && SetMode.dumbbellPair(ex.name) ? 2 : 1   // weight field = one dumbbell
-        return ex.sets.reduce(0.0) { sum, s in
-            let reps = min(max(s.reps, 0), 100)
-            switch mode {
-            case .weighted:
-                return sum + min(max(s.weight, 0), 400) * hands * reps * kcalPerKgRep * rom
-            case .bodyweight:
-                return sum + (bw * share + min(max(s.weight, 0), 200)) * reps * kcalPerKgRep * rom
-            case .hold:
-                // holding still costs about half of moving the same load; ~3 s ≈ one rep
-                return sum + (bw * 0.6 + min(max(s.weight, 0), 200)) * (min(reps, 600) / 3) * kcalPerKgRep * 0.5
-            }
-        }
-    }
-
-    /// How far the weight travels compared with a typical lift.
-    static func rangeFactor(_ name: String) -> Double {
-        let n = name.lowercased()
-        if [L("носк"), L("шраг"), L("запяст"), L("удержан")].contains(where: { n.contains($0) }) { return 0.3 }
-        if [L("присед"), L("станов"), L("жим ног"), L("выпад"), L("румын"), L("трастер"), L("мах гир"), L("махи гир"), L("выход"), L("прыж"), L("берпи")].contains(where: { n.contains($0) }) { return 1.2 }
-        return 1.0
-    }
-
-    /// Share of body weight actually lifted in bodyweight moves.
-    static func bodyShare(_ name: String) -> Double {
-        let n = name.lowercased()
-        func has(_ k: [String]) -> Bool { k.contains { n.contains($0) } }
-        if has([L("подъём ног"), L("подъем ног"), L("колен"), L("скруч"), L("пресс"), L("ножниц"), L("велосипед"), L("складной"), L("дворник"), L("уголок"), L("мёртв"), L("мертв"), L("подъём корпуса"), L("подъем корпуса"), L("супермен")]) { return 0.3 }
-        if has([L("отжим")]) {
-            if has([L("колен"), L("упором на скамью"), L("от скамьи")]) { return 0.5 }
-            if has([L("стойке"), L("стойка")]) { return 0.95 }
-            if has([L("брусь"), L("турник"), L("корейск")]) { return 0.9 }
-            if has([L("возвыш")]) { return 0.75 }
-            return 0.65
-        }
-        if has([L("подтяг")]) { return has([L("австрал"), L("резинк"), L("негатив"), L("гравитрон")]) ? 0.6 : 0.95 }
-        if has([L("выход"), L("переворот"), L("разгибом"), L("солнышко"), L("лазан")]) { return 1.0 }
-        if has([L("брусья")]) { return 0.9 }
-        if has([L("присед"), L("выпад"), L("пистолет"), L("зашаг"), L("сплит")]) { return 0.75 }
-        if has([L("мост"), L("подъём таза"), L("подъем таза"), L("гидрант"), L("махи ног")]) { return 0.5 }
-        if has([L("носк")]) { return 0.9 }
-        if has([L("прыж"), L("берпи"), L("выпрыг"), L("скалолаз"), L("джампинг"), L("звёздн"), L("звездн")]) { return 0.8 }
-        return 0.5
-    }
-
     /// Real time of a set-based workout: ~2 min per set (work + rest) plus 5 min warm-up.
     func estimateMinutes(_ exercises: [ExerciseEntry]) -> Double {
         let sets = exercises.reduce(0) { $0 + $1.sets.count }
         guard sets > 0 else { return 0 }
-        return Double(sets) * 2 + 5
+        let t = KcalEngine.shared.t
+        return Double(sets) * t.setMin + t.warmMin
     }
 
     /// Looks like the old default (60 min regardless of sets) — worth recalculating.

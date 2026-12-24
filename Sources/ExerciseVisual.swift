@@ -586,6 +586,7 @@ struct ExerciseLogSheet: View {
     @State private var sets: [WorkoutSet] = []
     @State private var saved = false
     @State private var loaded = false
+    @State private var question: String? = nil
 
     private var group: MuscleGroup? { ExerciseLibrary.group(for: name, custom: store.db.customExercises ?? []) }
     private var mode: SetMode { SetMode.of(name, custom: store.db.customExercises ?? []) }
@@ -634,7 +635,7 @@ struct ExerciseLogSheet: View {
                                         .frame(width: 24, height: 24)
                                         .background(Circle().fill(Theme.card2))
                                     SetFields(mode: mode, set: $s, bodyWeight: store.currentWeight,
-                                              wholeBody: SetMode.liftsWholeBody(name), repsWidth: 66, weightWidth: 78, vPad: 8)
+                                              wholeBody: SetMode.liftsWholeBody(name), repsWidth: 66, weightWidth: 78, vPad: 8, name: name)
                                     Spacer(minLength: 0)
                                     Button {
                                         let id = s.id
@@ -654,6 +655,13 @@ struct ExerciseLogSheet: View {
                                 Label(L("Подход"), systemImage: "plus").font(F.sub.weight(.semibold)).foregroundStyle(Theme.accent)
                             }
                             .buttonStyle(.plain)
+                            SetIssuesView(name: name, sets: $sets)
+                            HStack {
+                                Text(L("Работа в упражнении")).font(F.caption).foregroundStyle(Theme.text3)
+                                Spacer()
+                                Text(LF("≈ {0} ккал", fmt(store.exerciseKcal(ExerciseEntry(name: name, sets: sets))))).font(F.number(15)).foregroundStyle(Theme.kcal)
+                                    .contentTransition(.numericText())
+                            }
                             SetModeHint(mode: mode, bodyWeight: store.currentWeight, hasWeighIn: !store.sortedWeights.isEmpty)
                             DumbbellHint(name: name, mode: mode)
                         }
@@ -666,13 +674,19 @@ struct ExerciseLogSheet: View {
             .background(AppBackground())
             .safeAreaInset(edge: .bottom) {
                 PrimaryButton(title: saved ? L("Записано") : L("Записать в тренировку"), icon: saved ? "checkmark" : "plus",
-                              enabled: !saved && sets.contains { $0.reps > 0 || $0.weight > 0 }) { save() }
+                              enabled: !saved && sets.contains { $0.reps > 0 || $0.weight > 0 } && !SetCheck.wrong([ExerciseEntry(name: name, sets: sets)], store: store)) {
+                    if let q = SetCheck.question([ExerciseEntry(name: name, sets: sets)], store: store) { question = q } else { save() }
+                }
                     .padding(.horizontal, S.page).padding(.vertical, S.s)
                     .background(Theme.bg)
             }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("Закрыть")) { dismiss() } } }
             .keyboardDoneButton()
+            .alert(L("Проверь вес"), isPresented: Binding(get: { question != nil }, set: { if !$0 { question = nil } })) {
+                Button(L("Да, верно")) { save() }
+                Button(L("Исправить"), role: .cancel) {}
+            } message: { Text(question ?? "") }
             .onAppear(perform: prefill)
         }
         .presentationDetents([.large])

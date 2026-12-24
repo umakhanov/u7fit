@@ -275,6 +275,8 @@ struct WorkoutSessionView: View {
     @EnvironmentObject var store: Store
     @State private var confirmFinish = false
     @State private var editing: EditIndex? = nil
+    @State private var question: String? = nil
+    @State private var asked: Set<UUID> = []
     struct EditIndex: Identifiable { let id: Int }
 
     var body: some View {
@@ -305,6 +307,13 @@ struct WorkoutSessionView: View {
                 }
             }
             .sheet(item: $editing) { e in SessionExerciseSheet(index: e.id).environmentObject(store) }
+            .alert(L("Проверь вес"), isPresented: Binding(get: { question != nil }, set: { if !$0 { question = nil } })) {
+                Button(L("Да, верно")) {
+                    if let id = session.current?.id { asked.insert(id) }
+                    withAnimation(.spring()) { session.completeSet() }
+                }
+                Button(L("Исправить"), role: .cancel) {}
+            } message: { Text(question ?? "") }
             .confirmationDialog(L("Завершить тренировку?"), isPresented: $confirmFinish, titleVisibility: .visible) {
                 Button(L("Сохранить и завершить")) { session.finish(save: true) }
                 Button(L("Завершить без сохранения"), role: .destructive) { session.finish(save: false) }
@@ -357,8 +366,12 @@ struct WorkoutSessionView: View {
                                      zeroText: mode == .weighted ? nil : L("свой вес")) { session.updateCurrentSet(weight: $0) }
                     }
                     setInfo(ex, set)
+                    SetIssuesView(name: ex.name, sets: Binding(get: { [session.currentSet ?? set] }, set: { if let s = $0.first { session.updateCurrentSet(reps: s.reps, weight: s.weight) } }))
                 }
                 Button {
+                    let one = [ExerciseEntry(name: ex.name, sets: [set])]
+                    if SetCheck.wrong(one, store: store) { UINotificationFeedbackGenerator().notificationOccurred(.error); return }
+                    if let q = SetCheck.question(one, store: store), !asked.contains(ex.id) { question = q; return }
                     haptic(.heavy)
                     withAnimation(.spring()) { session.completeSet() }
                 } label: {
@@ -529,7 +542,7 @@ struct SessionExerciseSheet: View {
             .background(AppBackground())
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(L("Готово")) { session.persist(); dismiss() }.fontWeight(.semibold) }
+                ToolbarItem(placement: .cancellationAction) { Button(L("Готово")) { session.persist(); dismiss() }.fontWeight(.semibold).disabled(wrong) }
             }
             .keyboardDoneButton()
             .sheet(isPresented: $showInfo) {
@@ -539,6 +552,7 @@ struct SessionExerciseSheet: View {
             }
             .onDisappear { session.persist() }
         }
+        .interactiveDismissDisabled(wrong)
         .presentationDetents([.large])
         .preferredColorScheme(Theme.isDark ? .dark : .light)
     }
@@ -575,7 +589,7 @@ struct SessionExerciseSheet: View {
                             .buttonStyle(.plain)
                             .accessibilityLabel(done ? L("Отметить невыполненным") : L("Отметить выполненным"))
                             SetFields(mode: mode, set: binding(j), bodyWeight: store.currentWeight,
-                                      wholeBody: SetMode.liftsWholeBody(ex.name), repsWidth: 66, weightWidth: 78, vPad: 8)
+                                      wholeBody: SetMode.liftsWholeBody(ex.name), repsWidth: 66, weightWidth: 78, vPad: 8, name: ex.name)
                             Spacer(minLength: 0)
                             if ex.sets.count > 1 {
                                 Button { withAnimation(Motion.snappy) { session.removeSet(exercise: index, set: j) } } label: {
@@ -590,6 +604,7 @@ struct SessionExerciseSheet: View {
                         Label(L("Подход"), systemImage: "plus").font(F.sub.weight(.semibold)).foregroundStyle(Theme.accent)
                     }
                     .buttonStyle(.plain)
+                    SetIssuesView(name: ex.name, sets: setsBinding)
                     Text(L("Кружок слева — отметить подход сделанным или снять отметку."))
                         .font(F.caption).foregroundStyle(Theme.text3)
                     SetModeHint(mode: mode, bodyWeight: store.currentWeight, hasWeighIn: !store.sortedWeights.isEmpty)
@@ -606,6 +621,12 @@ struct SessionExerciseSheet: View {
         }
         .padding(S.page)
     }
+
+    private var setsBinding: Binding<[WorkoutSet]> {
+        Binding(get: { session.exercises.indices.contains(index) ? session.exercises[index].sets : [] },
+                set: { if session.exercises.indices.contains(index) { session.exercises[index].sets = $0 } })
+    }
+    private var wrong: Bool { session.exercises.indices.contains(index) && SetCheck.wrong([session.exercises[index]], store: store) }
 
     private func binding(_ j: Int) -> Binding<WorkoutSet> {
         Binding(

@@ -306,6 +306,10 @@ struct WorkoutDetailView: View {
                         .buttonStyle(PressStyle())
                     }
 
+                    if w.isSetBased && w.manual != true {
+                        Card { KcalBreakdown(exercises: w.exercises, minutes: w.durationMin, bodyWeight: store.weight(at: w.date)) }
+                    }
+
                     ForEach(w.exercises) { ex in
                         Card {
                             VStack(alignment: .leading, spacing: 10) {
@@ -314,8 +318,11 @@ struct WorkoutDetailView: View {
                                     Text(ex.name.loc).font(.headline)
                                     Spacer()
                                     let mode = SetMode.of(ex.name, custom: store.db.customExercises ?? [])
-                                    if let t = SetFormat.total(ex.sets, mode) {
-                                        Text(t).font(.caption.weight(.semibold)).foregroundStyle(Theme.accent)
+                                    VStack(alignment: .trailing, spacing: 2) {
+                                        if let t = SetFormat.total(ex.sets, mode) {
+                                            Text(t).font(.caption.weight(.semibold)).foregroundStyle(Theme.accent)
+                                        }
+                                        Text(LF("≈ {0} ккал", fmt(store.exerciseKcal(ex, bodyWeight: store.weight(at: w.date))))).font(F.caption).foregroundStyle(Theme.kcal)
                                     }
                                 }
                                 let mode = SetMode.of(ex.name, custom: store.db.customExercises ?? [])
@@ -465,7 +472,9 @@ struct EditWorkoutSheet: View {
     private var setsCount: Int { exercises.reduce(0) { $0 + $1.sets.count } }
     private var setBased: Bool { setsCount > 0 }
     private var minutes: Double { setBased && !timed && !manual ? store.estimateMinutes(exercises) : duration }
-    private var estimated: Double { store.estimateCalories(type: type, minutes: minutes, exercises: exercises) }
+    private var bodyWeight: Double { store.weight(at: date) }
+    private var estimated: Double { store.estimateCalories(type: type, minutes: minutes, exercises: exercises, bodyWeight: bodyWeight) }
+    @State private var question: String? = nil
 
     var body: some View {
         NavigationStack {
@@ -518,11 +527,19 @@ struct EditWorkoutSheet: View {
                                     .frame(width: 24, height: 24)
                                     .background(Circle().fill(Theme.card2))
                                 SetFields(mode: mode, set: $s, bodyWeight: store.currentWeight,
-                                          wholeBody: SetMode.liftsWholeBody(ex.name), vPad: 6)
+                                          wholeBody: SetMode.liftsWholeBody(ex.name), vPad: 6, name: ex.name)
                                 Spacer(minLength: 0)
                             }
                         }
                         .onDelete { ex.sets.remove(atOffsets: $0) }
+                        SetIssuesView(name: ex.name, sets: $ex.sets)
+                        if !ex.sets.isEmpty {
+                            HStack {
+                                Text(L("Работа в упражнении")).font(F.caption).foregroundStyle(Theme.text3)
+                                Spacer()
+                                Text(LF("≈ {0} ккал", fmt(store.exerciseKcal(ex, bodyWeight: bodyWeight)))).font(F.number(14)).foregroundStyle(Theme.kcal)
+                            }
+                        }
                         if mode != .weighted {
                             SetModeHint(mode: mode, bodyWeight: store.currentWeight, hasWeighIn: !store.sortedWeights.isEmpty)
                         }
@@ -597,6 +614,12 @@ struct EditWorkoutSheet: View {
                 }
 
                 Section {
+                    if manual && setBased && exercises != (workout?.exercises ?? []) {
+                        Button { haptic(); withAnimation { manual = false; timed = true } } label: {
+                            Label(LF("Подходы изменились. Пересчитать: ≈ {0} ккал", fmt(store.estimateCalories(type: type, minutes: duration, exercises: exercises, bodyWeight: bodyWeight))), systemImage: "arrow.triangle.2.circlepath")
+                                .font(F.sub.weight(.semibold)).foregroundStyle(Theme.accent)
+                        }
+                    }
                     if manual {
                         FieldRow(title: L("Время"), value: $duration, unit: L("мин"), integer: true)
                         FieldRow(title: L("Сожжено"), value: $calories, unit: L("ккал"), integer: true)
@@ -618,7 +641,7 @@ struct EditWorkoutSheet: View {
                     }
                 } footer: {
                     Text(setBased && !manual && !timed
-                         ? LF("Для силовых время не нужно: {0} {1} × ~2 мин с отдыхом + 5 мин разминки. Калории — по поднятым килограммам и твоему весу {2} кг: чем тяжелее и больше повторов, тем больше.", "\(setsCount)", "\(Workout.word(setsCount, L("подход"), L("подхода"), L("подходов")))", "\(fmt(store.currentWeight, 1))")
+                         ? LF("Для силовых время не нужно: {0} {1} × ~2 мин с отдыхом + 5 мин разминки. Калории — по весу, повторам, мышцам и твоему весу {2} кг.", "\(setsCount)", "\(Workout.word(setsCount, L("подход"), L("подхода"), L("подходов")))", "\(fmt(store.currentWeight, 1))")
                          : LF("Калории считаются по типу тренировки, времени и твоему весу {0} кг.", "\(fmt(store.currentWeight, 1))"))
                 }
                 .listRowBackground(Theme.card)
@@ -630,7 +653,8 @@ struct EditWorkoutSheet: View {
                 .listRowBackground(Theme.card)
 
                 Section {
-                    GradientButton(title: workout == nil ? L("Сохранить тренировку") : L("Сохранить изменения"), icon: "checkmark") { save() }
+                    GradientButton(title: workout == nil ? L("Сохранить тренировку") : L("Сохранить изменения"), icon: "checkmark") { trySave() }
+                        .disabled(SetCheck.wrong(exercises, store: store)).opacity(SetCheck.wrong(exercises, store: store) ? 0.45 : 1)
                         .listRowBackground(Color.clear)
                         .listRowInsets(EdgeInsets())
                 }
@@ -657,7 +681,15 @@ struct EditWorkoutSheet: View {
                 ExerciseInfoSheet(name: b.id, group: nil)
             }
             .onAppear(perform: load)
+            .alert(L("Проверь вес"), isPresented: Binding(get: { question != nil }, set: { if !$0 { question = nil } })) {
+                Button(L("Да, верно")) { save() }
+                Button(L("Исправить"), role: .cancel) {}
+            } message: { Text(question ?? "") }
         }
+    }
+
+    private func trySave() {
+        if exercises != (workout?.exercises ?? []), let q = SetCheck.question(exercises, store: store) { question = q } else { save() }
     }
 
     private func summaryRow(left: String, value: String) -> some View {

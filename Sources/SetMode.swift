@@ -10,29 +10,12 @@ import SwiftUI
 enum SetMode {
     case weighted, bodyweight, hold
 
-    private static let holds: Set<String> = [
-        "планка", "планка на локтях", "боковая планка", "стульчик у стены", "удержание блинов",
-        "вис на перекладине", "вис на одной руке", "вис на перекладине с активными лопатками",
-        "передний вис", "передний вис с поджатыми ногами", "задний вис",
-        "планш", "планш с поджатыми ногами", "человек-флаг",
-        "стойка на руках", "стойка на руках у стены",
-        "уголок (l-sit)", "уголок на брусьях", "уголок в висе"
-    ]
-
     static func of(_ name: String, custom: [LibExercise] = []) -> SetMode {
-        let n = Lang.canon(name).lowercased().trimmingCharacters(in: .whitespaces)
+        let n = Lang.canon(name).trimmingCharacters(in: .whitespaces)
         guard !n.isEmpty else { return .weighted }
-        if holds.contains(n) { return .hold }
-        if let e = (custom + ExerciseLibrary.all).first(where: { $0.name.lowercased() == n }) {
-            if e.place == .bar || e.place == .street { return .bodyweight }
-        }
-        // gym or typed by hand: recognise bodyweight moves by their name
-        if n.contains(L("гравитрон")) || n.contains(L("тренажёр")) || n.contains(L("тренажер")) { return .weighted }
-        let keys = [L("подтяг"), L("отжим"), L("брусья"), L("выход сил"), L("подъём перевор"), L("подъем перевор"),
-                    L("подъём ног в висе"), L("подъем ног в висе"), L("подъём коленей"), L("подъем коленей"), L("к перекладине")]
-        if keys.contains(where: { n.contains($0) }) { return .bodyweight }
-        if n.hasPrefix(L("вис ")) || (n.contains(L(" вис")) && !n.contains(L("в висе"))) { return .hold }
-        return .weighted
+        let m = KcalEngine.shared.info(n).mode
+        if m == .weighted, let e = custom.first(where: { $0.name.lowercased() == n.lowercased() }), e.place == .bar || e.place == .street { return .bodyweight }
+        return m == .weighted ? .weighted : (m == .bodyweight ? .bodyweight : .hold)
     }
 
     /// Moves where you lift (almost) your whole body — here the total load is worth showing.
@@ -45,11 +28,7 @@ enum SetMode {
 
     /// Exercises done with a dumbbell in each hand. The weight field is ONE dumbbell (as gyms and strength tables count it);
     /// calories and tonnage count both.
-    static func dumbbellPair(_ name: String) -> Bool {
-        let n = Lang.canon(name).lowercased()
-        if n.contains(L("одной рук")) || n.contains(L("французск")) || n.contains(L("на блоке")) { return false }
-        return n.contains(L("гантелями")) || n.contains(L("гантелей")) || n.hasPrefix(L("молотки"))
-    }
+    static func dumbbellPair(_ name: String) -> Bool { KcalEngine.shared.info(Lang.canon(name)).pair }
 
     var repsTitle: String { self == .hold ? L("сек") : L("раз") }
     var repsPlaceholder: String { self == .hold ? L("сек") : L("раз") }
@@ -135,19 +114,24 @@ struct SetFields: View {
     var repsWidth: CGFloat = 64
     var weightWidth: CGFloat = 76
     var vPad: CGFloat = 7
+    var name: String = ""
+
+    private var badReps: Bool { !SetCheck.repsOK(mode, set.reps) }
+    private var badWeight: Bool { !name.isEmpty && !SetCheck.weightOK(name, mode, set.weight) }
 
     var body: some View {
         HStack(spacing: 10) {
             DecimalField(placeholder: mode.repsPlaceholder, value: $set.reps, integer: true)
                 .multilineTextAlignment(.center)
                 .frame(width: repsWidth).padding(.vertical, vPad)
-                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.card2))
+                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(badReps ? Theme.bad.opacity(0.18) : Theme.card2))
+                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(badReps ? Theme.bad : .clear, lineWidth: 1.5))
             DecimalField(placeholder: mode.weightPlaceholder, value: $set.weight)
                 .multilineTextAlignment(.center)
                 .frame(width: weightWidth).padding(.vertical, vPad)
-                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(mode == .weighted ? Theme.card2 : Theme.card2.opacity(0.7)))
+                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(badWeight ? Theme.bad.opacity(0.18) : (mode == .weighted ? Theme.card2 : Theme.card2.opacity(0.7))))
                 .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(mode != .weighted && set.weight > 0 ? Theme.accent.opacity(0.5) : .clear, lineWidth: 1))
+                    .strokeBorder(badWeight ? Theme.bad : (mode != .weighted && set.weight > 0 ? Theme.accent.opacity(0.5) : .clear), lineWidth: badWeight ? 1.5 : 1))
             trailing
         }
     }
