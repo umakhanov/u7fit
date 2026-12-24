@@ -94,7 +94,11 @@ extension Store {
     func dayBurn(on day: Date) -> DayBurn {
         var out = DayBurn()
         let list = workouts(on: day), d = hrDay(day)
-        let acts = d?.acts ?? []
+        let withSteps = db.profile.countSteps != false
+        let active = withSteps ? db.activeKcal?[Store.activeDayKey(day)] ?? 0 : 0
+        // Apple Health first; straight from WHOOP only when the phone has nothing for the day — never both
+        let direct = (d?.acts ?? []).isEmpty && active == 0
+        let acts = direct ? whoopActs(on: day) : (d?.acts ?? [])
         var used = Set<Int>(), windows: [(Date, Date)] = [], matchedKcal = 0.0, allMatched = true
         for w in list {
             var kcal = netKcal(w)
@@ -112,8 +116,6 @@ extension Store {
             out.workout += kcal
         }
         out.workout = out.workout.rounded()
-        let withSteps = db.profile.countSteps != false
-
         // pulse recorded for hours: count it minute by minute, leaving the workout minutes to the workout
         if let h = hrActiveKcal(on: day) {
             let known = list.allSatisfy { $0.timed == true } || (allMatched && !list.isEmpty)
@@ -124,7 +126,8 @@ extension Store {
             return out
         }
         // the watch's own active energy
-        if withSteps, let a = db.activeKcal?[Store.activeDayKey(day)], a > 0 {
+        if active > 0 {
+            let a = active
             let sum = acts.reduce(0) { $0 + ($1.kcal ?? 0) }
             if sum > 0, a <= sum * 1.1 {
                 // WHOOP writes energy only for activities: what isn't ours is another activity; steps come from the phone
@@ -138,7 +141,14 @@ extension Store {
             out.overlapped = !list.isEmpty && !(allMatched && matchedKcal > 0)
             return out
         }
-        if withSteps { out.steps = stepsKcal(on: day) }
+        let steps = withSteps ? stepsKcal(on: day) : 0
+        if direct && !acts.isEmpty {   // WHOOP activities that aren't among our workouts
+            let other = acts.indices.filter { !used.contains($0) }.reduce(0) { $0 + (acts[$1].kcal ?? 0) }
+            if other > 0 && used.count < list.count { out.watch = max(other, steps).rounded(); out.overlapped = true }
+            else { out.watch = other.rounded(); out.steps = max(0, steps - other).rounded() }
+            return out
+        }
+        out.steps = steps
         return out
     }
 

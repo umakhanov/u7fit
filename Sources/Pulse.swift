@@ -737,6 +737,8 @@ struct BodyView: View {
     @EnvironmentObject var store: Store
     @ObservedObject var pulse = PulseManager.shared
     @ObservedObject var health = HealthManager.shared
+    @ObservedObject var whoop = WhoopStore.shared
+    @State private var showWhoop = false
     @State private var showConnect = false
     @State private var day = Date()
     @State private var showSleep = false
@@ -764,6 +766,8 @@ struct BodyView: View {
                         .buttonStyle(.plain)
                     }
                     BodyDayBar(day: $day)
+                    WhoopCard(day: today) { showWhoop = true }
+                    if whoop.connected { SectionLabel(title: L("Оценка Flante")) }
                     recoveryCard(today)
                     Button { haptic(); showSleep = true } label: { sleepCard(d) }.buttonStyle(.plain)
                     strainCard(today, d)
@@ -786,6 +790,7 @@ struct BodyView: View {
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $showConnect) { PulseSheet().environmentObject(store) }
             .sheet(isPresented: $showSleep) { SleepDetailSheet(day: day).environmentObject(store) }
+            .sheet(isPresented: $showWhoop) { WhoopSheet(day: day).environmentObject(store) }
             .onAppear { health.syncIfEnabled(store: store) }
         }
     }

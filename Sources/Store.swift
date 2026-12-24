@@ -72,7 +72,7 @@ final class Store: ObservableObject {
         set { defaults.set(newValue, forKey: "u7fit.dirty") }
     }
 
-    private func request(_ path: String, method: String = "GET", body: Data? = nil,
+    func request(_ path: String, method: String = "GET", body: Data? = nil,
                          timeout: TimeInterval = 20) async throws -> [String: Any] {
         var req = URLRequest(url: Store.api.appendingPathComponent(path))
         req.httpMethod = method
@@ -128,6 +128,7 @@ final class Store: ObservableObject {
         if dirty { await push() }
         _ = try? await request("logout", method: "POST", body: Data("{}".utf8))
         token = nil
+        WhoopStore.shared.signedOut()
         lastServerUpdated = 0
         dirty = false
         applyingRemote = true

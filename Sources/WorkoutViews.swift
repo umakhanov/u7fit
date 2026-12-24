@@ -309,6 +309,8 @@ struct WorkoutDetailView: View {
                         .buttonStyle(PressStyle())
                     }
 
+                    WhoopWorkoutLine(workout: w)
+
                     if w.isSetBased && w.manual != true {
                         Card { KcalBreakdown(exercises: w.exercises, minutes: w.durationMin, bodyWeight: store.weight(at: w.date)) }
                     }

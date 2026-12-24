@@ -11,6 +11,7 @@ struct AthleteView: View {
     @State private var avatarUploading = false
     @State private var feedLimit = 20
     @State private var showPulse = false
+    @State private var showWhoop = false
 
     var body: some View {
         NavigationStack {
@@ -20,7 +21,13 @@ struct AthleteView: View {
                         HeaderButton(icon: "gearshape.fill") { showSettings = true }
                     }
                     header
-                    Card { PulseSettingsRow { haptic(); showPulse = true } }
+                    Card {
+                        VStack(spacing: 14) {
+                            PulseSettingsRow { haptic(); showPulse = true }
+                            RowDivider(inset: 54)
+                            WhoopRow { showWhoop = true }
+                        }
+                    }
                     weightProgress
                     YearMonthsCard(days: store.workoutDays)
                     if !store.records.isEmpty { recordsCard }
@@ -35,6 +42,7 @@ struct AthleteView: View {
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $showSettings) { ProfileView().environmentObject(store) }
             .sheet(isPresented: $showPulse) { PulseSheet().environmentObject(store) }
+            .sheet(isPresented: $showWhoop) { WhoopSheet().environmentObject(store) }
             .sheet(isPresented: $showPost) { NewPostSheet().environmentObject(store) }
             .sheet(isPresented: $showWeight) { WeightView().environmentObject(store) }
             .sheet(isPresented: $showAddWeight) { AddWeightSheet().environmentObject(store) }

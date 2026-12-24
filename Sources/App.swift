@@ -63,7 +63,7 @@ struct RootView: View {
             if phase == .active {
                 Task {
                     await store.pull()
-                    if store.token != nil { steps.refresh(store: store); HealthManager.shared.syncIfEnabled(store: store) }
+                    if store.token != nil { steps.refresh(store: store); Task { await WhoopStore.shared.load(store) }; HealthManager.shared.syncIfEnabled(store: store) }
                 }
             }
             if phase == .background { steps.stop(); store.saveNow(); WorkoutSession.shared.persist(); Task { await store.syncNow() } }
@@ -109,10 +109,11 @@ struct MainTabs: View {
     @ObservedObject private var nav = AppNav.shared
     @ObservedObject private var pulse = PulseManager.shared
     @ObservedObject private var health = HealthManager.shared
+    @ObservedObject private var whoop = WhoopStore.shared
     @State private var tab = min(ThemeSettings.shared.lastTab, 3)
     @State private var keyboard = false
 
-    private var showBody: Bool { pulse.savedID != nil || health.enabled || store.hasPulseData }
+    private var showBody: Bool { pulse.savedID != nil || health.enabled || whoop.connected || store.hasPulseData }
     private var showBanner: Bool { session.active && !session.showScreen }
 
     var body: some View {
@@ -135,11 +136,12 @@ struct MainTabs: View {
         }
         .onAppear {
             RankWatcher.shared.prime(store)
+            Task { await WhoopStore.shared.load(store) }
             Reminders.schedule(profile: store.db.profile)
             session.restoreIfNeeded(store: store)
         }
         .onChange(of: tab) { t in ThemeSettings.shared.lastTab = min(t, 3) }
-        .onChange(of: pulse.savedID != nil || health.enabled || store.hasPulseData) { on in if !on && tab == 4 { tab = 3 } }
+        .onChange(of: showBody) { on in if !on && tab == 4 { tab = 3 } }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
             withAnimation(.easeOut(duration: 0.2)) { keyboard = true }
         }
