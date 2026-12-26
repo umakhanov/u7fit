@@ -32,7 +32,7 @@ struct FlanteApp: App {
 private extension FlanteApp {
     @ViewBuilder var root: some View {
         #if DEBUG
-        if Demo.on { DemoRoot().onAppear { if store.db.workouts.isEmpty { Demo.fill(store) } } } else { RootView() }
+        if Demo.on { DemoRoot().onAppear { Demo.fill(store) } } else { RootView() }
         #else
         RootView()
         #endif

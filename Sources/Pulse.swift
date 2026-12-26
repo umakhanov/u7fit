@@ -580,6 +580,7 @@ final class PulseManager: NSObject, ObservableObject, CBCentralManagerDelegate, 
 enum PulseUI {
     static func hours(_ min: Double) -> String {
         let m = Int(min.rounded())
+        if m < 60 { return LF("{0} мин", "\(m)") }
         return LF("{0} ч {1} мин", "\(m / 60)", "\(m % 60)")
     }
     static func recoveryColor(_ v: Double) -> Color { v >= 67 ? Theme.good : (v >= 34 ? Theme.fat : Theme.bad) }

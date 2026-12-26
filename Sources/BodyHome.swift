@@ -25,9 +25,9 @@ extension Store {
         let t = strainTarget(r)
         guard now else { return r >= 67 ? L("Тело было готово к нагрузке.") : (r >= 34 ? L("Восстановление было средним.") : L("Телу нужен был отдых.")) }
         if load > Double(t.upperBound) { return L("Нагрузки на сегодня достаточно. Дальше — отдых, еда и сон.") }
-        if load >= Double(t.lowerBound) { return LF("Нагрузка уже в нужном коридоре: {0}–{1}. Можно закончить на этом.", "\(t.lowerBound)", "\(t.upperBound)") }
-        return r >= 67 ? LF("Тело готово. Можно тренироваться в полную силу, цель по нагрузке {0}–{1}.", "\(t.lowerBound)", "\(t.upperBound)")
-            : (r >= 34 ? LF("Восстановился частично. Подойдёт обычная тренировка, цель по нагрузке {0}–{1}.", "\(t.lowerBound)", "\(t.upperBound)")
+        if load >= Double(t.lowerBound) { return LF("Нагрузка уже в нужном коридоре: {0}–{1}. Можно закончить на этом.", "\(t.lowerBound)", "\u{2060}\(t.upperBound)") }
+        return r >= 67 ? LF("Тело готово. Можно тренироваться в полную силу, цель по нагрузке {0}–{1}.", "\(t.lowerBound)", "\u{2060}\(t.upperBound)")
+            : (r >= 34 ? LF("Восстановился частично. Подойдёт обычная тренировка, цель по нагрузке {0}–{1}.", "\(t.lowerBound)", "\u{2060}\(t.upperBound)")
                        : LF("Тело устало. Прогулка, растяжка или отдых, нагрузка до {0}.", "\(t.upperBound)"))
     }
 
@@ -165,7 +165,7 @@ struct BodyHero: View {
                         RingView(progress: (r ?? 0) / 100, colors: [r.map(PulseUI.recoveryColor) ?? Theme.text3], lineWidth: 13)
                         VStack(spacing: 0) {
                             if let r {
-                                HStack(alignment: .firstTextBaseline, spacing: 1) { Text(fmt(r)).font(F.number(46)).contentTransition(.numericText()); Text("%").font(F.number(18)).foregroundStyle(Theme.text2) }
+                                HStack(alignment: .firstTextBaseline, spacing: 1) { Text(fmt(r)).font(F.number(42)).contentTransition(.numericText()); Text("%").font(F.number(18)).foregroundStyle(Theme.text2) }
                             } else if store.hasPulseData && store.restNights < BodyMath.nightsNeeded {
                                 Text("\(store.restNights)/\(BodyMath.nightsNeeded)").font(F.number(34))
                                 Text(L("ночи")).font(F.caption).foregroundStyle(Theme.text2)
@@ -174,7 +174,7 @@ struct BodyHero: View {
                         }
                         .foregroundStyle(Theme.text)
                     }
-                    .frame(width: 144, height: 144)
+                    .frame(width: 134, height: 134).padding(.horizontal, 6)
                     side(load.map { $0.value / 100 }, Theme.kcal, load.map { fmt($0.value) }, L("Нагрузка"), note: load?.byPulse == false ? L("по шагам") : nil)
                 }
                 Text(store.bodyAdvice(day)).font(F.headline).foregroundStyle(Theme.text).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity)
@@ -210,7 +210,7 @@ struct BodyHero: View {
                 RingView(progress: p ?? 0, colors: [p == nil ? Theme.text3 : c], lineWidth: 8)
                 Text(v ?? "—").font(F.number(20)).foregroundStyle(v == nil ? Theme.text3 : Theme.text).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 10)
             }
-            .frame(width: 78, height: 78)
+            .frame(width: 72, height: 72)
             VStack(spacing: 0) {
                 Text(t).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.text2)
                 if let note { Text(note).font(.system(size: 10)).foregroundStyle(Theme.text3) }
@@ -622,10 +622,11 @@ struct HealthGrid: View {
                 .frame(height: 8)
                 Text(out ? (v > b.upperBound ? L("выше обычного") : L("ниже обычного")) : L("как обычно")).font(.system(size: 11, weight: .semibold)).foregroundStyle(out ? Theme.fat : Theme.good)
             } else {
-                Text(m.floor > 0 ? LF("узнаю норму: {0} из {1}", "\(min(n, BodyMath.nightsNeeded))", "\(BodyMath.nightsNeeded)") : L("нажми, чтобы увидеть график")).font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.text3).lineLimit(1).minimumScaleFactor(0.7)
+                Text(m.floor > 0 ? LF("узнаю норму: {0} из {1}", "\(min(n, BodyMath.nightsNeeded))", "\(BodyMath.nightsNeeded)") : L("история")).font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.text3).lineLimit(1).minimumScaleFactor(0.7)
             }
+            Spacer(minLength: 0)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: 112, alignment: .topLeading)
         .padding(14)
         .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Theme.cardFill))
         .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Theme.cardEdge))

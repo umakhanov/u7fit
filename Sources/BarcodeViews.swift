@@ -149,7 +149,7 @@ struct ProductView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 FoodWarning(kcal: product.kcal ?? 0, protein: product.protein ?? 0, fat: product.fat ?? 0, carbs: product.carbs ?? 0, fiber: product.fiber ?? 0) { product.kcal = $0 }
-                DryHint(name: product.name, kcal: product.kcal ?? 0)
+                DryHint(name: product.name ?? "", kcal: product.kcal ?? 0)
                 if let warn = warnings, !warn.isEmpty { warningsRow(warn) }
                 nutritionTable
                 if (product.nutriscore ?? "").isEmpty == false || (product.nova ?? 0) > 0 { scoresCard }

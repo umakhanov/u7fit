@@ -318,7 +318,7 @@ struct StressCard: View {
             Card {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack(alignment: .firstTextBaseline) {
-                        Label(L("Стресс"), systemImage: "gauge.with.needle").font(F.headline).foregroundStyle(Theme.text)
+                        Text(L("Стресс")).font(F.title).foregroundStyle(Theme.text)
                         Spacer()
                         Text(fmt(last, 1)).font(F.number(22)).foregroundStyle(Self.color(last))
                         Text(last >= 2 ? L("высокий") : (last >= 1 ? L("средний") : L("низкий"))).font(F.caption.weight(.bold)).foregroundStyle(Self.color(last))

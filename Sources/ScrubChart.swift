@@ -91,7 +91,7 @@ struct PulseCanvas: View, Equatable {
                 guard v > lo, v < hi else { continue }
                 var p = Path(); p.move(to: CGPoint(x: 0, y: y(v))); p.addLine(to: CGPoint(x: size.width, y: y(v)))
                 g.stroke(p, with: .color(Zone.colors[z].opacity(0.28)), style: StrokeStyle(lineWidth: 1, dash: [2, 5]))
-                g.draw(Text("\(Int(v.rounded()))").font(.system(size: 9, weight: .semibold)).foregroundColor(Zone.colors[z].opacity(0.9)), at: CGPoint(x: size.width - 2, y: y(v) - 7), anchor: .trailing)
+                g.draw(Text("\(Int(v.rounded()))").font(.system(size: 9, weight: .semibold)).foregroundColor(Zone.colors[z].opacity(0.9)), at: CGPoint(x: size.width - 2, y: max(7, y(v) - 7)), anchor: .trailing)
             }
             let lw: CGFloat = span > 720 ? 1.6 : (span > 120 ? 2.2 : 3)
             for run in BodyMath.runs(mins, maxGap: gap) where run.upperBound >= from - gap && run.lowerBound <= from + span + gap {
@@ -381,7 +381,8 @@ private struct NightCanvas: View, Equatable {
             }
             guard hasPulse else { return }
             let y0 = CGFloat(lanes) * laneH + 8, h = size.height - y0
-            let v = pulse.filter { $0 > 0 }
+            let v = pulse[max(0, a)...min(pulse.count - 1, max(a, b))].filter { $0 > 0 }
+            guard !v.isEmpty else { return }
             let lo = Double((v.min() ?? 40) - 3), hi = Double((v.max() ?? 90) + 3)
             for r in BodyMath.runs(pulse, maxGap: 12) {
                 var p = Path(), first = true
