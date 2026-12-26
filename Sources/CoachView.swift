@@ -18,12 +18,15 @@ struct CoachView: View {
     @State private var history: [CoachChat] = []
     @FocusState private var focused: Bool
 
-    private let quick: [String] = [L("Составь тренировку на сегодня"), L("Запиши тренировку"), L("Что мне делать завтра?"), L("Как прогрессировать быстрее?")]
+    private let quick: [String] = [L("Составь тренировку на сегодня"), L("Что мне делать завтра?"), L("Как мой прогресс?"), L("Растяжка на 10 минут")]
+    private var chips: [String] { if let n = messages.last?.next, !n.isEmpty { return n }; return quick }
 
     private let suggestions: [(String, String)] = [
         ("list.bullet.rectangle", L("Составь тренировку на сегодня")),
         ("calendar", L("Спланируй мою неделю")),
-        ("questionmark.circle", L("Сколько отдыхать между подходами?"))
+        ("house", L("Тренировка дома без снарядов")),
+        ("figure.flexibility", L("Растяжка на 10 минут")),
+        ("chart.line.uptrend.xyaxis", L("Как мой прогресс?"))
     ]
 
     var body: some View {
@@ -87,7 +90,7 @@ struct CoachView: View {
             if let p = AppNav.shared.coachPrefill { AppNav.shared.coachPrefill = nil; input = p; focused = true }
         }
         .sheet(item: $planPick) { p in
-            ExerciseLogSheet(name: p.item.name, detail: p.item.detail, plannedSets: p.item.sets, plannedReps: p.item.reps, rest: p.item.rest)
+            ExerciseLogSheet(name: p.item.name, detail: p.item.detail, plannedSets: p.item.sets, plannedReps: p.item.reps, rest: p.item.rest, plannedWeight: p.item.weight)
                 .environmentObject(store)
         }
         .sheet(item: $editWorkout) { w in
@@ -153,7 +156,7 @@ struct CoachView: View {
                 Text(store.db.profile.name.isEmpty ? L("Чем займёмся?") : LF("{0}, чем займёмся?", "\(store.db.profile.name)"))
                     .font(F.display).foregroundStyle(Theme.text)
                     .fixedSize(horizontal: false, vertical: true)
-                Text(L("Я помогаю с тренировками: составлю план, подскажу технику и сам запишу то, что ты сделал."))
+                Text(L("Смотрю твой дневник и рабочие веса: составлю тренировку под тебя, подскажу технику и запишу, что сделал."))
                     .font(F.body).foregroundStyle(Theme.text2)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -264,8 +267,25 @@ struct CoachView: View {
 
             ForEach(Array(p.blocks.enumerated()), id: \.offset) { _, b in
                 if let t = b.title, !t.isEmpty {
-                    Text(t).font(F.caption).foregroundStyle(Theme.text3)
-                        .padding(.horizontal, S.m).padding(.top, 10).padding(.bottom, 4)
+                    HStack(spacing: 8) {
+                        Text(t).font(p.week == true ? F.headline : F.caption).foregroundStyle(p.week == true ? Theme.text : Theme.text3)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 8)
+                        if p.week == true, !p.toWorkout(day: b).exercises.isEmpty {
+                            Button {
+                                haptic(.medium)
+                                WorkoutSession.shared.start(p.toWorkout(day: b), store: store)
+                                dismiss()
+                            } label: {
+                                Label(L("Начать"), systemImage: "play.fill").font(F.caption.weight(.bold))
+                                    .padding(.horizontal, 12).frame(minHeight: 34)
+                                    .background(Capsule().fill(Theme.accent)).foregroundStyle(Theme.onAccent)
+                            }
+                            .buttonStyle(PressStyle())
+                            .accessibilityLabel(LF("Начать: {0}", t))
+                        }
+                    }
+                    .padding(.horizontal, S.m).padding(.top, p.week == true ? 16 : 10).padding(.bottom, 4)
                 }
                 ForEach(Array(b.items.enumerated()), id: \.offset) { idx, it in
                     if idx > 0 { RowDivider(inset: 72) }
@@ -281,9 +301,15 @@ struct CoachView: View {
                         }
                         Spacer(minLength: 8)
                         if let sets = it.sets, sets > 0 {
-                            Text("\(sets) × \(it.reps ?? "—")").font(F.number(15)).foregroundStyle(Theme.text)
-                                .padding(.horizontal, 10).padding(.vertical, 5)
-                                .background(Capsule().fill(Theme.card2))
+                            VStack(alignment: .trailing, spacing: 3) {
+                                Text("\(sets) × \(it.reps ?? "—")").font(F.number(15)).foregroundStyle(Theme.text)
+                                    .lineLimit(1).minimumScaleFactor(0.7)
+                                    .padding(.horizontal, 10).padding(.vertical, 5)
+                                    .background(Capsule().fill(Theme.card2))
+                                if let w = it.weight, w > 0 {
+                                    Text(LF("{0} кг", fmt(w, 1))).font(F.caption.weight(.bold)).foregroundStyle(Theme.accent)
+                                }
+                            }
                         }
                         Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Theme.text3)
                     }
@@ -315,7 +341,7 @@ struct CoachView: View {
             }
 
             let w = p.toWorkout()
-            if !w.exercises.isEmpty {
+            if p.week != true && !w.exercises.isEmpty {
                 Button {
                     haptic(.medium)
                     WorkoutSession.shared.start(w, store: store)
@@ -425,7 +451,7 @@ struct CoachView: View {
             if !messages.isEmpty && !thinking && input.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
-                        ForEach(quick, id: \.self) { q in
+                        ForEach(chips, id: \.self) { q in
                             Button { send(q) } label: {
                                 Text(q).font(F.sub.weight(.medium)).foregroundStyle(Theme.text)
                                     .padding(.horizontal, 14).padding(.vertical, 9)
@@ -481,6 +507,10 @@ struct CoachView: View {
         guard !text.isEmpty, !thinking else { return }
         haptic()
         input = ""
+        if messages.last?.failed == true {
+            messages.removeLast()
+            if messages.last?.role == "user", messages.last?.text == text { messages.removeLast() }
+        }
         withAnimation { messages.append(CoachMessage(role: "user", text: text)) }
         thinking = true
         slowHint = false
@@ -489,7 +519,7 @@ struct CoachView: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 9) {
             if thinking && requestID == rid { withAnimation { slowHint = true } }
         }
-        let history = messages.filter { !$0.offTopic }
+        let history = messages.filter { !$0.offTopic && $0.failed != true }
         Task {
             do {
                 let r = try await store.askCoach(history)
@@ -497,6 +527,7 @@ struct CoachView: View {
                     var msg = CoachMessage(role: "assistant", text: (r.reply ?? "").trimmingCharacters(in: .whitespacesAndNewlines))
                     msg.offTopic = r.offTopic == true
                     msg.plan = r.plan
+                    msg.next = r.next
                     if let w = r.workout {
                         var workout = w.toWorkout(date: Date())
                         // extending the last workout from this chat keeps its id → replaces it
@@ -520,8 +551,10 @@ struct CoachView: View {
                 await MainActor.run {
                     thinking = false
                     let msg = error.localizedDescription
-                    let text = msg.contains(L("Сессия")) ? msg : L("Временная ошибка, повтори через 5 минут")
-                    withAnimation { messages.append(CoachMessage(role: "assistant", text: text)) }
+                    var m = CoachMessage(role: "assistant", text: error is APIError ? msg : L("Нет ответа. Проверь интернет и попробуй ещё раз."))
+                    if msg != AIConsent.refused { m.next = [text] }
+                    m.failed = true          // one tap sends the same question again
+                    withAnimation { messages.append(m) }
                 }
             }
         }

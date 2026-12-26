@@ -369,7 +369,8 @@ struct Workout: Codable, Identifiable, Hashable {
         if named.count == 1 { return named[0].name.loc }
         var order: [MuscleGroup] = []
         var count: [MuscleGroup: Int] = [:]
-        for e in named {
+        if named.allSatisfy({ ExerciseLibrary.isStretch($0.name) }) { return L("Растяжка") }
+        for e in named where !ExerciseLibrary.isStretch(e.name) {
             guard let g = ExerciseLibrary.group(for: e.name, custom: []) else { continue }
             if count[g] == nil { order.append(g) }
             count[g, default: 0] += e.sets.count
@@ -555,6 +556,8 @@ struct CoachMessage: Identifiable, Hashable, Codable {
     var text: String
     var workout: Workout? = nil
     var plan: CoachPlanDTO? = nil
+    var failed: Bool? = nil          // no answer: not part of the conversation
+    var next: [String]? = nil        // short replies the coach offers
     var offTopic = false
     var saved = false
     var removed = false
@@ -603,6 +606,7 @@ struct CoachPlanItemDTO: Codable, Hashable {
     var reps: String?
     var rest: String?
     var detail: String?
+    var weight: Double? = nil        // working weight from the person's own diary
 }
 struct CoachPlanBlockDTO: Codable, Hashable {
     var title: String?
@@ -613,18 +617,19 @@ struct CoachPlanDTO: Codable, Hashable {
     var intro: String?
     var blocks: [CoachPlanBlockDTO]
     var tips: [String]?
+    var week: Bool? = nil            // every block is a separate day
 
-    /// Turn the plan's strength items into a workout the session screen can run.
-    func toWorkout() -> Workout {
+    /// Turn the plan's items (all of them or one day) into a workout the session screen can run.
+    func toWorkout(day: CoachPlanBlockDTO? = nil) -> Workout {
         var ex: [ExerciseEntry] = []
-        for b in blocks {
+        for b in day.map({ [$0] }) ?? blocks {
             for it in b.items where (it.sets ?? 0) > 0 {
                 let digits = (it.reps ?? "").prefix { $0.isNumber }
                 let reps = Double(String(digits)) ?? 10
-                ex.append(ExerciseEntry(name: it.name, sets: (0..<(it.sets ?? 3)).map { _ in WorkoutSet(reps: reps, weight: 0) }))
+                ex.append(ExerciseEntry(name: it.name, sets: (0..<(it.sets ?? 3)).map { _ in WorkoutSet(reps: reps, weight: it.weight ?? 0) }))
             }
         }
-        return Workout(date: Date(), type: .strength, title: title ?? "", durationMin: 0, calories: 0, exercises: ex, note: "")
+        return Workout(date: Date(), type: .strength, title: day?.title ?? title ?? "", durationMin: 0, calories: 0, exercises: ex, note: "")
     }
 
     /// Short text version sent back to the server as chat history.
@@ -632,7 +637,7 @@ struct CoachPlanDTO: Codable, Hashable {
         var lines: [String] = [title ?? L("План")]
         for b in blocks {
             lines.append((b.title ?? "") + ": " + b.items.map { i in
-                i.name + ((i.sets ?? 0) > 0 ? " \(i.sets!)×\(i.reps ?? "")" : "")
+                i.name + ((i.sets ?? 0) > 0 ? " \(i.sets!)×\(i.reps ?? "")" + ((i.weight ?? 0) > 0 ? "×\(fmt(i.weight ?? 0, 1)) кг" : "") : "")
             }.joined(separator: ", "))
         }
         return lines.joined(separator: "\n")
@@ -663,5 +668,6 @@ struct CoachResponseDTO: Codable {
     var needInfo: Bool?
     var workout: CoachWorkoutDTO?
     var plan: CoachPlanDTO?
+    var next: [String]?
     var offTopic: Bool?
 }

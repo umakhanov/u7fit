@@ -214,7 +214,7 @@ enum Ranks {
             for ex in w.exercises {
                 let n = Lang.canon(ex.name)
                 sessions[n] = ((sessions[n]?.0 ?? 0) + ex.sets.count, w.date)
-                if let g = ExerciseLibrary.group(for: n, custom: custom), g != .cardio { sets[g, default: 0] += ex.sets.count }
+                if let g = ExerciseLibrary.group(for: n, custom: custom), g != .cardio, !ExerciseLibrary.isStretch(n) { sets[g, default: 0] += ex.sets.count }
             }
             let t = Tier(index: min(Tier.max, count / 3))
             if t != last { hist.append(RankHistoryItem(date: w.date, from: last, to: t)); last = t }

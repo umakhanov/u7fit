@@ -219,7 +219,11 @@ struct EditWorkoutSheet: View {
                     for j in exercises[i].sets.indices where !exercises[i].sets[j].isWarm { exercises[i].sets[j].weight = kg }
                 }
             }
-            .sheet(item: $info) { b in ExerciseInfoSheet(name: b.id, group: nil).environmentObject(store) }
+            .sheet(item: $info) { b in ExerciseInfoSheet(name: b.id, group: nil, onReplace: { new in
+                if let i = exercises.firstIndex(where: { $0.name == b.id }) {
+                    withAnimation(Motion.snappy) { exercises[i].name = new; exercises[i].sets = store.lastSets(for: new) ?? SetMode.starter(new) }
+                }
+            }).environmentObject(store) }
             .alert(L("Проверь вес"), isPresented: Binding(get: { question != nil }, set: { if !$0 { question = nil } })) {
                 Button(L("Да, верно")) { save() }
                 Button(L("Исправить"), role: .cancel) {}
@@ -330,7 +334,7 @@ struct EditWorkoutSheet: View {
             if !e.sets.isEmpty {
                 HStack(spacing: 8) {
                     Color.clear.frame(width: 34, height: 1)
-                    Text(mode == .hold ? L("секунды") : L("повторы")).frame(maxWidth: .infinity)
+                    Text(mode == .hold ? L("секунды") : (mode == .minutes ? L("минуты") : L("повторы"))).frame(maxWidth: .infinity)
                     Text(mode != .weighted ? L("доп. вес, кг") : (SetMode.dumbbellPair(e.name) ? L("1 гантель, кг") : L("вес, кг"))).frame(maxWidth: .infinity)
                 }
                 .font(F.caption).foregroundStyle(Theme.text3)
@@ -345,7 +349,7 @@ struct EditWorkoutSheet: View {
                     haptic()
                     let l = e.sets.last
                     withAnimation(Motion.snappy) {
-                        ex.wrappedValue.sets.append(WorkoutSet(reps: l?.reps ?? 10, weight: l?.weight ?? 0, kind: l?.isWarm == true ? nil : l?.kind))
+                        ex.wrappedValue.sets.append(WorkoutSet(reps: l?.reps ?? SetMode.starter(e.name)[0].reps, weight: l?.weight ?? 0, kind: l?.isWarm == true ? nil : l?.kind))
                     }
                 } label: { small(L("Подход"), "plus", accent: true) }
                 if let prev {
@@ -408,6 +412,7 @@ struct EditWorkoutSheet: View {
                 Button { plates = PlateTarget(id: e.id, total: max(20, e.sets.map(\.weight).max() ?? 20)) } label: { Label(L("Какие блины повесить"), systemImage: "circle.circle") }
             }
             Button { info = NameBox(id: e.name) } label: { Label(L("Техника и прогресс"), systemImage: "chart.line.uptrend.xyaxis") }
+            Button { info = NameBox(id: e.name) } label: { Label(L("Чем заменить"), systemImage: "arrow.triangle.2.circlepath") }
             Button(role: .destructive) { remove(i) } label: { Label(L("Удалить упражнение"), systemImage: "trash") }
         } label: {
             Image(systemName: "ellipsis").font(.system(size: 16, weight: .bold)).foregroundStyle(Theme.text)
@@ -440,8 +445,8 @@ struct EditWorkoutSheet: View {
                     SetBadge(number: SetKind.number(ex.wrappedValue.sets, i), kind: SetKind(set)).frame(height: 46)
                 }
                 .accessibilityLabel(LF("Подход {0}: тип", "\(i + 1)"))
-                ValueBox(value: s.reps, step: mode == .hold ? 5 : 1, placeholder: "0", integer: true, wrong: !SetCheck.repsOK(mode, set.reps),
-                         label: mode == .hold ? L("секунды") : L("повторы"))
+                ValueBox(value: s.reps, step: mode.isTime ? 5 : 1, placeholder: "0", integer: true, wrong: !SetCheck.repsOK(mode, set.reps),
+                         label: mode == .hold ? L("секунды") : (mode == .minutes ? L("минуты") : L("повторы")))
                 ValueBox(value: s.weight, step: step, placeholder: mode == .weighted ? "0" : "+0", wrong: !SetCheck.weightOK(name, mode, set.weight),
                          label: L("вес, кг"))
             }
@@ -589,7 +594,7 @@ struct EditWorkoutSheet: View {
         ExerciseLibraryPicker { names in
             withAnimation(Motion.smooth) {
                 for n in names {
-                    exercises.append(ExerciseEntry(name: n, sets: store.lastSets(for: n) ?? [WorkoutSet(reps: 10), WorkoutSet(reps: 10), WorkoutSet(reps: 10)]))
+                    exercises.append(ExerciseEntry(name: n, sets: store.lastSets(for: n) ?? SetMode.starter(n)))
                 }
             }
         }
@@ -1032,7 +1037,7 @@ struct ExerciseProgressCard: View {
         let mode = SetMode.of(name, custom: store.db.customExercises ?? [])
         let p = points(mode)
         if p.count > 1, let first = p.first, let last = p.last {
-            let unit = mode == .weighted ? L("кг") : (mode == .hold ? L("сек") : L("раз"))
+            let unit = mode == .weighted ? L("кг") : mode.unit
             let d = last.v - first.v, lo = p.map(\.v).min() ?? 0, hi = p.map(\.v).max() ?? 1, pad = max((hi - lo) * 0.15, 1)
             Card {
                 VStack(alignment: .leading, spacing: 10) {

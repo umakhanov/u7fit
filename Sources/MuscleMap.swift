@@ -47,6 +47,7 @@ enum Muscles {
     }()
     static func targets(_ name: String, custom: [LibExercise]) -> [(MuscleGroup, Double)] {
         let n = Lang.canon(name)
+        if ExerciseLibrary.isStretch(n) { return [] }          // stretching rests muscles, it does not load them
         if let t = table[n], !t.isEmpty { return t }
         if let g = ExerciseLibrary.group(for: n, custom: custom) { return [(g, 1)] }
         return []

@@ -335,7 +335,7 @@ struct WorkoutDetailView: View {
                                 ForEach(Array(ex.sets.enumerated()), id: \.element.id) { i, s in
                                     HStack {
                                         SetBadge(number: SetKind.number(ex.sets, i), kind: SetKind(s), size: 24)
-                                        Text(mode == .hold ? LF("{0} сек", "\(fmt(s.reps))") : mode == .bodyweight ? LF("{0} раз", "\(fmt(s.reps))") : LF("{0} повт.", "\(fmt(s.reps))"))
+                                        Text(mode == .hold ? LF("{0} сек", "\(fmt(s.reps))") : mode == .minutes ? LF("{0} мин", "\(fmt(s.reps))") : mode == .bodyweight ? LF("{0} раз", "\(fmt(s.reps))") : LF("{0} повт.", "\(fmt(s.reps))"))
                                             .font(.subheadline)
                                         Spacer()
                                         if s.weight > 0 {

@@ -34,7 +34,7 @@ struct ProfileView: View {
                 } header: {
                     FormHeader(L("Часы и браслет"))
                 } footer: {
-                    Text(L("После подключения внизу появится вкладка «Тело»: сон, нагрузка, восстановление."))
+                    Text(L("Сон, нагрузка и восстановление появятся во вкладке «Тело»."))
                 }
                 .listRowBackground(Theme.card)
                 .sheet(isPresented: $showPulse) { PulseSheet().environmentObject(store) }
@@ -202,7 +202,7 @@ struct ProfileView: View {
                 } header: {
                     FormHeader(L("Приватность"))
                 } footer: {
-                    Text(L("Когда ИИ включён, твои сообщения тренеру и фото еды отправляются сервисам ИИ (Google, OpenAI), напрямую или через посредника. Пульс, сон и другие данные «Здоровья» им не отправляются.") + (tick ? "" : ""))
+                    Text(L("Когда ИИ включён, твои сообщения тренеру, последние тренировки и фото еды отправляются сервисам ИИ: Google и OpenAI. Пульс, сон и другие данные «Здоровья» им не отправляются.") + (tick ? "" : ""))
                 }
                 .listRowBackground(Theme.card)
 

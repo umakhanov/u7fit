@@ -8,14 +8,26 @@ import SwiftUI
 // Data model is unchanged (WorkoutSet.reps / .weight), so old workouts and sync keep working.
 
 enum SetMode {
-    case weighted, bodyweight, hold
+    case weighted, bodyweight, hold, minutes
+
+    /// The first field is time, not repetitions.
+    var isTime: Bool { self == .hold || self == .minutes }
 
     static func of(_ name: String, custom: [LibExercise] = []) -> SetMode {
         let n = Lang.canon(name).trimmingCharacters(in: .whitespaces)
         guard !n.isEmpty else { return .weighted }
         let m = KcalEngine.shared.info(n).mode
         if m == .weighted, let e = custom.first(where: { $0.name.lowercased() == n.lowercased() }), e.place == .bar || e.place == .street { return .bodyweight }
-        return m == .weighted ? .weighted : (m == .bodyweight ? .bodyweight : .hold)
+        switch m { case .weighted: return .weighted; case .bodyweight: return .bodyweight; case .hold: return .hold; case .minutes: return .minutes }
+    }
+
+    /// Sets a new exercise starts with: cardio 20 minutes, stretching 2 × 30 s, holds 3 × 30 s, the rest 3 × 10.
+    static func starter(_ name: String) -> [WorkoutSet] {
+        switch of(name) {
+        case .minutes: return [WorkoutSet(reps: 20)]
+        case .hold: return (0..<(ExerciseLibrary.isStretch(name) ? 2 : 3)).map { _ in WorkoutSet(reps: 30) }
+        default: return (0..<3).map { _ in WorkoutSet(reps: 10) }
+        }
     }
 
     /// Moves where you lift (almost) your whole body — here the total load is worth showing.
@@ -30,8 +42,9 @@ enum SetMode {
     /// calories and tonnage count both.
     static func dumbbellPair(_ name: String) -> Bool { KcalEngine.shared.info(Lang.canon(name)).pair }
 
-    var repsTitle: String { self == .hold ? L("сек") : L("раз") }
-    var repsPlaceholder: String { self == .hold ? L("сек") : L("раз") }
+    var repsTitle: String { unit }
+    var unit: String { self == .hold ? L("сек") : (self == .minutes ? L("мин") : L("раз")) }
+    var repsPlaceholder: String { unit }
     var weightTitle: String { self == .weighted ? L("вес, кг") : L("доп. вес") }
     var weightPlaceholder: String { self == .weighted ? L("кг") : "+0" }
 }
@@ -46,6 +59,8 @@ enum SetFormat {
             return LF("{0} раз · ", "\(fmt(s.reps))") + (s.weight > 0 ? LF("+{0} кг", "\(fmt(s.weight, 2))") : L("свой вес"))
         case .hold:
             return LF("{0} сек", "\(fmt(s.reps))") + (s.weight > 0 ? LF(" · +{0} кг", "\(fmt(s.weight, 2))") : "")
+        case .minutes:
+            return LF("{0} мин", "\(fmt(s.reps))") + (s.weight > 0 ? LF(" · +{0} кг", "\(fmt(s.weight, 2))") : "")
         }
     }
 
@@ -55,6 +70,7 @@ enum SetFormat {
         case .weighted: return fmt(s.reps) + (s.weight > 0 ? "×\(fmt(s.weight, 2))" : "")
         case .bodyweight: return fmt(s.reps) + (s.weight > 0 ? LF(" (+{0} кг)", "\(fmt(s.weight, 2))") : "")
         case .hold: return LF("{0} с", "\(fmt(s.reps))") + (s.weight > 0 ? LF(" (+{0} кг)", "\(fmt(s.weight, 2))") : "")
+        case .minutes: return LF("{0} мин", "\(fmt(s.reps))") + (s.weight > 0 ? LF(" (+{0} кг)", "\(fmt(s.weight, 2))") : "")
         }
     }
 
@@ -62,10 +78,11 @@ enum SetFormat {
     static func summary(_ sets: [WorkoutSet], _ mode: SetMode) -> String {
         guard let first = sets.first else { return "" }
         if sets.allSatisfy({ $0.reps == first.reps && $0.weight == first.weight }) {
-            let r = mode == .hold ? LF("{0} с", "\(fmt(first.reps))") : fmt(first.reps)
+            let r = mode == .hold ? LF("{0} с", "\(fmt(first.reps))") : (mode == .minutes ? LF("{0} мин", "\(fmt(first.reps))") : fmt(first.reps))
+            if mode == .minutes && sets.count == 1 { return r + (first.weight > 0 ? LF(" · +{0} кг", "\(fmt(first.weight, 2))") : "") }
             switch mode {
             case .weighted: return "\(sets.count)×\(r)" + (first.weight > 0 ? LF(" · {0} кг", "\(fmt(first.weight, 2))") : "")
-            case .bodyweight, .hold: return "\(sets.count)×\(r)" + (first.weight > 0 ? LF(" · +{0} кг", "\(fmt(first.weight, 2))") : (mode == .bodyweight ? L(" · свой вес") : ""))
+            case .bodyweight, .hold, .minutes: return "\(sets.count)×\(r)" + (first.weight > 0 ? LF(" · +{0} кг", "\(fmt(first.weight, 2))") : (mode == .bodyweight ? L(" · свой вес") : ""))
             }
         }
         return sets.map { short($0, mode) }.joined(separator: ", ")
@@ -83,6 +100,9 @@ enum SetFormat {
         case .hold:
             let r = sets.reduce(0) { $0 + $1.reps }
             return r > 0 ? LF("{0} сек", "\(fmt(r))") : nil
+        case .minutes:
+            let r = sets.reduce(0) { $0 + $1.reps }
+            return r > 0 ? LF("{0} мин", "\(fmt(r))") : nil
         }
     }
 }
@@ -140,14 +160,14 @@ struct SetFields: View {
         switch mode {
         case .weighted:
             Text(L("кг")).font(F.caption).foregroundStyle(Theme.text2)
-        case .bodyweight, .hold:
+        case .bodyweight, .hold, .minutes:
             if set.weight > 0 && wholeBody {
                 Text(LF("= {0} кг", "\(fmt(bodyWeight + set.weight, 1))")).font(F.caption.weight(.semibold)).foregroundStyle(Theme.accent)
                     .lineLimit(1).minimumScaleFactor(0.8)
             } else if set.weight > 0 {
                 Text(L("кг")).font(F.caption).foregroundStyle(Theme.text2)
             } else {
-                Text(mode == .hold ? L("без веса") : L("свой вес")).font(F.caption).foregroundStyle(Theme.text3)
+                Text(mode.isTime ? L("без веса") : L("свой вес")).font(F.caption).foregroundStyle(Theme.text3)
                     .lineLimit(1).minimumScaleFactor(0.8)
             }
         }
@@ -182,7 +202,7 @@ struct SetModeHint: View {
     var body: some View {
         if mode != .weighted {
             HStack(alignment: .top, spacing: 8) {
-                Image(systemName: mode == .hold ? "timer" : "figure.strengthtraining.functional")
+                Image(systemName: mode.isTime ? "timer" : "figure.strengthtraining.functional")
                     .font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.accent)
                     .frame(width: 18).padding(.top, 1)
                 Text(text).font(F.caption).foregroundStyle(Theme.text2)
@@ -201,6 +221,8 @@ struct SetModeHint: View {
             return own + L(" В «доп. вес» пиши только то, что вешал на пояс или жилет. Без веса — оставь пустым.")
         case .hold:
             return L("Пиши, сколько секунд держал. Доп. вес — только если вешал пояс или блин.")
+        case .minutes:
+            return L("Пиши, сколько минут занимался. Калории посчитаем по времени и твоему весу.")
         case .weighted:
             return ""
         }

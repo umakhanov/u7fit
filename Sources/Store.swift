@@ -551,6 +551,7 @@ final class Store: ObservableObject {
             case .weighted: return LF("{0} кг × {1}", "\(fmt(weight, 1))", "\(fmt(reps))")
             case .bodyweight: return weight > 0 ? LF("+{0} кг × {1}", "\(fmt(weight, 1))", "\(fmt(reps))") : LF("{0} раз", "\(fmt(reps))")
             case .hold: return weight > 0 ? LF("{0} сек · +{1} кг", "\(fmt(reps))", "\(fmt(weight, 1))") : LF("{0} сек", "\(fmt(reps))")
+            case .minutes: return LF("{0} мин", "\(fmt(reps))")
             }
         }
     }
@@ -561,7 +562,7 @@ final class Store: ObservableObject {
         func better(_ a: Record, than b: Record) -> Bool {
             switch a.mode {
             case .weighted: return a.weight > b.weight || (a.weight == b.weight && a.reps > b.reps)
-            case .bodyweight, .hold:
+            case .bodyweight, .hold, .minutes:
                 if a.weight != b.weight { return a.weight > b.weight }
                 return a.reps > b.reps
             }
@@ -605,7 +606,10 @@ final class Store: ObservableObject {
             var text = m.text
             if let plan = m.plan { text += L("\n[План: ") + plan.asText + "]" }
             if let w = m.workout {   // give the model the parsed workout so it can extend it
-                let ex = w.exercises.map { e in "\(e.name): " + e.sets.map { LF("{0}×{1}кг", "\(fmtPlain($0.reps))", "\(fmtPlain($0.weight))") }.joined(separator: ", ") }
+                let ex = w.exercises.map { e in "\(e.name): " + e.sets.map { s in
+                    let m = SetMode.of(e.name)
+                    return m.isTime ? "\(fmtPlain(s.reps)) \(m.unit)" : LF("{0}×{1}кг", "\(fmtPlain(s.reps))", "\(fmtPlain(s.weight))")
+                }.joined(separator: ", ") }
                 text += LF("\n[Разобрано: {0}, {1} мин, {2} ккал; ", "\(w.type.rawValue)", "\(fmtPlain(w.durationMin))", "\(fmtPlain(w.calories))") + ex.joined(separator: "; ") + "]"
             }
             return ["role": m.role, "content": text]
@@ -613,7 +617,7 @@ final class Store: ObservableObject {
         let p = db.profile
         let profile: [String: Any] = ["weight": currentWeight, "height": p.heightCm, "age": age,
                                       "sex": p.sex.rawValue, "goal": p.goal.rawValue]
-        let body = try JSONSerialization.data(withJSONObject: ["messages": msgs, "profile": profile, "lang": Lang.aiName])
+        let body = try JSONSerialization.data(withJSONObject: ["messages": msgs, "profile": profile, "lang": Lang.aiName, "diary": true] as [String: Any])
         let json: [String: Any]
         do {
             json = try await request("ai/coach", method: "POST", body: body, timeout: 170)
@@ -815,10 +819,7 @@ final class Store: ObservableObject {
 
     /// Real time of a set-based workout: ~2 min per set (work + rest) plus 5 min warm-up.
     func estimateMinutes(_ exercises: [ExerciseEntry]) -> Double {
-        let sets = exercises.reduce(0) { $0 + $1.sets.count }
-        guard sets > 0 else { return 0 }
-        let t = KcalEngine.shared.t
-        return Double(sets) * t.setMin + t.warmMin
+        KcalEngine.shared.workoutMinutes(exercises.map { (Lang.canon($0.name), $0.sets.map(\.reps)) })
     }
 
     /// Looks like the old default (60 min regardless of sets) — worth recalculating.

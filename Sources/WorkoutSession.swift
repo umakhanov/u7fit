@@ -190,6 +190,28 @@ final class WorkoutSession: ObservableObject {
         persist()
     }
 
+    /// The machine is taken: another exercise takes this place. Sets already done stay with the old one.
+    func replace(exercise i: Int, with name: String) {
+        guard exercises.indices.contains(i), exercises[i].name != name else { return }
+        let old = exercises[i], open = old.sets.filter { !doneSets.contains($0.id) }
+        let last = store?.lastSets(for: name) ?? []
+        var e = old
+        e.id = UUID(); e.name = name
+        let base = last.isEmpty ? SetMode.starter(name) : last
+        let n = max(1, open.isEmpty ? base.count : open.count)
+        e.sets = (0..<n).map { k in let s = base[min(k, base.count - 1)]; return WorkoutSet(reps: s.reps, weight: s.weight) }
+        if open.count == old.sets.count {
+            exercises[i] = e
+            if i == exIndex { setIndex = 0 }
+        } else {
+            exercises[i].sets.removeAll { !doneSets.contains($0.id) }
+            exercises.insert(e, at: i + 1)
+            exIndex = i + 1; setIndex = 0
+        }
+        updateActivity()
+        persist()
+    }
+
     func addSet(exercise i: Int) {
         guard exercises.indices.contains(i) else { return }
         let last = exercises[i].sets.last ?? WorkoutSet()
@@ -373,7 +395,7 @@ struct WorkoutSessionView: View {
                 } else {
                     HStack(spacing: 12) {
                         let mode = SetMode.of(ex.name)
-                        valueStepper(mode == .hold ? L("Секунды") : L("Повторения"), value: set.reps, step: mode == .hold ? 5 : 1, unit: mode == .hold ? L("с") : "") { session.updateCurrentSet(reps: $0) }
+                        valueStepper(mode == .hold ? L("Секунды") : (mode == .minutes ? L("Минуты") : L("Повторения")), value: set.reps, step: mode.isTime ? 5 : 1, unit: mode == .hold ? L("с") : "") { session.updateCurrentSet(reps: $0) }
                         valueStepper(mode == .weighted ? (SetMode.dumbbellPair(ex.name) ? L("1 гантель") : L("Вес")) : L("Доп. вес"), value: set.weight, step: mode == .weighted ? WeightStep.value : 5, unit: L("кг"),
                                      zeroText: mode == .weighted ? nil : L("свой вес")) { session.updateCurrentSet(weight: $0) }
                     }
@@ -559,7 +581,10 @@ struct SessionExerciseSheet: View {
             .keyboardDoneButton()
             .sheet(isPresented: $showInfo) {
                 if session.exercises.indices.contains(index) {
-                    ExerciseInfoSheet(name: session.exercises[index].name, group: nil).environmentObject(store)
+                    ExerciseInfoSheet(name: session.exercises[index].name, group: nil, onReplace: { n in
+                        session.replace(exercise: index, with: n)
+                        dismiss()
+                    }).environmentObject(store)
                 }
             }
             .onDisappear { session.persist() }

@@ -5,8 +5,11 @@ import Foundation
 /// (PMC5524349) and of push-ups, squats and heel raises (PMC9042340).
 struct KcalTable: Decodable {
     struct Rule: Decodable { var r: String?; var load: Double; var body: Double; var max: Double }
-    var idle: Double, hold: Double, setMin: Double, warmMin: Double, maxReps: Double, maxHold: Double, dumbbellMax: Double
+    var idle: Double, hold: Double, setMin: Double, warmMin: Double, maxReps: Double, maxHold: Double, maxMin: Double, dumbbellMax: Double
     var holds: [String], body: [String], gym: [String]
+    /// Exact names: cardio kept in minutes (kcal per kg per minute), timed work and stretching (kcal per kg per second),
+    /// and the rule number for names the patterns would read wrong.
+    var mins: [String: Double], secs: [String: Double], pick: [String: Int]
     var bodyRe: String, holdRe: String, machineRe: String, pairRe: String, notPairRe: String
     var rules: [Rule]
     var dw: Rule, db: Rule
@@ -15,8 +18,8 @@ struct KcalTable: Decodable {
 struct KcalSet { var reps: Double; var weight: Double }
 
 final class KcalEngine {
-    enum Mode: String { case weighted = "w", bodyweight = "b", hold = "h" }
-    struct Info { var mode: Mode; var pair: Bool; var rule: KcalTable.Rule? }
+    enum Mode: String { case weighted = "w", bodyweight = "b", hold = "h", minutes = "m" }
+    struct Info { var mode: Mode; var pair: Bool; var rule: KcalTable.Rule?; var rate: Double? }
 
     let t: KcalTable
     private let holds: Set<String>, body: Set<String>, gym: Set<String>
@@ -48,12 +51,13 @@ final class KcalEngine {
         func has(_ r: NSRegularExpression) -> Bool { r.firstMatch(in: n, range: NSRange(n.startIndex..., in: n)) != nil }
         let machine = has(machineRe), bd = has(bodyRe)
         let mode: Mode
-        if holds.contains(n) { mode = .hold }
+        if t.mins[n] != nil { mode = .minutes }
+        else if holds.contains(n) || t.secs[n] != nil { mode = .hold }
         else if body.contains(n) { mode = .bodyweight }
         else if gym.contains(n) || machine { mode = !bd || machine ? .weighted : .bodyweight }
         else if bd { mode = .bodyweight }
         else { mode = has(holdRe) ? .hold : .weighted }
-        let i = Info(mode: mode, pair: has(pairRe) && !has(notPairRe), rule: rules.first { has($0.0) }?.1)
+        let i = Info(mode: mode, pair: has(pairRe) && !has(notPairRe), rule: t.pick[n].map { t.rules[$0] } ?? rules.first { has($0.0) }?.1, rate: t.mins[n] ?? t.secs[n])
         memo[n] = i
         return i
     }
@@ -63,7 +67,7 @@ final class KcalEngine {
     /// Heaviest believable value for the weight field (one dumbbell when there are two).
     func maxWeight(_ name: String, mode: Mode? = nil) -> Double {
         let i = info(name), m = mode ?? i.mode
-        if m == .hold { return 150 }
+        if m == .hold || m == .minutes { return 150 }
         let top = rule(i, m).max
         if m == .bodyweight { return min(top, 200) }
         return i.pair ? min(top / 2, t.dumbbellMax) : top
@@ -72,9 +76,23 @@ final class KcalEngine {
     func setKcal(_ name: String, reps: Double, weight: Double, bodyWeight bw: Double, mode: Mode? = nil) -> Double {
         let i = info(name), m = mode ?? i.mode
         let w = min(max(weight, 0), maxWeight(name, mode: m))
-        if m == .hold { return min(max(reps, 0), t.maxHold) * t.hold * (bw + w) }
+        if m == .hold { return min(max(reps, 0), t.maxHold) * (i.mode == .hold ? i.rate ?? t.hold : t.hold) * (bw + w) }
+        if m == .minutes { return min(max(reps, 0), t.maxMin) * (i.rate ?? 0.08) * (bw + w) }
         let r = rule(i, m)
         return min(max(reps, 0), t.maxReps) * max(0, r.body * bw + r.load * w * (m == .weighted && i.pair ? 2 : 1))
+    }
+
+    /// Lifting: 2 minutes a set plus the warm-up. Cardio: the minutes themselves. Timed work and stretching: their own time + 30 s.
+    func workoutMinutes(_ exercises: [(name: String, reps: [Double])]) -> Double {
+        var lift = 0.0, own = 0.0
+        for e in exercises {
+            let i = info(e.name)
+            for r in e.reps {
+                if i.mode == .minutes { own += r } else if i.rate != nil { own += r / 60 + 0.5 } else { lift += 1 }
+            }
+        }
+        guard lift + own > 0 else { return 0 }
+        return ((lift > 0 ? lift * t.setMin + t.warmMin : 0) + own + 0.5).rounded(.down)
     }
 
     /// Light activity between sets, above resting.

@@ -11,7 +11,9 @@ extension KcalEngine {
 }
 
 extension SetMode {
-    var kcalMode: KcalEngine.Mode { self == .weighted ? .weighted : (self == .bodyweight ? .bodyweight : .hold) }
+    var kcalMode: KcalEngine.Mode {
+        switch self { case .weighted: return .weighted; case .bodyweight: return .bodyweight; case .hold: return .hold; case .minutes: return .minutes }
+    }
 }
 
 /// One line of «откуда калории».
@@ -308,7 +310,10 @@ struct SetIssue: Identifiable, Equatable {
 
 enum SetCheck {
     static func maxWeight(_ name: String, _ mode: SetMode) -> Double { KcalEngine.shared.maxWeight(Lang.canon(name), mode: mode.kcalMode) }
-    static func maxReps(_ mode: SetMode) -> Double { mode == .hold ? KcalEngine.shared.t.maxHold : KcalEngine.shared.t.maxReps }
+    static func maxReps(_ mode: SetMode) -> Double {
+        let t = KcalEngine.shared.t
+        return mode == .hold ? t.maxHold : (mode == .minutes ? t.maxMin : t.maxReps)
+    }
     static func weightOK(_ name: String, _ mode: SetMode, _ w: Double) -> Bool { w <= maxWeight(name, mode) }
     static func repsOK(_ mode: SetMode, _ r: Double) -> Bool { r <= maxReps(mode) }
 
@@ -330,9 +335,10 @@ enum SetCheck {
         }
         let reps = sets.map(\.reps).max() ?? 0
         if reps > maxReps(mode) {
-            out.append(.init(kind: .wrong, text: mode == .hold ? LF("Слишком долго: можно до {0} секунд за подход.", fmt(maxReps(mode)))
+            out.append(.init(kind: .wrong, text: mode == .minutes ? LF("Слишком долго: можно до {0} минут за раз.", fmt(maxReps(mode)))
+                                                               : mode == .hold ? LF("Слишком долго: можно до {0} секунд за подход.", fmt(maxReps(mode)))
                                                                : LF("Слишком много повторов: можно до {0} за подход.", fmt(maxReps(mode)))))
-        } else if mode != .hold && reps > 100 {
+        } else if !mode.isTime && reps > 100 {
             out.append(.init(kind: .ask, text: LF("Точно {0} повторов за один подход?", fmt(reps))))
         }
         let ids = Set(sets.map(\.id))

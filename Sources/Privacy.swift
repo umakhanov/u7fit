@@ -3,7 +3,8 @@ import UIKit
 
 /// Permission to send words and photos to outside AI services (App Review 5.1.2). Asked once, can be taken back in settings.
 enum AIConsent {
-    private static let key = "flante.ai.ok"
+    /// v2: the coach now also gets recent workouts, so everybody is asked once more.
+    private static let key = "flante.ai.ok2"
     static var given: Bool {
         get { UserDefaults.standard.bool(forKey: key) }
         set { UserDefaults.standard.set(newValue, forKey: key) }
@@ -17,7 +18,7 @@ enum AIConsent {
         guard let top = topController() else { return false }
         return await withCheckedContinuation { c in
             let a = UIAlertController(title: L("Отправить ИИ?"),
-                                      message: L("Чтобы ответить, Flante отправит твоё сообщение или фото сервисам ИИ (Google, OpenAI), напрямую или через посредника, а тренеру — ещё вес, рост, возраст, пол и цель. Пульс, сон и данные «Здоровья» не отправляются."),
+                                      message: L("Чтобы ответить, Flante отправит твоё сообщение или фото сервисам ИИ (Google, OpenAI). Тренеру — ещё вес, рост, возраст, пол, цель и твои последние тренировки с весами. Пульс, сон и данные «Здоровья» не отправляются."),
                                       preferredStyle: .alert)
             a.addAction(UIAlertAction(title: L("Не сейчас"), style: .cancel) { _ in c.resume(returning: false) })
             a.addAction(UIAlertAction(title: L("Разрешаю"), style: .default) { _ in given = true; c.resume(returning: true) })

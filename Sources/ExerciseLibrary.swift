@@ -1,10 +1,13 @@
 import SwiftUI
 
 enum TrainPlace: String, Codable, CaseIterable, Identifiable {
-    case gym, street, bar
+    case gym, street, bar, cardio, stretch
+    /// Where a person's own exercise can go (older versions of the app know only these three).
+    static let own: [TrainPlace] = [.gym, .street, .bar]
     var id: String { rawValue }
     var title: String {
-        switch self { case .gym: return L("Зал"); case .street: return L("Своё тело"); case .bar: return L("Турник") }
+        switch self { case .gym: return L("Зал"); case .street: return L("Своё тело"); case .bar: return L("Турник")
+        case .cardio: return L("Кардио"); case .stretch: return L("Растяжка") }
     }
 }
 
@@ -99,326 +102,102 @@ struct LibExercise: Codable, Identifiable, Hashable {
     var place: TrainPlace
 }
 
-enum ExerciseLibrary {
-    static let all: [LibExercise] = {
-        func g(_ n: String, _ m: MuscleGroup) -> LibExercise { LibExercise(name: n, group: m, place: .gym) }
-        func s(_ n: String, _ m: MuscleGroup) -> LibExercise {
-            LibExercise(name: n, group: m, place: ExerciseLibrary.barKind[n] != nil ? .bar : .street)
+/// One row of exercises.json: the shared exercise base of the phone, the web app and the server.
+struct ExerciseMeta: Decodable {
+    var n: String                  // Russian name, the key everywhere
+    var g: MuscleGroup
+    var p: TrainPlace
+    var f: String?                 // photo folder
+    var q: Gear
+    var l: Int                     // 1 easy … 3 hard
+    var k: String?                 // section inside «Турник» and «Растяжка»
+}
+
+enum Gear: String, Decodable, CaseIterable, Identifiable {
+    case body, bar, db, kb, cable, mach, band, ball, med, roll, other
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .body: return L("Без снаряда"); case .bar: return L("Штанга"); case .db: return L("Гантели"); case .kb: return L("Гиря")
+        case .cable: return L("Блок"); case .mach: return L("Тренажёр"); case .band: return L("Резинка"); case .ball: return L("Фитбол")
+        case .med: return L("Медбол"); case .roll: return L("Ролик"); case .other: return L("Другое")
         }
-        func b(_ n: String, _ m: MuscleGroup) -> LibExercise { s(n, m) }
-        return [
-            g("Жим лёжа", .chest), g("Жим гантелей лёжа", .chest), g("Жим на наклонной скамье", .chest),
-            g("Жим гантелей на наклонной", .chest), g("Разведения гантелей", .chest), g("Сведения в кроссовере", .chest),
-            g("Жим в тренажёре на грудь", .chest), g("Бабочка (пек-дек)", .chest),
-            g("Становая тяга", .back), g("Тяга штанги в наклоне", .back), g("Тяга верхнего блока", .back),
-            g("Тяга нижнего блока", .back), g("Тяга гантели одной рукой", .back), g("Тяга Т-грифа", .back),
-            g("Пуловер в блоке", .back), g("Гиперэкстензия", .back),
-            g("Жим стоя (армейский)", .shoulders), g("Жим гантелей сидя", .shoulders), g("Махи гантелями в стороны", .shoulders),
-            g("Махи в наклоне", .shoulders), g("Тяга к подбородку", .shoulders), g("Face pull", .shoulders),
-            g("Подъём штанги на бицепс", .biceps), g("Подъём гантелей на бицепс", .biceps), g("Молотки", .biceps),
-            g("Сгибания на скамье Скотта", .biceps), g("Сгибания в блоке", .biceps),
-            g("Французский жим", .triceps), g("Разгибания на блоке", .triceps), g("Жим узким хватом", .triceps),
-            g("Разгибание из-за головы", .triceps),
-            g("Шраги", .traps), g("Шраги с гантелями", .traps), g("Прогулка фермера", .forearms), g("Сгибания запястий", .forearms),
-            g("Приседания со штангой", .quads), g("Фронтальные приседания", .quads), g("Жим ногами", .quads),
-            g("Разгибания ног", .quads), g("Гакк-приседания", .quads), g("Выпады с гантелями", .quads),
-            g("Болгарские сплит-приседания", .quads),
-            g("Румынская тяга", .hamstrings), g("Сгибания ног лёжа", .hamstrings), g("Сгибания ног сидя", .hamstrings),
-            g("Ягодичный мост со штангой", .glutes), g("Отведение ноги в кроссовере", .glutes), g("Разведение ног в тренажёре", .glutes),
-            g("Подъёмы на носки стоя", .calves), g("Подъёмы на носки сидя", .calves),
-            g("Скручивания на блоке", .abs), g("Подъём ног в висе", .abs), g("Планка", .abs), g("Русские скручивания", .abs),
-            g("Беговая дорожка", .cardio), g("Велотренажёр", .cardio), g("Гребной тренажёр", .cardio), g("Эллипс", .cardio),
+    }
+}
 
-            s("Подтягивания", .back), s("Подтягивания широким хватом", .back), s("Австралийские подтягивания", .back),
-            s("Подтягивания обратным хватом", .biceps), s("Выход силой", .back), s("Архер-подтягивания", .back),
-            s("Отжимания", .chest), s("Отжимания с широкой постановкой", .chest), s("Отжимания на брусьях", .chest),
-            s("Отжимания с хлопком", .chest), s("Отжимания в стойке на руках", .shoulders), s("Пайк-отжимания", .shoulders),
-            s("Алмазные отжимания", .triceps), s("Обратные отжимания от скамьи", .triceps),
-            s("Уголок (L-sit)", .abs), s("Подъём ног к перекладине", .abs), s("Скручивания", .abs), s("Планка на локтях", .abs),
-            s("Передний вис", .back), s("Планш", .shoulders), s("Человек-флаг", .abs), s("Стойка на руках", .shoulders),
-            s("Приседания", .quads), s("Пистолетик", .quads), s("Выпады", .quads), s("Зашагивания на тумбу", .quads),
-            s("Ягодичный мост", .glutes), s("Подъёмы на носки", .calves),
-            s("Берпи", .cardio), s("Прыжки на тумбу", .cardio), s("Выпрыгивания из приседа", .cardio),
-            s("Скакалка", .cardio), s("Бег", .cardio), s("Спринт в горку", .cardio), s("Прыжок в длину", .cardio),
+/// Sections inside «Растяжка».
+enum StretchKind: String, CaseIterable, Identifiable {
+    case neck, arms, back, hips, legs, calves, roll
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .neck: return L("Шея и плечи"); case .arms: return L("Грудь и руки"); case .back: return L("Спина и корпус")
+        case .hips: return L("Ягодицы и таз"); case .legs: return L("Бёдра и пах"); case .calves: return L("Икры и стопы")
+        case .roll: return L("Раскатка роликом")
+        }
+    }
+}
 
-            // more for every muscle group
-            g("Жим в Смите", .chest), g("Жим в Смите на наклонной", .chest), g("Жим лёжа на наклонной вниз", .chest),
-            g("Жим гантелей на наклонной вниз", .chest), g("Жим лёжа широким хватом", .chest), g("Жим гантелей хватом молот", .chest),
-            g("Жим в рычажном тренажёре", .chest), g("Жим в кроссовере стоя", .chest), g("Разведения на наклонной скамье", .chest),
-            g("Сведения в кроссовере на наклонной", .chest), g("Сведения в кроссовере снизу вверх", .chest), g("Пуловер с гантелью", .chest),
-            g("Отжимания на брусьях с весом", .chest), s("Отжимания с ногами на возвышении", .chest), s("Отжимания с упором на скамью", .chest),
-            s("Отжимания на одной руке", .chest), s("Отжимания с переходом в боковую планку", .chest), s("Отжимания на кулаках", .chest),
-            g("Тяга штанги обратным хватом", .back), g("Тяга Пендлея", .back), g("Становая тяга с плинтов", .back),
-            g("Тяга в рычажном тренажёре", .back), g("Верхняя тяга в рычажном тренажёре", .back), g("Тяга верхнего блока узким хватом", .back),
-            g("Тяга верхнего блока широким хватом", .back), g("Тяга верхнего блока обратным хватом", .back), g("Тяга нижнего блока одной рукой", .back),
-            g("Тяга гантелей лёжа на наклонной", .back), g("Пуловер на блоке с канатом", .back), g("Подтягивания в гравитроне", .back),
-            g("Становая тяга сумо", .back), s("Подтягивания нейтральным хватом", .back), s("Подтягивания с весом", .back),
-            s("Негативные подтягивания", .back), s("Лазание по канату", .back), s("Супермен", .back),
-            g("Жим Арнольда", .shoulders), g("Жим в тренажёре на плечи", .shoulders), g("Жим в Смите сидя", .shoulders),
-            g("Жим штанги сидя", .shoulders), g("Подъём гантелей перед собой", .shoulders), g("Подъём блина перед собой", .shoulders),
-            g("Махи в кроссовере в сторону", .shoulders), g("Тяга нижнего блока к подбородку", .shoulders), g("Обратные разведения в пек-деке", .shoulders),
-            g("Махи лёжа на заднюю дельту", .shoulders), s("Ходьба на руках", .shoulders), g("Концентрированные сгибания", .biceps),
-            g("Сгибания на наклонной скамье", .biceps), g("Молотки на наклонной скамье", .biceps), g("Сгибания с EZ-грифом", .biceps),
-            g("Паучьи сгибания", .biceps), g("Сгибания в кроссовере над головой", .biceps), g("Молотки на блоке с канатом", .biceps),
-            g("Сгибания Зоттмана", .biceps), g("Драг-сгибания", .biceps), g("Сгибания в тренажёре", .biceps),
-            g("Обратные сгибания со штангой", .biceps), s("Подтягивания узким обратным хватом", .biceps), g("Разгибания с канатом", .triceps),
-            g("Разгибания с канатом из-за головы", .triceps), g("Разгибания на блоке обратным хватом", .triceps), g("Разгибания одной рукой на блоке", .triceps),
-            g("Разгибание гантели в наклоне", .triceps), g("Французский жим с гантелями", .triceps), g("Французский жим с EZ-грифом", .triceps),
-            g("Жим Тейта", .triceps), g("Жим узким хватом в Смите", .triceps), g("Брусья в тренажёре", .triceps),
-            s("Отжимания узким хватом", .triceps), s("Разгибания на перекладине", .triceps), g("Обратные сгибания запястий", .forearms),
-            g("Сгибания запястий за спиной", .forearms), g("Сгибания запястий на блоке", .forearms), g("Обратные сгибания с гантелями", .forearms),
-            g("Ролик для запястий", .forearms), g("Удержание блинов", .forearms), s("Вис на перекладине", .forearms),
-            s("Вис на одной руке", .forearms), g("Шраги в Смите", .traps), g("Шраги в тренажёре", .traps),
-            g("Шраги на блоке", .traps), g("Шраги со штангой за спиной", .traps), g("Приседания в Смите", .quads),
-            g("Гоблет-приседания", .quads), g("Приседания с гантелями", .quads), g("Приседания на ящик", .quads),
-            g("Приседания Зерчера", .quads), g("Сисси-приседания", .quads), g("Выпады со штангой", .quads),
-            g("Выпады со штангой в ходьбе", .quads), g("Выпады в Смите", .quads), g("Жим ногами узкой постановкой", .quads),
-            g("Зашагивания на скамью с гантелями", .quads), g("Сведение ног в тренажёре", .quads), g("Трастеры с гирей", .quads),
-            s("Выпады назад", .quads), s("Выпады в прыжке", .quads), s("Сплит-приседания", .quads),
-            s("Приседания на одной ноге к скамье", .quads), s("Стульчик у стены", .quads), g("Становая тяга на прямых ногах", .hamstrings),
-            g("Румынская тяга с гантелями", .hamstrings), g("Доброе утро", .hamstrings), g("Сгибания ног стоя", .hamstrings),
-            g("Глют-хам подъём", .hamstrings), g("Становая тяга на одной ноге с гирей", .hamstrings), s("Сгибания ног на фитболе", .hamstrings),
-            s("Скандинавские сгибания", .hamstrings), g("Ягодичный мост со штангой на скамье", .glutes), g("Тяга каната между ног", .glutes),
-            g("Махи гирей", .glutes), g("Гиперэкстензия на ягодицы", .glutes), g("Приседания плие с гантелью", .glutes),
-            s("Ягодичный мост на одной ноге", .glutes), s("Подъём таза с паузой", .glutes), s("Махи ногой назад на четвереньках", .glutes),
-            s("Пожарный гидрант", .glutes), g("Подъёмы на носки в Смите", .calves), g("Подъёмы на носки в жиме ногами", .calves),
-            g("Ослиные подъёмы на носки", .calves), s("Подъёмы на носки на одной ноге", .calves), s("Прыжки на носках", .calves),
-            g("Скручивания на наклонной скамье", .abs), g("Обратные скручивания на скамье", .abs), g("Ролик для пресса", .abs),
-            g("Скручивания в тренажёре", .abs), g("Дровосек в кроссовере", .abs), g("Тяга блока снизу вверх по диагонали", .abs),
-            g("Жим Паллофа", .abs), g("Подъём ног лёжа на скамье", .abs), g("Подъём коленей на брусьях", .abs),
-            s("Подъём корпуса", .abs), s("Складной нож", .abs), s("Косые скручивания", .abs),
-            s("Велосипед", .abs), s("Ножницы", .abs), s("Махи ногами лёжа", .abs),
-            s("Скалолаз", .abs), s("Обратные скручивания", .abs), s("Мёртвый жук", .abs),
-            s("Боковая планка", .abs), s("Подъём коленей в висе", .abs), s("Дракон-флаг", .abs),
-            g("Степпер", .cardio), g("Лестница-эскалатор", .cardio), g("Велотренажёр лёжа", .cardio),
-            g("Толкание саней", .cardio), g("Протяжка саней", .cardio), g("Канаты", .cardio),
-            s("Звёздные прыжки", .cardio), s("Прыжки лягушкой", .cardio), s("Ползание медведем", .cardio),
-            s("Гусеница", .cardio), s("Джампинг-джек", .cardio), s("Бег с высоким подниманием колен", .cardio),
-            s("Бой с тенью", .cardio), s("Челночный бег", .cardio), s("Бег по лестнице", .cardio),
-
-            // турник, брусья, отжимания
-            g("Подъём штанги перед собой", .shoulders),
-            g("Подъём перед собой в кроссовере", .shoulders),
-            g("Подъём гантелей перед собой на наклонной", .shoulders),
-            g("Махи гантелями сидя", .shoulders),
-            g("Разведения на заднюю дельту в кроссовере", .shoulders),
-            g("Жимовой швунг", .shoulders),
-            g("Тяга гантелей в наклоне двумя руками", .back),
-            g("Тяга Т-грифа лёжа", .back),
-            g("Сгибания с гантелями поочерёдно", .biceps),
-            g("Сгибания с гантелями сидя", .biceps),
-            g("Сгибания на скамье Скотта в блоке", .biceps),
-            g("Сгибания с EZ-грифом узким хватом", .biceps),
-            g("Жим лёжа на полу", .chest),
-            g("Жим гантелей лёжа на полу", .chest),
-            g("Жим гантели одной рукой лёжа", .chest),
-            g("Сведения в кроссовере одной рукой", .chest),
-            g("Приседания со штангой над головой", .quads),
-            g("Ягодичный мост со штангой на полу", .glutes),
-            g("Жим гантелей стоя", .shoulders),
-            g("Жим гантелей стоя нейтральным хватом", .shoulders),
-            g("Жим гантели одной рукой стоя", .shoulders),
-            g("Жим в кроссовере сидя", .shoulders),
-            g("Тяга гантелей к подбородку", .shoulders),
-            g("Тяга к подбородку в Смите", .shoulders),
-            g("Разведения лёжа на скамье на заднюю дельту", .shoulders),
-            g("Махи гантелями в стороны и вперёд", .shoulders),
-            g("Жим Брэдфорда", .shoulders),
-            g("Кубинский жим", .shoulders),
-            g("Наружная ротация в кроссовере", .shoulders),
-            g("Сведения в кроссовере лёжа на скамье", .chest),
-            g("Разведения гантелей на наклонной вниз", .chest),
-            g("Жим в тренажёре на наклонной", .chest),
-            g("Жим в кроссовере на наклонной", .chest),
-            g("Жим гантелей на наклонной нейтральным хватом", .chest),
-            g("Пуловер со штангой", .chest),
-            s("Отжимания от скамьи", .chest),
-            g("Тяга верхнего блока одной рукой", .back),
-            g("Тяга верхнего блока V-рукоятью", .back),
-            g("Тяга штанги в наклоне в Смите", .back),
-            g("Тяга штанги лёжа на скамье", .back),
-            g("Тяга каната к лицу на заднюю дельту", .back),
-            g("Тяга гири в наклоне", .back),
-            g("Становая тяга с дефицитом", .back),
-            g("Молотки поочерёдно", .biceps),
-            g("Концентрированные сгибания стоя", .biceps),
-            g("Сгибания в тренажёре Скотта", .biceps),
-            g("Подъём штанги на бицепс широким хватом", .biceps),
-            g("Подъём штанги на бицепс узким хватом", .biceps),
-            g("Сгибания одной рукой в кроссовере", .biceps),
-            g("Сгибания на верхнем блоке", .biceps),
-            g("Сгибания гантели на скамье Скотта", .biceps),
-            g("Обратные сгибания в кроссовере", .forearms),
-            g("Разгибания на блоке с V-рукоятью", .triceps),
-            g("Французский жим стоя", .triceps),
-            g("Разгибание гантели из-за головы одной рукой", .triceps),
-            g("Разгибания в тренажёре на трицепс", .triceps),
-            g("JM-жим", .triceps),
-            g("Жим гантелей узким хватом", .triceps),
-            g("Разгибания лёжа на блоке", .triceps),
-            g("Приседания со штангой широкой стойкой", .quads),
-            g("Гакк-приседания со штангой", .quads),
-            g("Зашагивания на скамью со штангой", .quads),
-            g("Разгибание ноги одной ногой", .quads),
-            g("Приседания с гирями у груди", .quads),
-            g("Приседания со штангой до скамьи", .quads),
-            g("Подъёмы на носки со штангой", .calves),
-            g("Подъёмы на носки с гантелями", .calves),
-            g("Подъёмы на носки сидя со штангой", .calves),
-            g("Сведение ног в кроссовере", .glutes),
-            g("Обратная гиперэкстензия", .glutes),
-            g("Ягодичный мост в Смите", .glutes),
-            g("Становая тяга на прямых ногах в Смите", .hamstrings),
-            g("Гуд морнинг сидя", .hamstrings),
-            s("Боковые скручивания", .abs),
-            g("Наклоны в стороны с гантелью", .abs),
-            g("Русские скручивания в кроссовере", .abs),
-            s("Подтягивание коленей сидя на скамье", .abs),
-            s("Скручивания с руками за головой", .abs),
-            g("Ролик со штангой с колен", .abs),
-            s("Локоть к колену", .abs),
-            g("Турецкий подъём с гирей", .glutes),
-            g("Рывок гири", .shoulders),
-            g("Толчок двух гирь", .shoulders),
-            g("Взятие гири на грудь", .glutes),
-            g("Жим двух гирь стоя", .shoulders),
-            g("Жим Арнольда с гирей", .shoulders),
-            g("Взятие штанги на грудь", .quads),
-            g("Взятие на грудь с виса", .quads),
-            g("Рывок штанги с виса", .shoulders),
-            g("Взятие и жим", .quads),
-            s("Выпрыгивания с подтягиванием коленей", .quads),
-            g("Сгибания запястий стоя с гантелями", .forearms),
-            b("Подтягивания узким хватом", .back),
-            b("Подтягивания за голову", .back),
-            b("Подтягивания к груди", .back),
-            b("Подтягивания разнохватом", .back),
-            b("Подтягивания «печатная машинка»", .back),
-            b("Подтягивания на одной руке", .back),
-            b("Подтягивания с резинкой", .back),
-            b("Лопаточные подтягивания", .back),
-            b("Подтягивания с уголком", .back),
-            b("Подтягивания с паузой наверху", .back),
-            b("Взрывные подтягивания", .back),
-            b("Подтягивания с хлопком", .back),
-            b("Подтягивания на полотенце", .forearms),
-            b("Подтягивания на кольцах", .back),
-            b("Подтягивания коммандос", .back),
-            b("Подтягивания в прыжке", .back),
-            b("Киппинг-подтягивания", .back),
-            b("Выход силой через кач", .back),
-            b("Медленный выход силой", .back),
-            b("Выход силой на одну руку", .back),
-            b("Выход на кольцах", .back),
-            b("Подъём переворотом", .back),
-            b("Подъём разгибом", .back),
-            b("Выход на одну с переворотом", .back),
-            b("Солнышко", .back),
-            b("Брусья на грудь (наклон вперёд)", .chest),
-            b("Брусья на трицепс (корпус прямо)", .triceps),
-            b("Брусья на кольцах", .triceps),
-            b("Брусья с отягощением", .chest),
-            b("Отжимания на турнике", .triceps),
-            b("Корейские отжимания", .triceps),
-            b("Негативные отжимания на брусьях", .chest),
-            b("Брусья с паузой внизу", .chest),
-            b("Взрывные отжимания на брусьях", .chest),
-            b("Подъём ног на брусьях", .abs),
-            b("Уголок на брусьях", .abs),
-            b("Отжимания на кольцах", .chest),
-            b("Взрывные отжимания", .chest),
-            b("Отжимания с колен", .chest),
-            b("Отжимания с паузой внизу", .chest),
-            b("Отжимания архер", .chest),
-            b("Отжимания Спайдермен", .chest),
-            b("Отжимания на пальцах", .chest),
-            b("Отжимания с хлопком за спиной", .chest),
-            b("Псевдопланш-отжимания", .shoulders),
-            b("Индийские отжимания", .chest),
-            b("Отжимания с отягощением", .chest),
-            b("Подъём коленей в висе с поворотом", .abs),
-            b("Подъём прямых ног в висе до перекладины", .abs),
-            b("Дворники на турнике", .abs),
-            b("Уголок в висе", .abs),
-            b("Задний вис", .back),
-            b("Вис на перекладине с активными лопатками", .back),
-            b("Стойка на руках у стены", .shoulders),
-            b("Планш с поджатыми ногами", .shoulders),
-            b("Передний вис с поджатыми ногами", .back)
-        ]
+enum ExerciseLibrary {
+    static let meta: [ExerciseMeta] = {
+        guard let u = Bundle.main.url(forResource: "exercises", withExtension: "json"), let d = try? Data(contentsOf: u),
+              let m = try? JSONDecoder().decode([ExerciseMeta].self, from: d) else { return [] }
+        return m
     }()
+    private static let byName: [String: ExerciseMeta] = Dictionary(meta.map { ($0.n.lowercased(), $0) }, uniquingKeysWith: { a, _ in a })
+    static func info(_ name: String) -> ExerciseMeta? { byName[Lang.canon(name).lowercased().trimmingCharacters(in: .whitespaces)] }
 
-    /// Which «Турник» section each bar exercise lives in.
-    static let barKind: [String: BarKind] = [
-        "Подтягивания": .pull,
-        "Подтягивания широким хватом": .pull,
-        "Подтягивания обратным хватом": .pull,
-        "Подтягивания нейтральным хватом": .pull,
-        "Подтягивания узким обратным хватом": .pull,
-        "Архер-подтягивания": .pull,
-        "Подтягивания с весом": .pull,
-        "Негативные подтягивания": .pull,
-        "Австралийские подтягивания": .pull,
-        "Выход силой": .mu,
-        "Отжимания на брусьях": .dips,
-        "Разгибания на перекладине": .dips,
-        "Подъём ног к перекладине": .core,
-        "Подъём коленей в висе": .core,
-        "Уголок (L-sit)": .core,
-        "Передний вис": .stat,
-        "Человек-флаг": .stat,
-        "Вис на перекладине": .stat,
-        "Вис на одной руке": .stat,
-        "Подтягивания узким хватом": .pull,
-        "Подтягивания за голову": .pull,
-        "Подтягивания к груди": .pull,
-        "Подтягивания разнохватом": .pull,
-        "Подтягивания «печатная машинка»": .pull,
-        "Подтягивания на одной руке": .pull,
-        "Подтягивания с резинкой": .pull,
-        "Лопаточные подтягивания": .pull,
-        "Подтягивания с уголком": .pull,
-        "Подтягивания с паузой наверху": .pull,
-        "Взрывные подтягивания": .pull,
-        "Подтягивания с хлопком": .pull,
-        "Подтягивания на полотенце": .pull,
-        "Подтягивания на кольцах": .pull,
-        "Подтягивания коммандос": .pull,
-        "Подтягивания в прыжке": .pull,
-        "Киппинг-подтягивания": .pull,
-        "Выход силой через кач": .mu,
-        "Медленный выход силой": .mu,
-        "Выход силой на одну руку": .mu,
-        "Выход на кольцах": .mu,
-        "Подъём переворотом": .mu,
-        "Подъём разгибом": .mu,
-        "Выход на одну с переворотом": .mu,
-        "Солнышко": .mu,
-        "Брусья на грудь (наклон вперёд)": .dips,
-        "Брусья на трицепс (корпус прямо)": .dips,
-        "Брусья на кольцах": .dips,
-        "Брусья с отягощением": .dips,
-        "Отжимания на турнике": .dips,
-        "Корейские отжимания": .dips,
-        "Негативные отжимания на брусьях": .dips,
-        "Брусья с паузой внизу": .dips,
-        "Взрывные отжимания на брусьях": .dips,
-        "Подъём ног на брусьях": .dips,
-        "Уголок на брусьях": .dips,
-        "Отжимания на кольцах": .dips,
-        "Подъём коленей в висе с поворотом": .core,
-        "Подъём прямых ног в висе до перекладины": .core,
-        "Дворники на турнике": .core,
-        "Уголок в висе": .core,
-        "Задний вис": .stat,
-        "Вис на перекладине с активными лопатками": .stat,
-        "Передний вис с поджатыми ногами": .stat
-    ]
+    static let all: [LibExercise] = meta.map { LibExercise(name: $0.n, group: $0.g, place: $0.p) }
 
-    /// Finds the muscle group for any exercise name (library, custom, or by keywords).
+    /// Section inside «Турник» for each exercise done on a bar, dip bars or rings.
+    static let barKind: [String: BarKind] = Dictionary(meta.compactMap { m in m.p == .bar ? m.k.flatMap(BarKind.init).map { (m.n, $0) } : nil }, uniquingKeysWith: { a, _ in a })
+
+    /// Up to 8 moves for the same muscles, other gear first, never harder by more than one step.
+    static func similar(to name: String) -> [ExerciseMeta] {
+        guard let m = info(name) else { return [] }
+        func load(_ n: String) -> [MuscleGroup: Double] { Dictionary((Muscles.table[n] ?? []).map { ($0.0, $0.1) }, uniquingKeysWith: max) }
+        let a = load(m.n), mode = SetMode.of(m.n)
+        func head(_ s: String) -> String { String(s.lowercased().prefix(5)) }
+        let scored: [(ExerciseMeta, Double)] = meta.enumerated().compactMap { i, x in
+            guard x.n != m.n, x.g == m.g, (x.p == .stretch) == (m.p == .stretch), (x.p == .cardio) == (m.p == .cardio), x.l <= m.l + 1 else { return nil }
+            if m.p == .stretch && x.k != m.k { return nil }
+            let b = load(x.n)
+            var s = 0.0
+            for g in Set(a.keys).union(b.keys) { s -= abs((a[g] ?? 0) - (b[g] ?? 0)) }
+            if head(x.n) == head(m.n) { s += 0.8 }            // the same kind of movement: press for press, row for row
+            if x.q != m.q { s += 0.3 }
+            if SetMode.of(x.n) == mode { s += 0.2 }
+            return (x, s - Double(i) / 2000)                  // well-known moves come first in the base
+        }
+        // at most three of one gear, so the list really offers a way out
+        var out: [ExerciseMeta] = [], used: [Gear: Int] = [:]
+        for (x, _) in scored.sorted(by: { $0.1 > $1.1 }) where (used[x.q] ?? 0) < (m.p == .stretch || m.p == .cardio ? 8 : 3) {
+            out.append(x); used[x.q, default: 0] += 1
+            if out.count == 8 { break }
+        }
+        return out
+    }
+
+    /// Every word of the query, in any order, in the name, its translation, the muscle or the gear.
+    static func matches(_ e: LibExercise, _ words: [String]) -> Bool {
+        let hay = haystack(e)
+        return words.allSatisfy { hay.contains($0) }
+    }
+    private static var hay: [String: String] = [:]
+    private static func haystack(_ e: LibExercise) -> String {
+        if let h = hay[e.name] { return h }
+        let h = KcalEngine.norm([e.name, e.name.loc, e.group.title, info(e.name)?.q.title ?? "", e.place.title].joined(separator: " "))
+        hay[e.name] = h
+        return h
+    }
+    static func words(_ q: String) -> [String] { KcalEngine.norm(q).split(separator: " ").map(String.init) }
+
+    static func isStretch(_ name: String) -> Bool { info(name)?.p == .stretch }
+
     static func group(for name: String, custom: [LibExercise]) -> MuscleGroup? {
         let n = Lang.canon(name).lowercased().trimmingCharacters(in: .whitespaces)
-        if let e = (custom + all).first(where: { $0.name.lowercased() == n }) { return e.group }
+        if let e = custom.first(where: { $0.name.lowercased() == n }) { return e.group }
+        if let e = byName[n] { return e.g }
         let keys: [(String, MuscleGroup)] = [("жим лёж", .chest), ("жим леж", .chest), ("грудь", .chest), ("отжим", .chest), ("развед", .chest),
                                               ("тяга", .back), ("подтяг", .back), ("спин", .back),
                                               ("плеч", .shoulders), ("мах", .shoulders), ("армейск", .shoulders),
@@ -441,6 +220,10 @@ struct ExerciseLibraryPicker: View {
     @State private var query = ""
     @State private var group: MuscleGroup? = nil
     @State private var kind: BarKind? = nil
+    @State private var stretch: StretchKind? = nil
+    @State private var endurance: Bool? = nil
+    @State private var gear: Gear? = nil
+    @State private var level: Int? = nil
     @State private var selected: [String] = []
     @State private var showCustom = false
     @State private var info: LibExercise? = nil
@@ -450,12 +233,23 @@ struct ExerciseLibraryPicker: View {
     private var cleanQuery: String { query.lowercased().trimmingCharacters(in: .whitespaces) }
 
     private var items: [LibExercise] {
-        let q = cleanQuery
+        let words = ExerciseLibrary.words(query)
         var seen = Set<String>()
         return (custom + ExerciseLibrary.all).filter { e in
-            let fits = q.isEmpty
-                ? (e.place == place && (place == .bar ? (kind == nil || kindOf(e) == kind) : (group == nil || e.group == group)))
-                : (e.name.lowercased().contains(q) || e.name.loc.lowercased().contains(q))
+            let m = gear == nil && level == nil && place != .stretch ? nil : ExerciseLibrary.info(e.name)
+            if let gear, m?.q != gear { return false }
+            if let level, m?.l != level { return false }
+            let fits: Bool
+            if !words.isEmpty { fits = ExerciseLibrary.matches(e, words) }
+            else if e.place != place { fits = false }
+            else {
+                switch place {
+                case .bar: fits = kind == nil || kindOf(e) == kind
+                case .stretch: fits = stretch == nil || m?.k == stretch?.rawValue
+                case .cardio: fits = endurance == nil || (SetMode.of(e.name) == .minutes) == endurance
+                default: fits = group == nil || e.group == group
+                }
+            }
             return fits && seen.insert(e.name.lowercased()).inserted
         }
     }
@@ -477,39 +271,57 @@ struct ExerciseLibraryPicker: View {
         return .pull
     }
 
-    private var barSections: [BarKind] {
-        let set = Set(items.filter { $0.place == .bar }.map { kindOf($0) })
-        return BarKind.allCases.filter { set.contains($0) }
+    private var recent: [LibExercise] {
+        guard cleanQuery.isEmpty, group == nil, kind == nil, stretch == nil, endurance == nil, gear == nil, level == nil else { return [] }
+        var out: [LibExercise] = [], seen = Set<String>()
+        for w in store.db.workouts.sorted(by: { $0.date > $1.date }).prefix(30) {
+            for ex in w.exercises {
+                let n = Lang.canon(ex.name)
+                guard seen.insert(n).inserted else { continue }
+                if let e = custom.first(where: { $0.name == n }) ?? ExerciseLibrary.info(n).map({ LibExercise(name: $0.n, group: $0.g, place: $0.p) }), e.place == place { out.append(e) }
+                if out.count == 6 { return out }
+            }
+        }
+        return out
     }
-    private var useBarSections: Bool { cleanQuery.isEmpty && place == .bar }
-
-    private var shownGroups: [MuscleGroup] {
-        let set = Set(items.map(\.group))
-        return MuscleGroup.allCases.filter { set.contains($0) }
+    private var sections: [(id: String, icon: String, title: String, items: [LibExercise])] {
+        let list = items
+        if !cleanQuery.isEmpty || place == .gym || place == .street {
+            let by = Dictionary(grouping: list, by: \.group)
+            return MuscleGroup.allCases.compactMap { g in by[g].map { (g.rawValue, g.icon, g.title, $0) } }
+        }
+        switch place {
+        case .bar:
+            let by = Dictionary(grouping: list, by: kindOf)
+            return BarKind.allCases.compactMap { k in by[k].map { (k.rawValue, k.icon, k.title, $0) } }
+        case .stretch:
+            let by = Dictionary(grouping: list) { ExerciseLibrary.info($0.name)?.k ?? "" }
+            return StretchKind.allCases.compactMap { k in by[k.rawValue].map { (k.rawValue, "figure.flexibility", k.title, $0) } }
+        default:
+            let by = Dictionary(grouping: list) { SetMode.of($0.name) == .minutes }
+            return [(true, "figure.run", L("Выносливость, минуты")), (false, "bolt.fill", L("Прыжки и рывки"))].compactMap { v in by[v.0].map { ("\(v.0)", v.1, v.2, $0) } }
+        }
     }
-
     var body: some View {
         NavigationStack {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 8) {
-                        if items.isEmpty {
-                            Text(cleanQuery.isEmpty ? L("Здесь пока пусто") : L("Такого в базе нет — создай своё, это быстро"))
-                                .font(F.sub).foregroundStyle(Theme.text2)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(.top, 14).padding(.horizontal, 4)
-                        }
-                        if useBarSections {
-                            ForEach(barSections) { k in
-                                sectionHeader(icon: k.icon, title: k.title, count: items.filter { kindOf($0) == k }.count)
-                                ForEach(items.filter { kindOf($0) == k }) { e in row(e) }
-                            }
-                        } else {
-                            ForEach(shownGroups) { g in
-                                groupHeader(g)
-                                ForEach(items.filter { $0.group == g }) { e in row(e) }
-                            }
-                        }
-                        createCard
+                    let secs = sections, rec = recent
+                    if secs.isEmpty {
+                        Text(cleanQuery.isEmpty ? L("С такими фильтрами ничего нет") : L("Такого в базе нет — создай своё, это быстро"))
+                            .font(F.sub).foregroundStyle(Theme.text2)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.top, 14).padding(.horizontal, 4)
+                    }
+                    if !rec.isEmpty {
+                        sectionHeader(icon: "clock.arrow.circlepath", title: L("Недавние"), count: rec.count)
+                        ForEach(rec) { e in row(e).id("r-" + e.name) }
+                    }
+                    ForEach(secs, id: \.id) { sec in
+                        sectionHeader(icon: sec.icon, title: sec.title, count: sec.items.count)
+                        ForEach(sec.items) { e in row(e) }
+                    }
+                    createCard
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 16)
@@ -530,12 +342,12 @@ struct ExerciseLibraryPicker: View {
                 }
             }
             .sheet(item: $info) { e in
-                ExerciseInfoSheet(name: e.name, group: e.group) {
-                    if !selected.contains(e.name) { withAnimation { selected.append(e.name) } }
+                ExerciseInfoSheet(name: e.name, group: e.group) { n in
+                    if !selected.contains(n) { withAnimation { selected.append(n) } }
                 }
             }
             .sheet(isPresented: $showCustom) {
-                CustomExerciseSheet(initialName: query, place: place) { e in
+                CustomExerciseSheet(initialName: query, place: TrainPlace.own.contains(place) ? place : .street) { e in
                     var list = store.db.customExercises ?? []
                     list.removeAll { $0.name.lowercased() == e.name.lowercased() }
                     list.insert(e, at: 0)
@@ -554,7 +366,7 @@ struct ExerciseLibraryPicker: View {
         VStack(spacing: 10) {
             HStack(spacing: 10) {
                 Image(systemName: "magnifyingglass").font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.text3)
-                TextField(L("Найти упражнение"), text: $query)
+                TextField(LF("Найти среди {0} упражнений", "\(ExerciseLibrary.all.count)"), text: $query)
                     .foregroundStyle(Theme.text)
                     .focused($searching)
                     .submitLabel(.search)
@@ -565,8 +377,9 @@ struct ExerciseLibraryPicker: View {
                     }
                     .buttonStyle(.plain)
                 }
+                filterMenu
             }
-            .padding(.horizontal, 14).frame(height: 48)
+            .padding(.leading, 14).padding(.trailing, 6).frame(height: 48)
             .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.card))
             .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .stroke(searching ? Theme.accent.opacity(0.6) : Theme.stroke, lineWidth: 1))
@@ -576,9 +389,9 @@ struct ExerciseLibraryPicker: View {
                     ForEach(TrainPlace.allCases) { p in
                         Button {
                             haptic()
-                            withAnimation(.spring(response: 0.3)) { place = p; group = nil; kind = nil }
+                            withAnimation(.spring(response: 0.3)) { place = p; group = nil; kind = nil; stretch = nil; endurance = nil; gear = nil }
                         } label: {
-                            Text(p.title).font(.subheadline.weight(.bold))
+                            Text(p.title).font(.footnote.weight(.bold)).lineLimit(1).minimumScaleFactor(0.75)
                                 .frame(maxWidth: .infinity, minHeight: 38)
                                 .background(Capsule().fill(place == p ? Theme.accent : Color.clear))
                                 .foregroundStyle(place == p ? Theme.onAccent : Theme.text2)
@@ -594,6 +407,13 @@ struct ExerciseLibraryPicker: View {
                         if place == .bar {
                             chip(L("Все"), active: kind == nil) { kind = nil }
                             ForEach(BarKind.allCases) { k in chip(k.short, active: kind == k) { kind = k } }
+                        } else if place == .stretch {
+                            chip(L("Все"), active: stretch == nil) { stretch = nil }
+                            ForEach(StretchKind.allCases) { k in chip(k.title, active: stretch == k) { stretch = k } }
+                        } else if place == .cardio {
+                            chip(L("Все"), active: endurance == nil) { endurance = nil }
+                            chip(L("Выносливость"), active: endurance == true) { endurance = true }
+                            chip(L("Прыжки и рывки"), active: endurance == false) { endurance = false }
                         } else {
                             chip(L("Все"), active: group == nil) { group = nil }
                             ForEach(groupsHere) { g in chip(g.title, active: group == g) { group = g } }
@@ -608,10 +428,6 @@ struct ExerciseLibraryPicker: View {
         .overlay(alignment: .bottom) { Rectangle().fill(Theme.stroke).frame(height: 0.5) }
     }
 
-    private func groupHeader(_ g: MuscleGroup) -> some View {
-        sectionHeader(icon: g.icon, title: g.title, count: items.filter { $0.group == g }.count)
-    }
-
     private func sectionHeader(icon: String, title: String, count: Int) -> some View {
         HStack(spacing: 8) {
             Image(systemName: icon).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.accent)
@@ -620,6 +436,35 @@ struct ExerciseLibraryPicker: View {
             Spacer()
         }
         .padding(.top, 12).padding(.horizontal, 4)
+    }
+
+    private var gearsHere: [Gear] {
+        let set = Set(ExerciseLibrary.meta.filter { !cleanQuery.isEmpty || $0.p == place }.map(\.q))
+        return Gear.allCases.filter { set.contains($0) }
+    }
+
+    /// Gear and level: «есть только гантели», «попроще».
+    private var filterMenu: some View {
+        Menu {
+            Picker(L("Снаряд"), selection: $gear) {
+                Text(L("Любой снаряд")).tag(Gear?.none)
+                ForEach(gearsHere) { Text($0.title).tag(Gear?.some($0)) }
+            }
+            Picker(L("Сложность"), selection: $level) {
+                Text(L("Любая сложность")).tag(Int?.none)
+                Text(L("Просто")).tag(Int?.some(1)); Text(L("Средне")).tag(Int?.some(2)); Text(L("Сложно")).tag(Int?.some(3))
+            }
+        } label: {
+            let on = gear != nil || level != nil
+            HStack(spacing: 5) {
+                Image(systemName: "line.3.horizontal.decrease").font(.system(size: 15, weight: .bold))
+                if let gear { Text(gear.title).font(.caption.weight(.bold)).lineLimit(1) }
+            }
+            .foregroundStyle(on ? Theme.onAccent : Theme.text2)
+            .padding(.horizontal, 10).frame(minWidth: 38, minHeight: 36)
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(on ? Theme.accent : Theme.card2))
+        }
+        .accessibilityLabel(L("Фильтры: снаряд и сложность"))
     }
 
     // MARK: one exercise — the whole card is the button
@@ -632,7 +477,7 @@ struct ExerciseLibraryPicker: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(e.name.loc).font(F.body.weight(.semibold)).foregroundStyle(Theme.text)
                     .lineLimit(2).fixedSize(horizontal: false, vertical: true)
-                Text(custom.contains(e) ? LF("Своё · {0}", "\(e.group.title)") : e.group.title)
+                Text(custom.contains(e) ? LF("Своё · {0}", "\(e.group.title)") : e.group.shortTitle + (ExerciseLibrary.info(e.name).map { " · " + $0.q.title } ?? ""))
                     .font(F.caption).foregroundStyle(on ? Theme.accent : Theme.text3)
             }
             Spacer(minLength: 4)
@@ -776,7 +621,7 @@ struct CustomExerciseSheet: View {
                 .listRowBackground(Theme.card)
                 Section(header: FormHeader(L("Где"))) {
                     Picker(L("Где"), selection: $place) {
-                        ForEach(TrainPlace.allCases) { Text($0.title).tag($0) }
+                        ForEach(TrainPlace.own) { Text($0.title).tag($0) }
                     }
                     .pickerStyle(.segmented)
                 }
@@ -835,7 +680,7 @@ struct RecoveryCard: View {
         let custom = store.db.customExercises ?? []
         for w in store.db.workouts {
             for ex in w.exercises {
-                if let g = ExerciseLibrary.group(for: ex.name, custom: custom), w.date > (last[g] ?? .distantPast) {
+                if !ExerciseLibrary.isStretch(ex.name), let g = ExerciseLibrary.group(for: ex.name, custom: custom), w.date > (last[g] ?? .distantPast) {
                     last[g] = w.date
                 }
             }

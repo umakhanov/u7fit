@@ -22,7 +22,7 @@ enum Strength {
         sets.compactMap { e1rm(weight: $0.weight, reps: $0.reps) }.max()
     }
 
-    enum PRKind: String, Codable { case weight, e1rm, reps, hold, extra }
+    enum PRKind: String, Codable { case weight, e1rm, reps, hold, extra, minutes }
 
     struct PR: Identifiable, Hashable {
         var id: String { name + kind.rawValue }
@@ -36,7 +36,7 @@ enum Strength {
             case .weight: return L("Рабочий вес")
             case .e1rm: return L("Расчётный максимум")
             case .reps: return L("Повторения")
-            case .hold: return L("Время")
+            case .hold, .minutes: return L("Время")
             case .extra: return L("Доп. вес")
             }
         }
@@ -46,6 +46,7 @@ enum Strength {
             case .extra: return LF("+{0} кг", "\(fmt(value, 1))")
             case .reps: return LF("{0} раз", "\(fmt(value))")
             case .hold: return LF("{0} сек", "\(fmt(value))")
+            case .minutes: return LF("{0} мин", "\(fmt(value))")
             }
         }
         var deltaText: String? {
@@ -55,6 +56,7 @@ enum Strength {
             case .weight, .e1rm, .extra: return LF("+{0} кг", "\(fmt(d, 1))")
             case .reps: return LF("+{0}", "\(fmt(d))")
             case .hold: return LF("+{0} с", "\(fmt(d))")
+            case .minutes: return LF("+{0} мин", "\(fmt(d))")
             }
         }
     }
@@ -81,7 +83,7 @@ enum Strength {
             if let e = e1rm(weight: s.weight, reps: s.reps) { b.e1rm = max(b.e1rm, e) }
         case .bodyweight:
             if s.weight == 0 { b.reps = max(b.reps, s.reps) } else if s.reps >= 1 { b.extra = max(b.extra, s.weight) }
-        case .hold:
+        case .hold, .minutes:
             if s.weight == 0 { b.hold = max(b.hold, s.reps) } else if s.reps >= 5 { b.holdExtra = max(b.holdExtra, s.weight) }
         }
     }
@@ -106,8 +108,8 @@ enum Strength {
             case .bodyweight:
                 if old.reps > 0, now.reps > old.reps { out.append(PR(name: ex.name, kind: .reps, value: now.reps, previous: old.reps)) }
                 if old.extra > 0, now.extra > old.extra { out.append(PR(name: ex.name, kind: .extra, value: now.extra, previous: old.extra)) }
-            case .hold:
-                if old.hold > 0, now.hold > old.hold { out.append(PR(name: ex.name, kind: .hold, value: now.hold, previous: old.hold)) }
+            case .hold, .minutes:
+                if old.hold > 0, now.hold > old.hold { out.append(PR(name: ex.name, kind: mode == .minutes ? .minutes : .hold, value: now.hold, previous: old.hold)) }
                 if old.holdExtra > 0, now.holdExtra > old.holdExtra { out.append(PR(name: ex.name, kind: .extra, value: now.holdExtra, previous: old.holdExtra)) }
             }
         }

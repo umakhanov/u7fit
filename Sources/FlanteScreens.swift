@@ -936,12 +936,12 @@ struct AppearancePicker: View {
                         haptic()
                         theme.accent = a
                     } label: {
-                        HStack(spacing: 10) {
-                            Circle().fill(a.color).frame(width: 20, height: 20)
-                            Text(a.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                            Spacer(minLength: 0)
+                        VStack(spacing: 8) {
+                            Circle().fill(a.color).frame(width: 26, height: 26)
+                            Text(a.title).font(.caption.weight(.semibold)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.7)
                         }
-                        .padding(12)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 12).padding(.horizontal, 4)
                         .background(RoundedRectangle(cornerRadius: 16).fill(Theme.card2))
                         .overlay(RoundedRectangle(cornerRadius: 16).stroke(theme.accent == a ? Theme.accent : Color.clear, lineWidth: 2))
                     }
