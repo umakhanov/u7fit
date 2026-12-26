@@ -62,6 +62,15 @@ enum Demo {
         let start = cal.startOfDay(for: Date())
         let sets = [WorkoutSet(reps: 10, weight: 60), WorkoutSet(reps: 8, weight: 65), WorkoutSet(reps: 8, weight: 65)]
         store.db.workouts = [Workout(date: start.addingTimeInterval(1090 * 60), type: .strength, title: "", durationMin: 50, calories: 210, exercises: [ExerciseEntry(name: "Жим лёжа", sets: sets)], timed: true, netKcal: true)]
+        if screen == "coach" || screen == "week" {
+            func it(_ n: String, _ s: Int, _ r: String, _ w: Double?, _ rest: String?) -> CoachPlanItemDTO { CoachPlanItemDTO(name: n, sets: s, reps: r, rest: rest, detail: nil, weight: w) }
+            let a = CoachPlanBlockDTO(title: "Понедельник — грудь и трицепс", items: [it("Жим лёжа", 4, "8–10", 62.5, "90 сек"), it("Жим гантелей на наклонной", 3, "10–12", 22.5, "90 сек"), it("Разгибания на блоке", 3, "12–15", nil, "60 сек")])
+            let b = CoachPlanBlockDTO(title: "Среда — кардио и растяжка", items: [it("Бег", 1, "20 мин", nil, nil), it("Растяжка икр, ладони на стене", 2, "30 сек", nil, nil)])
+            var m = CoachMessage(role: "assistant", text: "Грудь отдыхала три дня, поэтому сегодня жим. Вес чуть выше прошлого раза.")
+            m.plan = CoachPlanDTO(title: screen == "week" ? "Неделя" : "День груди", intro: "Начни с жима, пока есть силы.", blocks: screen == "week" ? [a, b] : [a], tips: ["Оставляй 1–2 повтора в запасе."], week: screen == "week")
+            m.next = ["Сделай короче", "Замени жим", "А что завтра?"]
+            CoachChats.save(CoachChat(id: UUID(), updated: Date(), messages: [CoachMessage(role: "user", text: "Составь тренировку на сегодня"), m]), login: store.login)
+        }
         // today must look like a finished day whatever the simulator clock says
     }
 }
@@ -82,6 +91,14 @@ struct DemoRoot: View {
             case "picker": DevicePickerSheet()
             case "sleep": SleepDetailSheet(day: day)
             case "metric": MetricSheet(metric: .hrv, day: day)
+            case "expick": ExerciseLibraryPicker { _ in }
+            case "excardio": ExerciseLibraryPicker(place: .cardio) { _ in }
+            case "exstretch": ExerciseLibraryPicker(place: .stretch) { _ in }
+            case "exinfo": ExerciseInfoSheet(name: "Жим лёжа", group: nil, onReplace: { _ in })
+            case "exinfo2": ExerciseInfoSheet(name: "Растяжка икр, ладони на стене", group: nil)
+            case "coach": CoachView()
+            case "week": CoachView()
+            case "look": ScrollView { AppearancePicker().padding() }
             case "delete": DeleteAccountSheet()
             case "norm": NormSheet(date: day)
             case "settings": ProfileView()

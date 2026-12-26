@@ -214,9 +214,9 @@ enum ExerciseLibrary {
 struct ExerciseLibraryPicker: View {
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
+    @State var place: TrainPlace = .gym
     var onAdd: ([String]) -> Void
 
-    @State private var place: TrainPlace = .gym
     @State private var query = ""
     @State private var group: MuscleGroup? = nil
     @State private var kind: BarKind? = nil
@@ -366,7 +366,7 @@ struct ExerciseLibraryPicker: View {
         VStack(spacing: 10) {
             HStack(spacing: 10) {
                 Image(systemName: "magnifyingglass").font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.text3)
-                TextField(LF("Найти среди {0} упражнений", "\(ExerciseLibrary.all.count)"), text: $query)
+                TextField(LF("{0} упражнений", "\(ExerciseLibrary.all.count)"), text: $query)
                     .foregroundStyle(Theme.text)
                     .focused($searching)
                     .submitLabel(.search)
@@ -476,7 +476,7 @@ struct ExerciseLibraryPicker: View {
             ExerciseVisual(name: e.name, group: e.group, size: 60, corner: 14)
             VStack(alignment: .leading, spacing: 4) {
                 Text(e.name.loc).font(F.body.weight(.semibold)).foregroundStyle(Theme.text)
-                    .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(3).fixedSize(horizontal: false, vertical: true)
                 Text(custom.contains(e) ? LF("Своё · {0}", "\(e.group.title)") : e.group.shortTitle + (ExerciseLibrary.info(e.name).map { " · " + $0.q.title } ?? ""))
                     .font(F.caption).foregroundStyle(on ? Theme.accent : Theme.text3)
             }
