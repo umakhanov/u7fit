@@ -17,7 +17,7 @@ struct FlanteApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView()
+            root
                 .id(theme.key)                       // rebuild everything when the look changes
                 .environmentObject(store)
                 .environmentObject(steps)
@@ -26,6 +26,16 @@ struct FlanteApp: App {
                 .tint(Theme.accent)
                 .foregroundStyle(Theme.text)
         }
+    }
+}
+
+private extension FlanteApp {
+    @ViewBuilder var root: some View {
+        #if DEBUG
+        if Demo.on { DemoRoot().onAppear { if store.db.workouts.isEmpty { Demo.fill(store) } } } else { RootView() }
+        #else
+        RootView()
+        #endif
     }
 }
 
@@ -113,7 +123,7 @@ struct MainTabs: View {
     @State private var tab = min(ThemeSettings.shared.lastTab, 3)
     @State private var keyboard = false
 
-    private var showBody: Bool { pulse.savedID != nil || health.enabled || whoop.connected || store.hasPulseData }
+    private var showBody: Bool { true }
     private var showBanner: Bool { session.active && !session.showScreen }
 
     var body: some View {

@@ -38,4 +38,15 @@ enum FoodCheck {
         if kcal < mac - tol - fiber * 2.5 { return Verdict(kind: .less, fix: exp, expected: exp) }
         return nil
     }
+
+    /// Grain, pasta and pulses are labelled dry. Returns how many times heavier they get when cooked, nil when it doesn't apply.
+    static func dry(_ name: String, kcal: Double) -> Double? {
+        let n = name.lowercased().replacingOccurrences(of: "ё", with: "е")
+        guard kcal >= 280, kcal <= 400, !["готов", "варен", "отварн", "cooked", "boiled", "хлеб", "хлопья для", "чипс", "печен", "батон", "мюсли", "crisp", "bread", "cake", "хлебц", "снек", "лапша быстр"].contains(where: n.contains) else { return nil }
+        if ["макарон", "спагетти", "паста", "лапша", "вермишель", "pasta", "spaghetti", "noodle"].contains(where: n.contains) { return 2.3 }
+        if ["рис", "греч", "булгур", "киноа", "перлов", "пшен", "кускус", "rice", "buckwheat", "bulgur", "quinoa", "couscous"].contains(where: { w in n.split(whereSeparator: { !$0.isLetter }).contains { $0.hasPrefix(w) } }) { return 2.8 }
+        if ["чечевиц", "фасол", "горох", "lentil", "chickpea", "beans"].contains(where: { w in n.split(whereSeparator: { !$0.isLetter }).contains { $0.hasPrefix(w) } }) { return 2.4 }
+        if n.split(whereSeparator: { !$0.isLetter }).contains("нут") { return 2.4 }
+        return nil
+    }
 }

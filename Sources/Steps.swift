@@ -38,7 +38,24 @@ final class StepsManager: ObservableObject {
                 }
             }
         }
+        fillBouts(store: store)
         startLive(store: store)
+    }
+
+    /// Steps inside each effort: tells walking and running from lifting, heat or stress, and keeps steps from counting twice.
+    private func fillBouts(store: Store) {
+        let cal = Calendar.current
+        for i in 0..<7 {
+            let day = cal.startOfDay(for: Date().adding(days: -i)), key = Store.hrDayKey(day)
+            for b in store.db.hr?[key]?.bouts ?? [] where b.steps == nil {
+                let a = day.addingTimeInterval(Double(b.start) * 60), z = day.addingTimeInterval(Double(b.end) * 60)
+                guard z < Date() else { continue }
+                pedometer.queryPedometerData(from: a, to: z) { data, _ in
+                    guard let n = data?.numberOfSteps.doubleValue else { return }
+                    DispatchQueue.main.async { store.setBoutSteps(key, start: b.start, end: b.end, steps: n) }
+                }
+            }
+        }
     }
 
     private func startLive(store: Store) {
@@ -82,7 +99,7 @@ struct StepsCard: View {
                         Text(LF("из {0}", "\(fmt(goal))")).font(F.sub).foregroundStyle(Theme.text3)
                     }
                     Text(steps.denied ? L("Нет доступа к движению — открой настройки")
-                         : LF("{0} км · {1} ккал", "\(fmt(steps.distanceKm, 1))", "\(fmt(store.stepsKcal(on: Date())))"))
+                         : LF("{0} · {1} ккал", Units.distance(steps.distanceKm), "\(fmt(store.stepsKcal(on: Date())))"))
                         .font(F.caption).foregroundStyle(steps.denied ? Theme.fat : Theme.text2)
                 }
                 Spacer(minLength: 0)
@@ -144,7 +161,7 @@ struct StepsView: View {
                             }
                             .frame(width: 170, height: 170)
                             HStack(spacing: 0) {
-                                stat(fmt(km, 1), L("км"))
+                                stat(fmt(Units.imperial ? km * 0.621371 : km, 1), Units.imperial ? L("мили") : L("км"))
                                 stat(fmt(kcal), L("ккал"))
                                 stat(sel >= store.stepsGoal ? L("да") : "\(Int(min(sel / store.stepsGoal, 1) * 100))%", L("цель"))
                             }

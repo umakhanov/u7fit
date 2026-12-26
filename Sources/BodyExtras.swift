@@ -70,17 +70,6 @@ extension Store {
     }
 }
 
-enum HealthRange {
-    case within, out, calibrating(Int), none
-
-    /// A value against the personal range: mean ± max(2 SD, a floor), WHOOP-style. Needs 4 nights first.
-    static func check(_ v: Double?, _ b: (mean: Double, sd: Double, n: Int)?, floor: Double) -> HealthRange {
-        guard let v else { return .none }
-        guard let b, b.n >= 4 else { return .calibrating(b?.n ?? 0) }
-        return abs(v - b.mean) <= max(2 * b.sd, floor) ? .within : .out
-    }
-}
-
 // MARK: - Day switcher and calendar
 
 struct BodyDayBar: View {
@@ -205,7 +194,6 @@ struct SleepDetailSheet: View {
                         if let a = d.sleepStart, let b = d.sleepEnd, b > a { timeline(d, a, b) }
                         stages(d, m)
                         numbers(d, m)
-                        if let hr = nightPulse(d) { pulseChart(hr) }
                         Text(L("Норма сна: 8–10 часов в 13–17 лет, 7–9 часов у взрослых. Эффективность — доля времени в постели, когда ты спал. Стабильность — насколько одинаково ты ложился и вставал последние 4 ночи."))
                             .font(F.caption).foregroundStyle(Theme.text3).fixedSize(horizontal: false, vertical: true)
                     } else {
@@ -245,41 +233,8 @@ struct SleepDetailSheet: View {
         }
     }
 
-    private static func kindColor(_ k: Int) -> Color {
-        switch k {
-        case 2: return Theme.fat
-        case 3: return Theme.protein.opacity(0.75)
-        case 4: return Color(hex: 0xC56BFF)
-        case 5: return Color(hex: 0x8E7BFF)
-        default: return Theme.protein
-        }
-    }
-
     private func timeline(_ d: HRDay, _ a: Int, _ b: Int) -> some View {
-        let segs = d.segs ?? [[a, b, 1]]
-        let total = CGFloat(b - a)
-        return Card {
-            VStack(alignment: .leading, spacing: 10) {
-                Text(L("Ночь по времени")).font(F.headline).foregroundStyle(Theme.text)
-                GeometryReader { g in
-                    ZStack(alignment: .leading) {
-                        RoundedRectangle(cornerRadius: 6).fill(Theme.card2)
-                        ForEach(Array(segs.enumerated()), id: \.offset) { _, s in
-                            let x = CGFloat(max(s[0], a) - a) / total * g.size.width
-                            let w = max(1, CGFloat(min(s[1], b) - max(s[0], a)) / total * g.size.width)
-                            Rectangle().fill(Self.kindColor(s[2])).frame(width: w).offset(x: x)
-                        }
-                    }
-                    .clipShape(RoundedRectangle(cornerRadius: 6))
-                }
-                .frame(height: 34)
-                HStack {
-                    Text(Store.sleepClock(a)).font(F.caption).foregroundStyle(Theme.text2)
-                    Spacer()
-                    Text(Store.sleepClock(b)).font(F.caption).foregroundStyle(Theme.text2)
-                }
-            }
-        }
+        Card { NightScrubber(segs: d.segs ?? [[a, b, 1]], pulse: store.nightPulse(day), a: a, b: b) }
     }
 
     private func stages(_ d: HRDay, _ m: Double) -> some View {
@@ -299,7 +254,7 @@ struct SleepDetailSheet: View {
                 ForEach(Array(rows.enumerated()), id: \.offset) { _, r in
                     VStack(alignment: .leading, spacing: 5) {
                         HStack {
-                            Circle().fill(Self.kindColor(r.2)).frame(width: 8, height: 8)
+                            Circle().fill(SleepStage.color(r.2)).frame(width: 8, height: 8)
                             Text(r.0).font(F.sub).foregroundStyle(Theme.text)
                             Text("\(Int((r.1 / all * 100).rounded()))%").font(F.caption).foregroundStyle(Theme.text3)
                             Spacer()
@@ -308,7 +263,7 @@ struct SleepDetailSheet: View {
                         GeometryReader { g in
                             ZStack(alignment: .leading) {
                                 Capsule().fill(Theme.card2)
-                                Capsule().fill(Self.kindColor(r.2)).frame(width: max(4, g.size.width * CGFloat(r.1 / all)))
+                                Capsule().fill(SleepStage.color(r.2)).frame(width: max(4, g.size.width * CGFloat(r.1 / all)))
                             }
                         }
                         .frame(height: 6)
@@ -347,106 +302,6 @@ struct SleepDetailSheet: View {
                     }
                 }
             }
-        }
-    }
-
-    private func nightPulse(_ d: HRDay) -> [(Int, Int)]? {
-        guard let a = d.sleepStart, let b = d.sleepEnd, b > a, a < 840 else { return nil }
-        var night: [Int] = []
-        if let p = store.hrDay(day.adding(days: -1))?.mins, p.count == 1440 { night += p[1260..<1440] } else { night += Array(repeating: 0, count: 180) }
-        night += (d.mins?.count == 1440 ? Array(d.mins![0..<660]) : Array(repeating: 0, count: 660))
-        let pts = (max(0, a)...min(night.count - 1, b)).compactMap { i in night[i] > 0 ? (i, night[i]) : nil }
-        return pts.count >= 30 ? pts : nil
-    }
-
-    private func pulseChart(_ pts: [(Int, Int)]) -> some View {
-        Card {
-            VStack(alignment: .leading, spacing: 10) {
-                Text(L("Пульс за ночь")).font(F.headline).foregroundStyle(Theme.text)
-                Chart(Array(pts.enumerated()), id: \.offset) { _, p in
-                    LineMark(x: .value("t", p.0), y: .value("bpm", p.1)).foregroundStyle(Theme.bad).interpolationMethod(.catmullRom)
-                }
-                .chartXAxis {
-                    AxisMarks(values: .automatic(desiredCount: 4)) { v in
-                        AxisValueLabel { if let i = v.as(Int.self) { Text(Store.sleepClock(i)).font(F.caption) } }
-                    }
-                }
-                .chartYScale(domain: .automatic(includesZero: false))
-                .frame(height: 140)
-            }
-        }
-    }
-}
-
-// MARK: - Health monitor
-
-struct HealthMonitorCard: View {
-    @EnvironmentObject var store: Store
-    let day: Date
-
-    var body: some View {
-        let d = store.hrDay(day)
-        let rows: [(String, String, String?, HealthRange, String)] = [
-            (L("Дыхание"), "lungs.fill", d?.resp.map { LF("{0} вд/мин", fmt($0, 1)) },
-             HealthRange.check(d?.resp, store.baseline({ $0.resp }, before: day), floor: 1), "RESP"),
-            (L("Кислород"), "drop.fill", d?.spo2.map { "\(fmt($0))%" },
-             HealthRange.check(d?.spo2, store.baseline({ $0.spo2 }, before: day), floor: 2), "SpO₂"),
-            (L("Пульс покоя"), "heart.fill", (d?.hkRest ?? d?.nightRest).map { LF("{0} уд/мин", fmt($0)) },
-             HealthRange.check(d?.hkRest ?? d?.nightRest, store.baseline({ $0.hkRest ?? $0.nightRest }, before: day), floor: 4), "RHR"),
-            (L("Вариабельность"), "waveform.path.ecg", d?.hrv.map { LF("{0} мс", fmt($0)) },
-             HealthRange.check(d?.hrv, store.baseline({ $0.hrv }, before: day), floor: 8), "HRV"),
-            (L("Температура"), "thermometer.medium", d?.temp.map { "\(fmt($0, 1)) °C" },
-             HealthRange.check(d?.temp, store.baseline({ $0.temp }, before: day), floor: 0.5), "TEMP")
-        ]
-        let have = rows.filter { if case .none = $0.3 { return false }; return true }
-        let ok = rows.filter { if case .within = $0.3 { return true }; return false }.count
-        return Card {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    Label(L("Монитор здоровья"), systemImage: "cross.case.fill").font(F.headline).foregroundStyle(Theme.text)
-                    Spacer()
-                    if !have.isEmpty { Text(LF("{0}/{1} в норме", "\(ok)", "\(have.count)")).font(F.caption.weight(.bold)).foregroundStyle(ok == have.count ? Theme.good : Theme.fat) }
-                }
-                HStack(spacing: 0) {
-                    ForEach(Array(rows.enumerated()), id: \.offset) { _, r in
-                        VStack(spacing: 6) {
-                            Image(systemName: r.1).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.text2)
-                            Text(r.4).font(.system(size: 10, weight: .heavy)).foregroundStyle(Theme.text3)
-                            status(r.3)
-                        }
-                        .frame(maxWidth: .infinity)
-                    }
-                }
-                ForEach(Array(rows.enumerated()), id: \.offset) { i, r in
-                    if i > 0 { RowDivider() }
-                    HStack {
-                        Text(r.0).font(F.sub).foregroundStyle(Theme.text)
-                        Spacer()
-                        Text(r.2 ?? L("нет данных")).font(r.2 == nil ? F.caption : F.number(16)).foregroundStyle(r.2 == nil ? Theme.text3 : Theme.text)
-                        rangeText(r.3)
-                    }
-                }
-                Text(L("Норма — твой обычный диапазон за последние 30 ночей. Первые 4 ночи идёт калибровка. Если показатель вышел за диапазон, это повод отдохнуть и понаблюдать, а не диагноз."))
-                    .font(F.caption).foregroundStyle(Theme.text3).fixedSize(horizontal: false, vertical: true)
-            }
-        }
-    }
-
-    @ViewBuilder private func status(_ r: HealthRange) -> some View {
-        switch r {
-        case .within: Image(systemName: "checkmark.square.fill").foregroundStyle(Theme.good)
-        case .out: Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.fat)
-        case .calibrating: Image(systemName: "hourglass").foregroundStyle(Theme.text3)
-        case .none: Image(systemName: "minus.square").foregroundStyle(Theme.text3.opacity(0.6))
-        }
-    }
-
-    @ViewBuilder private func rangeText(_ r: HealthRange) -> some View {
-        switch r {
-        case .within: Text(L("норма")).font(F.caption.weight(.semibold)).foregroundStyle(Theme.good).frame(width: 74, alignment: .trailing)
-        case .out: Text(L("вне нормы")).font(F.caption.weight(.semibold)).foregroundStyle(Theme.fat).frame(width: 74, alignment: .trailing)
-        case .calibrating(let n): Text(LF("калибр. {0}/4", "\(n)")).font(F.caption).foregroundStyle(Theme.text3).frame(width: 74, alignment: .trailing)
-        case .none: Color.clear.frame(width: 74, height: 1)
         }
     }
 }
@@ -497,142 +352,5 @@ struct StressCard: View {
             HStack(spacing: 4) { Circle().fill(c).frame(width: 7, height: 7); Text(t).font(F.caption).foregroundStyle(Theme.text2) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-// MARK: - Strain & recovery over a week
-
-struct StrainRecoveryCard: View {
-    @EnvironmentObject var store: Store
-    let day: Date
-    var body: some View {
-        let days = (0..<7).reversed().map { day.adding(days: -$0) }
-        let f = DateFormatter()
-        f.locale = Locale(identifier: Lang.isRu ? "ru_RU" : "en_US")
-        f.dateFormat = "EE"
-        let pts = days.map { d in (label: f.string(from: d).capitalized, strain: store.strain(d), rec: store.recovery(d)) }
-        let recs = pts.compactMap { $0.rec }, strains = pts.compactMap { $0.strain }
-        return Card {
-            VStack(alignment: .leading, spacing: 12) {
-                Text(L("Нагрузка и восстановление")).font(F.headline).foregroundStyle(Theme.text)
-                Chart {
-                    ForEach(Array(pts.enumerated()), id: \.offset) { _, p in
-                        if let s = p.strain {
-                            BarMark(x: .value("d", p.label), y: .value("v", s), width: 16)
-                                .foregroundStyle(Theme.protein.opacity(0.55)).cornerRadius(4)
-                        }
-                    }
-                    ForEach(Array(pts.enumerated()), id: \.offset) { _, p in
-                        if let r = p.rec {
-                            LineMark(x: .value("d", p.label), y: .value("v", r), series: .value("k", "rec"))
-                                .foregroundStyle(Theme.text2).interpolationMethod(.monotone)
-                            PointMark(x: .value("d", p.label), y: .value("v", r)).foregroundStyle(PulseUI.recoveryColor(r)).symbolSize(55)
-                        }
-                    }
-                }
-                .chartYScale(domain: 0...100)
-                .chartYAxis { AxisMarks(values: [0, 34, 67, 100]) }
-                .frame(height: 170)
-                HStack(spacing: 14) {
-                    HStack(spacing: 5) { RoundedRectangle(cornerRadius: 2).fill(Theme.protein.opacity(0.55)).frame(width: 10, height: 10); Text(L("нагрузка")).font(F.caption).foregroundStyle(Theme.text2) }
-                    HStack(spacing: 5) { Circle().fill(Theme.good).frame(width: 9, height: 9); Text(L("восстановление")).font(F.caption).foregroundStyle(Theme.text2) }
-                    Spacer()
-                }
-                HStack(spacing: 0) {
-                    avg(L("Ср. восстановление"), recs.isEmpty ? "—" : "\(Int((recs.reduce(0, +) / Double(recs.count)).rounded()))%")
-                    avg(L("Ср. нагрузка"), strains.isEmpty ? "—" : fmt(strains.reduce(0, +) / Double(strains.count)))
-                }
-            }
-        }
-    }
-    private func avg(_ t: String, _ v: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(t).font(F.caption).foregroundStyle(Theme.text2)
-            Text(v).font(F.number(18)).foregroundStyle(Theme.text)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-// MARK: - Dashboard (value vs your 30-day average)
-
-struct BodyDashboard: View {
-    @EnvironmentObject var store: Store
-    let day: Date
-
-    private func avg30(_ f: (Date) -> Double?) -> Double? {
-        let v = (1...30).compactMap { f(day.adding(days: -$0)) }.filter { $0 > 0 }
-        return v.isEmpty ? nil : v.reduce(0, +) / Double(v.count)
-    }
-    private func week(_ f: (Date) -> Double) -> Double { (0..<7).reduce(0) { $0 + f(day.adding(days: -$1)) } }
-
-    var body: some View {
-        let d = store.hrDay(day)
-        let cal = Calendar.current
-        let strengthMin: Double = week { x in
-            let own = store.workouts(on: x).filter { $0.type == .strength }.reduce(0) { $0 + $1.durationMin }
-            let watch = (store.hrDay(x)?.acts ?? []).filter { $0.kind == L("Силовая") }.reduce(0) { $0 + $1.min }
-            return max(own, watch)
-        }
-        let dayEnd = cal.startOfDay(for: day.adding(days: 1)), monthAgo = day.adding(days: -30)
-        let weightNow: Double? = store.sortedWeights.last(where: { $0.date <= dayEnd })?.kg
-        let weightOld: Double? = store.sortedWeights.last(where: { $0.date <= monthAgo })?.kg
-        let zones13: Double = week { x in (store.hrDay(x)?.zones ?? []).prefix(3).reduce(0, +) }
-        let zones45: Double = week { x in (store.hrDay(x)?.zones ?? []).suffix(2).reduce(0, +) }
-        let vo2 = (store.db.hr ?? [:]).filter { $0.key <= Store.hrDayKey(day) && $0.value.vo2 != nil }.max { $0.key < $1.key }?.value.vo2
-        let bmr = store.bmr
-        let stepsNow: Double = store.steps(on: day)
-        let stepsAvg: Double? = avg30 { store.steps(on: $0) }
-        let kcalNow: Double? = store.dayActiveKcal(day).map { bmr + $0.kcal }
-        let kcalAvg: Double? = avg30 { x in store.dayActiveKcal(x).map { bmr + $0.kcal } }
-        let perfNow: Double? = store.sleepPerformance(d)
-        let perfAvg: Double? = avg30 { store.sleepPerformance(store.hrDay($0)) }
-        let hrvNow: Double? = d?.hrv
-        let hrvAvg: Double? = avg30 { store.hrDay($0)?.hrv }
-        let rhrNow: Double? = d?.hkRest ?? d?.nightRest
-        let rhrAvg: Double? = avg30 { x in let h = store.hrDay(x); return h?.hkRest ?? h?.nightRest }
-        var rows: [(String, String, String?, Double?, Double?, Bool)] = []
-        rows.append((L("Шаги"), "figure.walk", stepsNow > 0 ? fmt(stepsNow) : nil, stepsNow, stepsAvg, true))
-        rows.append((L("Калории всего"), "flame.fill", kcalNow.map { fmt($0) }, kcalNow, kcalAvg, true))
-        rows.append((L("Качество сна"), "moon.fill", perfNow.map { "\(Int($0))%" }, perfNow, perfAvg, true))
-        rows.append((L("Вес"), "scalemass.fill", weightNow.map { LF("{0} кг", fmt($0, 1)) }, weightNow, weightOld, false))
-        rows.append((L("Вариабельность"), "waveform.path.ecg", hrvNow.map { LF("{0} мс", fmt($0)) }, hrvNow, hrvAvg, true))
-        rows.append((L("Пульс покоя"), "heart.fill", rhrNow.map { fmt($0) }, rhrNow, rhrAvg, false))
-        rows.append((L("Зоны 1–3 за неделю"), "heart.circle", PulseUI.hours(zones13), zones13, nil, true))
-        rows.append((L("Зоны 4–5 за неделю"), "bolt.heart.fill", PulseUI.hours(zones45), zones45, nil, true))
-        rows.append((L("Силовые за неделю"), "dumbbell.fill", PulseUI.hours(strengthMin), strengthMin, nil, true))
-        rows.append((L("VO₂ max"), "wind", vo2.map { fmt($0, 1) }, vo2, nil, true))
-        return VStack(alignment: .leading, spacing: S.s) {
-            SectionLabel(title: L("Показатели"), trailing: L("к среднему за 30 дней"))
-            Card(padding: 0) {
-                VStack(spacing: 0) {
-                    ForEach(Array(rows.enumerated()), id: \.offset) { i, r in
-                        if i > 0 { RowDivider(inset: 16) }
-                        HStack(spacing: 12) {
-                            Image(systemName: r.1).font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.accent).frame(width: 22)
-                            Text(r.0).font(F.sub).foregroundStyle(Theme.text)
-                            Spacer()
-                            VStack(alignment: .trailing, spacing: 1) {
-                                HStack(spacing: 4) {
-                                    Text(r.2 ?? "—").font(F.number(17)).foregroundStyle(r.2 == nil ? Theme.text3 : Theme.text)
-                                    if let v = r.3, let a = r.4, a > 0, r.2 != nil {
-                                        let up = v > a * 1.02, down = v < a * 0.98
-                                        if up || down {
-                                            Image(systemName: up ? "arrowtriangle.up.fill" : "arrowtriangle.down.fill").font(.system(size: 8))
-                                                .foregroundStyle((up == r.5) ? Theme.good : Theme.fat)
-                                        }
-                                    }
-                                }
-                                if let a = r.4, r.2 != nil {
-                                    Text(r.0 == L("Вес") ? LF("месяц назад {0}", fmt(a, 1)) : LF("обычно {0}", fmt(a)))
-                                        .font(.system(size: 10, weight: .medium)).foregroundStyle(Theme.text3)
-                                }
-                            }
-                        }
-                        .padding(.horizontal, 16).padding(.vertical, 12)
-                    }
-                }
-            }
-        }
     }
 }

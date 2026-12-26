@@ -160,13 +160,15 @@ extension View {
 // MARK: Type scale
 
 enum F {
+    /// Follows the text size chosen in iPhone settings, within what the cards can hold. Read at launch.
+    static let k: CGFloat = min(1.22, max(0.94, UIFontMetrics.default.scaledValue(for: 100) / 100))
     static let display = Font.system(size: 40, weight: .heavy).width(.condensed)   // page titles, uppercase
-    static let title = Font.system(size: 24, weight: .heavy).width(.condensed)     // card titles
-    static let headline = Font.system(size: 17, weight: .semibold)       // card titles, rows
-    static let body = Font.system(size: 16, weight: .regular)
-    static let sub = Font.system(size: 14, weight: .regular)             // secondary lines
-    static let caption = Font.system(size: 12, weight: .medium)
-    static func number(_ size: CGFloat) -> Font { .system(size: size, weight: .heavy).width(.condensed).monospacedDigit() }
+    static let title = Font.system(size: 24 * min(k, 1.12), weight: .heavy).width(.condensed)     // card titles
+    static let headline = Font.system(size: 17 * k, weight: .semibold)       // card titles, rows
+    static let body = Font.system(size: 16 * k, weight: .regular)
+    static let sub = Font.system(size: 14 * k, weight: .regular)             // secondary lines
+    static let caption = Font.system(size: 12 * k, weight: .medium)
+    static func number(_ size: CGFloat) -> Font { .system(size: size * min(k, 1.1), weight: .heavy).width(.condensed).monospacedDigit() }
     static let eyebrow = Font.system(size: 11.5, weight: .heavy)
 }
 

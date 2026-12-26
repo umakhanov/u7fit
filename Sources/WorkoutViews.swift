@@ -310,6 +310,7 @@ struct WorkoutDetailView: View {
                     }
 
                     WhoopWorkoutLine(workout: w)
+                    WorkoutPulseCard(workout: w)
 
                     if w.isSetBased && w.manual != true {
                         Card { KcalBreakdown(exercises: w.exercises, minutes: w.durationMin, bodyWeight: store.weight(at: w.date)) }

@@ -970,6 +970,7 @@ struct CustomFoodView: View {
                 }
 
                 FoodWarning(kcal: kcal, protein: protein, fat: fat, carbs: carbs, fiber: fiber, scale: perPortion ? grams / 100 : 1) { kcal = $0 }
+                if !perPortion { DryHint(name: name, kcal: kcal, grams: grams) { grams = $0 } }
 
                 NutritionHero(kcal: kcal * factor, protein: protein * factor, fat: fat * factor, carbs: carbs * factor)
 

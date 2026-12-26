@@ -144,20 +144,20 @@ struct AthleteView: View {
                 }
                 .frame(height: 8)
                 HStack {
-                    Text(LF("{0} кг", "\(fmt(start, 1))")).foregroundStyle(Theme.text3)
+                    Text(Units.weight(start)).foregroundStyle(Theme.text3)
                     Spacer()
-                    Text(LF("{0} кг", "\(fmt(now, 1))")).font(F.number(20)).foregroundStyle(Theme.text)
+                    Text(Units.weight(now)).font(F.number(20)).foregroundStyle(Theme.text)
                     Spacer()
-                    Text(LF("{0} кг", "\(fmt(goal, 1))")).foregroundStyle(Theme.text3)
+                    Text(Units.weight(goal)).foregroundStyle(Theme.text3)
                 }
                 .font(F.sub)
                 VStack(spacing: 0) {
                     infoRow(losing ? L("Сброшено до сих пор") : L("Набрано до сих пор"),
-                            LF("{0} кг", "\(fmt(abs(delta), 1))"))
+                            Units.weight(abs(delta)))
                     if let pace = store.weeklyPace {
-                        infoRow(L("Темп"), LF("{0}{1} кг за неделю", "\(pace < 0 ? "−" : "+")", "\(fmt(abs(pace), 1))"))
+                        infoRow(L("Темп"), LF("{0}{1} за неделю", "\(pace < 0 ? "−" : "+")", Units.weight(abs(pace))))
                     }
-                    infoRow(L("Ещё предстоит"), abs(goal - now) < 0.1 ? L("цель достигнута") : LF("{0} кг", "\(fmt(abs(goal - now), 1))"))
+                    infoRow(L("Ещё предстоит"), abs(goal - now) < 0.1 ? L("цель достигнута") : Units.weight(abs(goal - now)))
                 }
                 Button { showWeight = true } label: {
                     HStack {
@@ -294,11 +294,11 @@ struct AthleteView: View {
                 }
             case .weight(let w, let delta):
                 VStack(spacing: 6) {
-                    row(L("Показатель веса"), LF("{0} кг", "\(fmt(w.kg, 1))"))
+                    row(L("Показатель веса"), Units.weight(w.kg))
                     if let delta {
-                        row(delta <= 0 ? L("Сброшено до сих пор") : L("Набрано до сих пор"), LF("{0} кг", "\(fmt(abs(delta), 1))"))
+                        row(delta <= 0 ? L("Сброшено до сих пор") : L("Набрано до сих пор"), Units.weight(abs(delta)))
                     }
-                    row(L("Ещё предстоит"), LF("{0} кг", "\(fmt(abs(store.db.profile.goalWeight - w.kg), 1))"), accent: true)
+                    row(L("Ещё предстоит"), Units.weight(abs(store.db.profile.goalWeight - w.kg)), accent: true)
                 }
                 .padding(.horizontal, 16).padding(.bottom, 14)
             case .workout(let w):

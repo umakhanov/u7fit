@@ -59,6 +59,47 @@ if a.count > 3, let o = try JSONSerialization.jsonObject(with: Data(contentsOf: 
         ok("food \(r) \(String(describing: v))", v?.kind.rawValue == (r[5] as? String) && (v?.fix ?? 0) == d(r[6]))
     }
 }
+// ---- pulse maths (shared with the website)
+struct BCase: Decodable {
+    struct B: Decodable { var start: Int; var end: Int; var load: Double; var peak: Int }
+    struct D: Decodable { var name: String; var mins: [Int]; var rest: Double; var top: Double; var bouts: [B]; var trimpM: Double; var trimpF: Double; var runs: [[Int]]; var zones: [Int] }
+    struct K: Decodable { var min: Double; var load: Double; var w: Double; var vo2: Double; var kind: String?; var kcal: Double }
+    struct Base: Decodable { var mean: Double; var sd: Double; var n: Int; var b: BodyMath.Base { BodyMath.Base(mean: mean, sd: sd, n: n) } }
+    struct R: Decodable { var rest: Double; var restBase: Base; var hrv: Double?; var hrvBase: Base; var resp: Double; var respBase: Base; var sleepMin: Double?; var needMin: Double; var out: Double }
+    var days: [D]; var kcal: [K]; var recovery: [R]
+}
+if a.count > 4 {
+    let c = try JSONDecoder().decode(BCase.self, from: Data(contentsOf: URL(fileURLWithPath: a[4])))
+    for d in c.days {
+        let b = BodyMath.bouts(d.mins, rest: d.rest, max: d.top)
+        ok("bouts \(d.name)", b.count == d.bouts.count && zip(b, d.bouts).allSatisfy { $0.start == $1.start && $0.end == $1.end && $0.peak == $1.peak && abs($0.load - $1.load) < 1e-6 })
+        ok("trimp \(d.name)", abs(BodyMath.trimp(d.mins, rest: d.rest, max: d.top, male: true) - d.trimpM) < 1e-6 && abs(BodyMath.trimp(d.mins, rest: d.rest, max: d.top, male: false) - d.trimpF) < 1e-6)
+        ok("runs \(d.name)", BodyMath.runs(d.mins).map { [$0.lowerBound, $0.upperBound] } == d.runs)
+        ok("zones \(d.name)", [60, 121, 122.5, 136, 150, 163, 177, 189, 220].map { BodyMath.zone($0, rest: d.rest, max: d.top) } == d.zones)
+    }
+    for k in c.kcal { ok("bout kcal", abs(BodyMath.boutKcal(minutes: k.min, load: k.load, weight: k.w, vo2: k.vo2, kind: k.kind.flatMap { BodyMath.Kind(rawValue: $0) }) - k.kcal) < 1e-6) }
+    for r in c.recovery { ok("recovery \(r)", BodyMath.recovery(rest: r.rest, restBase: r.restBase.b, hrv: r.hrv, hrvBase: r.hrvBase.b, resp: r.resp, respBase: r.respBase.b, sleepMin: r.sleepMin, needMin: r.needMin) == r.out) }
+    ok("nearest", BodyMath.nearest([0, 0, 70, 0, 0, 0, 80], to: 4) == 2 || BodyMath.nearest([0, 0, 70, 0, 0, 0, 80], to: 4) == 6)
+    ok("hrv median", BodyMath.nightHRV(Array(repeating: 60, count: 40) + [400, 0, 0]) == 60 && BodyMath.nightHRV([60, 60]) == nil)
+    ok("real tdee", BodyMath.realTDEE(eaten: Array(repeating: 2200, count: 14), firstKg: 71, lastKg: 70, days: 14) == 2750 && BodyMath.realTDEE(eaten: [2200], firstKg: 71, lastKg: 70, days: 14) == nil)
+}
+for r in (try JSONSerialization.jsonObject(with: Data(contentsOf: URL(fileURLWithPath: a[3]))) as! [String: Any])["dry"] as? [[Any]] ?? [] {
+    let v = FoodCheck.dry(r[0] as! String, kcal: (r[1] as! NSNumber).doubleValue), want = (r[2] as? NSNumber)?.doubleValue
+    ok("dry \(r) → \(String(describing: v))", v == want)
+}
+// ---- calories and macros agree for all kinds of people
+var people = 0, worst = 0.0
+for sex in Sex.allCases { for goal in Goal.allCases { for act in Activity.allCases { for age in [13, 15, 17, 18, 25, 40, 66, 80] { for h in stride(from: 145.0, through: 205, by: 10) { for w in stride(from: 40.0, through: 160, by: 8) { for trains in [true, false] {
+    people += 1
+    let k = Nutrition.calories(weight: w, height: h, age: age, sex: sex, activity: act, goal: goal)
+    let m = Nutrition.macros(kcal: k, weight: w, height: h, age: age, goal: goal, trains: trains)
+    let d = abs(m.protein * 4 + m.fat * 9 + m.carbs * 4 - k)
+    worst = max(worst, d)
+    let floor: Double = age < 18 ? (sex == .male ? 1900 : 1700) : (sex == .male ? 1500 : 1200)
+    if d > 4 || k < floor || m.protein < 0 || m.fat < 0 || m.carbs < 0 { ok("macros \(sex) \(goal) \(act) \(age) \(h) \(w) \(k) \(m)", false) }
+} } } } } } }
+ok("macros for \(people) people", worst <= 4)
+print("people: \(people), largest gap \(worst) kcal")
 print("logic: \(logic) checks")
 print("kcal: \(f.cases.count + f.names.count) checks, \(bad) failed")
 exit(bad == 0 ? 0 : 1)

@@ -43,14 +43,14 @@ struct WeightView: View {
                                 let d = w.kg - prev
                                 HStack(spacing: 2) {
                                     Image(systemName: d > 0 ? "arrow.up.right" : (d < 0 ? "arrow.down.right" : "equal"))
-                                    Text("\(d > 0 ? "+" : "")\(fmt(d, 1))")
+                                    Text("\(d > 0 ? "+" : "")\(fmt(Units.w(d), 1))")
                                 }
                                 .font(.caption.weight(.bold))
                                 .foregroundStyle(diffColor(d))
                                 .padding(.horizontal, 8).padding(.vertical, 4)
                                 .background(Capsule().fill(diffColor(d).opacity(0.14)))
                             }
-                            Text(LF("{0} кг", "\(fmt(w.kg, 1))")).font(.headline).frame(minWidth: 80, alignment: .trailing)
+                            Text(Units.weight(w.kg)).font(.headline).frame(minWidth: 80, alignment: .trailing)
                         }
                     }
                     .onDelete { idx in
@@ -93,20 +93,20 @@ struct WeightView: View {
         return Card(padding: 20) {
             VStack(spacing: 16) {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text(fmt(current, 1)).font(.system(size: 52, weight: .bold))
+                    Text(fmt(Units.w(current), 1)).font(.system(size: 52, weight: .bold))
                         .foregroundStyle(Theme.accentGradient)
-                    Text(L("кг")).font(.title3).foregroundStyle(Theme.text2)
+                    Text(Units.weightUnit).font(.title3).foregroundStyle(Theme.text2)
                     Spacer()
                     VStack(alignment: .trailing, spacing: 2) {
                         Text(L("за всё время")).font(.caption).foregroundStyle(Theme.text2)
-                        Text(LF("{0}{1} кг", "\(change > 0 ? "+" : "")", "\(fmt(change, 1))")).font(.headline).foregroundStyle(diffColor(change))
+                        Text((change > 0 ? "+" : "") + Units.weight(change)).font(.headline).foregroundStyle(diffColor(change))
                     }
                 }
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
-                        Text(LF("Старт {0}", "\(fmt(store.startWeight, 1))")).font(.caption).foregroundStyle(Theme.text2)
+                        Text(LF("Старт {0}", "\(fmt(Units.w(store.startWeight), 1))")).font(.caption).foregroundStyle(Theme.text2)
                         Spacer()
-                        Text(LF("Цель {0}", "\(fmt(goal, 1))")).font(.caption).foregroundStyle(Theme.text2)
+                        Text(LF("Цель {0}", "\(fmt(Units.w(goal), 1))")).font(.caption).foregroundStyle(Theme.text2)
                     }
                     GeometryReader { geo in
                         ZStack(alignment: .leading) {
@@ -116,7 +116,7 @@ struct WeightView: View {
                         }
                     }
                     .frame(height: 10)
-                    Text(abs(toGoal) < 0.1 ? L("Цель достигнута") : LF("До цели: {0} кг", "\(fmt(abs(toGoal), 1))"))
+                    Text(abs(toGoal) < 0.1 ? L("Цель достигнута") : LF("До цели: {0}", Units.weight(abs(toGoal))))
                         .font(.subheadline.weight(.semibold))
                 }
             }
@@ -211,7 +211,7 @@ struct WeightView: View {
                     }
                 }
                 .frame(height: 16)
-                Text(LF("Рост {0} см", "\(fmt(store.db.profile.heightCm))")).font(.caption).foregroundStyle(Theme.text2)
+                Text(LF("Рост {0}", Units.height(store.db.profile.heightCm))).font(.caption).foregroundStyle(Theme.text2)
             }
         }
     }
@@ -229,19 +229,19 @@ struct AddWeightSheet: View {
                 Section {
                     VStack(spacing: 14) {
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
-                            DecimalField(placeholder: "0", value: $kg)
+                            DecimalField(placeholder: "0", value: Units.weight($kg))
                                 .font(.system(size: 56, weight: .bold))
                                 .multilineTextAlignment(.center)
                                 .frame(maxWidth: 200)
-                            Text(L("кг")).font(.title2).foregroundStyle(Theme.text2)
+                            Text(Units.weightUnit).font(.title2).foregroundStyle(Theme.text2)
                         }
                         HStack(spacing: 12) {
-                            stepButton("−0,1") { kg = max(0, ((kg - 0.1) * 10).rounded() / 10) }
-                            stepButton("+0,1") { kg = ((kg + 0.1) * 10).rounded() / 10 }
+                            stepButton("−0,1") { kg = max(0, Units.kg(((Units.w(kg) - 0.1) * 10).rounded() / 10)) }
+                            stepButton("+0,1") { kg = Units.kg(((Units.w(kg) + 0.1) * 10).rounded() / 10) }
                         }
                         let diff = kg - store.currentWeight
                         if !store.db.weights.isEmpty && kg > 0 {
-                            Text(LF("{0}{1} кг к прошлому взвешиванию", "\(diff > 0 ? "+" : "")", "\(fmt(diff, 1))"))
+                            Text(LF("{0}{1} к прошлому взвешиванию", "\(diff > 0 ? "+" : "")", Units.weight(diff)))
                                 .font(.subheadline).foregroundStyle(Theme.text2)
                         }
                     }

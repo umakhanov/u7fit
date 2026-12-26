@@ -343,11 +343,11 @@ struct DashboardView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(L("Вес")).font(F.sub).foregroundStyle(Theme.text2)
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        Text(fmt(store.currentWeight, 1)).font(F.number(28))
-                        Text(L("кг")).font(F.sub).foregroundStyle(Theme.text2)
+                        Text(fmt(Units.w(store.currentWeight), 1)).font(F.number(28))
+                        Text(Units.weightUnit).font(F.sub).foregroundStyle(Theme.text2)
                     }
                     if weights.count > 1 {
-                        Text(LF("{0}{1} кг с начала", "\(change > 0 ? "+" : "")", "\(fmt(change, 1))"))
+                        Text(LF("{0}{1} с начала", "\(change > 0 ? "+" : "")", Units.weight(change)))
                             .font(F.caption).foregroundStyle(changeColor(change))
                     }
                 }

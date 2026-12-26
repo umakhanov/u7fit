@@ -5,6 +5,9 @@ struct ProfileView: View {
     @State private var confirmReset = false
     @State private var confirmLogout = false
     @State private var showPulse = false
+    @State private var deleting = false
+    @State private var tick = false
+    @State private var imperial = Units.imperial
 
     var body: some View {
         NavigationStack {
@@ -41,6 +44,11 @@ struct ProfileView: View {
                         .padding(.vertical, 6)
                     LanguagePicker()
                         .padding(.vertical, 6)
+                    Picker(L("Единицы"), selection: $imperial) {
+                        Text(L("кг, см, км")).tag(false)
+                        Text(L("фунты, футы, мили")).tag(true)
+                    }
+                    .onChange(of: imperial) { v in Units.imperial = v; store.db.profile.imperial = v }
                 }
                 .listRowBackground(Theme.card)
 
@@ -105,7 +113,7 @@ struct ProfileView: View {
                         ForEach(Sex.allCases) { Text($0.title).tag($0) }
                     }
                     Stepper(LF("Год рождения: {0}", "\(String(store.db.profile.birthYear))"), value: $store.db.profile.birthYear, in: 1940...2015)
-                    FieldRow(title: L("Рост"), value: $store.db.profile.heightCm, unit: L("см"))
+                    FieldRow(title: L("Рост"), value: Units.length($store.db.profile.heightCm), unit: Units.lengthUnit)
                 }
                 .listRowBackground(Theme.card)
 
@@ -113,7 +121,7 @@ struct ProfileView: View {
                     Picker(L("Цель"), selection: $store.db.profile.goal) {
                         ForEach(Goal.allCases) { Text($0.title).tag($0) }
                     }
-                    FieldRow(title: L("Желаемый вес"), value: $store.db.profile.goalWeight, unit: L("кг"))
+                    FieldRow(title: L("Желаемый вес"), value: Units.weight($store.db.profile.goalWeight), unit: Units.weightUnit)
                     Picker(L("Активность"), selection: $store.db.profile.activity) {
                         ForEach(Activity.allCases) { Text($0.title).tag($0) }
                     }
@@ -181,11 +189,25 @@ struct ProfileView: View {
                         Label(L("Пройти анкету заново"), systemImage: "arrow.counterclockwise")
                     }
                     Button(L("Стереть все данные"), role: .destructive) { confirmReset = true }
+                    Button(L("Удалить аккаунт"), role: .destructive) { deleting = true }
+                } footer: {
+                    Text(L("Удаление аккаунта стирает на сервере профиль, тренировки, еду, вес, сон, пульс, фото и копии. Вернуть их нельзя."))
+                }
+                .listRowBackground(Theme.card)
+                .sheet(isPresented: $deleting) { DeleteAccountSheet().environmentObject(store) }
+
+                Section {
+                    Toggle(L("ИИ: тренер и фото еды"), isOn: Binding(get: { AIConsent.given }, set: { AIConsent.given = $0; tick.toggle() }))
+                    Link(destination: URL(string: "https://umkh7.com/fit/privacy" + (Lang.isRu ? "" : "-en") + ".html")!) { Label(L("Политика конфиденциальности"), systemImage: "hand.raised.fill") }
+                } header: {
+                    FormHeader(L("Приватность"))
+                } footer: {
+                    Text(L("Когда ИИ включён, твои сообщения тренеру и фото еды отправляются сервисам ИИ (Google, OpenAI), напрямую или через посредника. Пульс, сон и другие данные «Здоровья» им не отправляются.") + (tick ? "" : ""))
                 }
                 .listRowBackground(Theme.card)
 
                 Section {
-                    Text(L("Flante · версия 3.3")).font(.caption).foregroundStyle(Theme.text3)
+                    Text("Flante " + (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")).font(.caption).foregroundStyle(Theme.text3)
                         .frame(maxWidth: .infinity)
                         .listRowBackground(Color.clear)
                 }

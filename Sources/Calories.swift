@@ -14,13 +14,31 @@ extension SetMode {
     var kcalMode: KcalEngine.Mode { self == .weighted ? .weighted : (self == .bodyweight ? .bodyweight : .hold) }
 }
 
+/// One line of «откуда калории».
+struct BurnPart: Equatable, Identifiable {
+    enum Source { case sets, watch, pulse, steps, met }
+    var title: String
+    var icon: String
+    var kcal: Double
+    var spread: Double       // honest share of possible error
+    var source: Source
+    var id: String { title + icon + "\(kcal)" }
+}
+
 /// What the day burned on top of ordinary life, split by where it came from.
 struct DayBurn: Equatable {
     var workout = 0.0
     var steps = 0.0
-    var watch = 0.0          // watch / ring activity outside logged workouts
+    var watch = 0.0          // watch / ring activity and efforts by pulse outside logged workouts
     var overlapped = false   // couldn't tell watch and workout apart by time — the larger one was taken
+    var parts: [BurnPart] = []
     var total: Double { overlapped ? max(workout, watch) : workout + steps + watch }
+    /// Likely range of the total.
+    var range: ClosedRange<Double> {
+        let e = parts.reduce(0) { $0 + ($1.kcal * $1.spread) * ($1.kcal * $1.spread) }.squareRoot()
+        let lo = max(0, total - e)
+        return (lo / 10).rounded() * 10 ... max((lo / 10).rounded() * 10, ((total + e) / 10).rounded() * 10)
+    }
 }
 
 extension Store {
@@ -96,61 +114,135 @@ extension Store {
         let list = workouts(on: day), d = hrDay(day)
         let withSteps = db.profile.countSteps != false
         let active = withSteps ? db.activeKcal?[Store.activeDayKey(day)] ?? 0 : 0
+        let watchEnergy = d?.hkWatch != false       // the phone's own estimate is built from the same steps
         // Apple Health first; straight from WHOOP only when the phone has nothing for the day — never both
-        let direct = (d?.acts ?? []).isEmpty && active == 0
+        let direct = (d?.acts ?? []).isEmpty && (active == 0 || !watchEnergy)
         let acts = direct ? whoopActs(on: day) : (d?.acts ?? [])
-        var used = Set<Int>(), windows: [(Date, Date)] = [], matchedKcal = 0.0, allMatched = true
+        let dayStart = Calendar.current.startOfDay(for: day)
+        let pulse = d.map { $0.n >= 120 } ?? false
+        var bouts = pulse ? (d?.bouts ?? []) : []
+        var used = Set<Int>(), matchedKcal = 0.0, allMatched = true, footSteps = 0.0
+
+        /// An effort already counted by a workout or a watch activity: what is left of it outside that time.
+        func cut(_ a: Date, _ b: Date) {
+            let x = Int(a.timeIntervalSince(dayStart) / 60), y = Int((b.timeIntervalSince(dayStart) / 60).rounded(.up))
+            bouts = bouts.flatMap { e -> [PulseBout] in
+                guard min(e.end, y) > max(e.start, x) else { return [e] }
+                return [(e.start, x), (y, e.end)].filter { $0.1 - $0.0 >= BodyMath.boutMinutes }.map { p in
+                    var r = e
+                    if let s = e.steps { r.steps = s * Double(p.1 - p.0) / max(1, e.minutes) }
+                    r.start = p.0; r.end = p.1
+                    return r
+                }
+            }
+        }
+
         for w in list {
-            var kcal = netKcal(w)
+            var kcal = netKcal(w), src: BurnPart.Source = w.isSetBased ? .sets : .met
+            if w.type == .run { footSteps += w.durationMin * 150 } else if w.type == .walk { footSteps += w.durationMin * 100 }
+            let end = w.date.addingTimeInterval(w.durationMin * 60)
             if let i = matchedAct(w, in: acts, used: used) {
                 used.insert(i)
                 let a = acts[i]
-                windows.append((a.start, a.start.addingTimeInterval(a.min * 60)))
+                cut(a.start, a.start.addingTimeInterval(a.min * 60))
                 if let k = a.kcal {
                     matchedKcal += k
                     // a run or a ride: the watch measured it, that beats the average formula; strength is counted by its sets
-                    if !w.isSetBased && w.manual != true { kcal = k }
+                    if !w.isSetBased && w.manual != true { kcal = k; src = .watch }
                 } else { allMatched = false }
-            } else if w.timed != true { allMatched = false }
-            if w.timed == true { windows.append((w.date, w.date.addingTimeInterval(w.durationMin * 60))) }
+            } else if w.timed == true {
+                if !w.isSetBased, w.manual != true, w.type != .yoga, let k = pulseKcal(from: w.date, to: end) { kcal = k; src = .pulse }
+            } else {
+                allMatched = false
+                // no start time: the longest effort of the day that could be it belongs to this workout
+                let fits = bouts.filter { b in w.isSetBased ? (b.effective == nil || b.effective == .strength) : (b.effective != .strength && b.effective != BodyMath.Kind.none) }
+                if let b = fits.max(by: { $0.minutes < $1.minutes }) {
+                    if !w.isSetBased, w.manual != true, w.type != .yoga, b.minutes > w.durationMin * 0.6, b.minutes < w.durationMin * 1.7 {
+                        kcal = boutKcal(b, kind: .cardio); src = .pulse
+                    }
+                    bouts.removeAll { $0 == b }
+                }
+            }
+            if w.timed == true { cut(w.date, end) }
             out.workout += kcal
+            out.parts.append(BurnPart(title: w.displayTitle, icon: w.type.icon, kcal: kcal.rounded(), spread: src == .sets ? 0.3 : (src == .met ? 0.3 : 0.2), source: src))
         }
         out.workout = out.workout.rounded()
-        // pulse recorded for hours: count it minute by minute, leaving the workout minutes to the workout
-        if let h = hrActiveKcal(on: day) {
-            let known = list.allSatisfy { $0.timed == true } || (allMatched && !list.isEmpty)
-            if list.isEmpty { out.watch = h.rounded() }
-            else if known, let mins = d?.mins, mins.count == 1440 {
-                out.watch = hrKcal(mins, rest: d?.rest ?? 0, on: day, skipping: windows).rounded()
-            } else { out.watch = h.rounded(); out.overlapped = true }
-            return out
+        func add(_ t: String, _ i: String, _ k: Double, _ s: Double, _ src: BurnPart.Source) {
+            if k >= 1 { out.parts.append(BurnPart(title: t, icon: i, kcal: k.rounded(), spread: s, source: src)) }
         }
-        // the watch's own active energy
-        if active > 0 {
-            let a = active
-            let sum = acts.reduce(0) { $0 + ($1.kcal ?? 0) }
-            if sum > 0, a <= sum * 1.1 {
-                // WHOOP writes energy only for activities: what isn't ours is another activity; steps come from the phone
-                let other = max(0, a - matchedKcal)
-                if list.isEmpty || allMatched || other == 0 { out.watch = other.rounded(); out.steps = max(0, stepsKcal(on: day) - other).rounded() }
-                else { out.watch = max(other, stepsKcal(on: day)).rounded(); out.overlapped = true }
-                return out
-            }
+        let sum = acts.reduce(0) { $0 + ($1.kcal ?? 0) }
+        let onlyActs = sum > 0 && active <= sum * 1.1
+
+        // a watch that counts the whole day (Apple Watch, Garmin…) beats everything we can estimate
+        if active > 0, watchEnergy, !onlyActs, !(pulse && d?.hkWatch == nil) {
             let everyday = db.profile.activity.baseSteps * currentWeight * 0.0004
-            out.watch = max(0, a - matchedKcal - everyday).rounded()
+            out.watch = max(0, active - matchedKcal - everyday).rounded()
             out.overlapped = !list.isEmpty && !(allMatched && matchedKcal > 0)
+            add(L("Движение за день по часам"), "applewatch", out.watch, 0.2, .watch)
             return out
         }
-        let steps = withSteps ? stepsKcal(on: day) : 0
-        if direct && !acts.isEmpty {   // WHOOP activities that aren't among our workouts
-            let other = acts.indices.filter { !used.contains($0) }.reduce(0) { $0 + (acts[$1].kcal ?? 0) }
-            if other > 0 && used.count < list.count { out.watch = max(other, steps).rounded(); out.overlapped = true }
-            else { out.watch = other.rounded(); out.steps = max(0, steps - other).rounded() }
-            return out
+        // other activities the watch recorded
+        for i in acts.indices where !used.contains(i) {
+            guard let k = acts[i].kcal, k > 0 else { continue }
+            cut(acts[i].start, acts[i].start.addingTimeInterval(acts[i].min * 60))
+            out.watch += k
+            add(L(acts[i].kind), "applewatch", k, 0.25, .watch)
         }
-        out.steps = steps
+        // efforts nobody named: by pulse
+        var blind = 0.0
+        for b in bouts {
+            let k = boutKcal(b)
+            out.watch += k
+            if let s = b.steps { footSteps += s } else { blind += k }
+            add(boutTitle(b), boutIcon(b), k, BodyMath.spread(b.effective), .pulse)
+        }
+        out.watch = out.watch.rounded()
+        if withSteps {
+            let extra = max(0, steps(on: day) - footSteps - db.profile.activity.baseSteps) * currentWeight * 0.0004
+            let fromActs = acts.indices.filter { !used.contains($0) }.reduce(0) { $0 + (acts[$1].kcal ?? 0) }
+            out.steps = max(0, extra - blind - fromActs).rounded()
+            add(L("Шаги сверх обычных"), "figure.walk", out.steps, 0.2, .steps)
+        }
         return out
     }
+
+    /// «Пробежка 17:10 – 17:52»
+    func boutTitle(_ b: PulseBout) -> String {
+        let n: String
+        switch b.effective {
+        case .cardio?: n = L("Бег, ходьба, кардио")
+        case .strength?: n = L("Силовая")
+        case .light?: n = L("Лёгкая активность")
+        case BodyMath.Kind.none?: n = L("Не тренировка")
+        case nil: n = L("Пульс был повышен")
+        }
+        return n + " " + Store.minuteClock(b.start) + "–" + Store.minuteClock(b.end)
+    }
+    func boutIcon(_ b: PulseBout) -> String {
+        switch b.effective {
+        case .cardio?: return "figure.run"
+        case .strength?: return "dumbbell.fill"
+        case .light?: return "figure.walk"
+        case BodyMath.Kind.none?: return "sun.max.fill"
+        case nil: return "waveform.path.ecg"
+        }
+    }
+    static func minuteClock(_ m: Int) -> String { String(format: "%d:%02d", (m / 60) % 24, ((m % 60) + 60) % 60) }
+
+    /// Calories of a run or a ride from its own pulse; nil when less than 60 % of its minutes were recorded.
+    func pulseKcal(from a: Date, to b: Date) -> Double? {
+        guard let d = hrDay(a), let mins = d.mins, mins.count == 1440 else { return nil }
+        let x = max(0, Int(a.timeIntervalSince(Calendar.current.startOfDay(for: a)) / 60)), y = min(1440, x + Int(b.timeIntervalSince(a) / 60))
+        guard y - x >= 5 else { return nil }
+        let v = mins[x..<y].filter { $0 > 0 }
+        guard Double(v.count) >= 0.6 * Double(y - x) else { return nil }
+        let rest = dayRest(d)
+        let load = v.reduce(0.0) { $0 + BodyMath.reserve(Double($1), rest: rest, max: hrMax) } / Double(v.count)
+        return BodyMath.boutKcal(minutes: Double(y - x), load: load, weight: weight(at: a), vo2: vo2Now, kind: .cardio).rounded()
+    }
+
+    func dayRest(_ d: HRDay?) -> Double { min(hrBaseline, (d?.rest ?? 0) > 30 ? d!.rest : hrBaseline) }
 
     /// Extra calories burned on top of normal life.
     func burned(on day: Date) -> Double { dayBurn(on: day).total.rounded() }
@@ -162,28 +254,8 @@ extension Store {
         var p: [String] = []
         if b.workout > 0 { p.append(LF("тренировка {0}", fmt(b.workout))) }
         if b.steps > 0 { p.append(LF("шаги {0}", fmt(b.steps))) }
-        if b.watch > 0 { p.append(LF("часы {0}", fmt(b.watch))) }
+        if b.watch > 0 { p.append(LF("по пульсу и часам {0}", fmt(b.watch))) }
         return p.joined(separator: " · ") + (b.overlapped && b.workout > 0 && b.watch > 0 ? " — " + L("взято большее: по времени их не разделить") : "")
-    }
-
-    /// Active calories from per-minute pulse, without the given time windows.
-    func hrKcal(_ mins: [Int], rest: Double, on day: Date, skipping: [(Date, Date)]) -> Double {
-        let start = Calendar.current.startOfDay(for: day)
-        let skip = skipping.map { (Int($0.0.timeIntervalSince(start) / 60), Int(($0.1.timeIntervalSince(start) / 60).rounded(.up))) }
-        return mins.indices.reduce(0.0) { sum, i in
-            if mins[i] <= 0 || skip.contains(where: { i >= $0.0 && i < $0.1 }) { return sum }
-            return sum + hrMinuteKcal(mins[i], dayRest: rest)
-        }
-    }
-
-    func hrMinuteKcal(_ bpm: Int, dayRest: Double) -> Double {
-        let rest = min(hrBaseline, dayRest > 30 ? dayRest : hrBaseline), span = max(hrMax - rest, 40)
-        let r = max(0, min(1, (Double(bpm) - rest) / span))
-        guard r >= 0.35 else { return 0 }
-        let hr = Double(bpm), w = currentWeight, a = Double(age)
-        let gross = db.profile.sex == .male ? (-55.0969 + 0.6309 * hr + 0.1988 * w + 0.2017 * a) / 4.184
-                                            : (-20.4022 + 0.4472 * hr - 0.1263 * w + 0.074 * a) / 4.184
-        return max(0, gross - bmr / 1440)
     }
 }
 
@@ -308,5 +380,28 @@ struct SetIssuesView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(c.opacity(0.12)))
         }
+    }
+}
+
+// MARK: - Real burn from the diary
+
+extension Store {
+    /// Eaten and weight over the last 4 weeks → what the body really spends on an ordinary day. Adults only, and only as an offer.
+    var diaryTDEE: (kcal: Double, days: Int, delta: Double, goal: Double)? {
+        guard !isTeen else { return nil }
+        let from = Calendar.current.startOfDay(for: Date().adding(days: -28))
+        let w = sortedWeights.filter { $0.date >= from }
+        guard let a = w.first, let b = w.last else { return nil }
+        let span = b.date.timeIntervalSince(a.date) / 86400
+        // full days only: at least three meals' worth of food was written down
+        let days = (1...28).map { Date().adding(days: -$0) }.filter { $0 >= a.date.addingTimeInterval(-86400) && $0 <= b.date.addingTimeInterval(86400) }
+            .filter { totals(on: $0).kcal >= 0.65 * calorieGoal && Set(entries(on: $0).map(\.meal)).count >= 2 }
+        guard Double(days.count) >= 0.7 * span, let all = BodyMath.realTDEE(eaten: days.map { totals(on: $0).kcal }, firstKg: a.kg, lastKg: b.kg, days: span) else { return nil }
+        // workouts are added to the day separately, so they are taken out here
+        let extra = days.reduce(0) { $0 + burned(on: $1) } / Double(days.count)
+        let base = max(bmr * 1.1, all - extra)
+        let diff = autoKcal - tdee
+        let goal = (max(db.profile.sex == .male ? 1500 : 1200, base + diff) / 10).rounded() * 10
+        return ((base / 10).rounded() * 10, days.count, b.kg - a.kg, goal)
     }
 }

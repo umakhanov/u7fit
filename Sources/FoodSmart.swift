@@ -51,6 +51,33 @@ struct FoodWarning: View {
     }
 }
 
+/// «Dry or cooked?» for grain and pasta: the label is for the dry product, people often weigh it cooked.
+struct DryHint: View {
+    var name: String
+    var kcal: Double
+    var grams: Double = 0
+    var onFix: ((Double) -> Void)? = nil
+    var body: some View {
+        if let k = FoodCheck.dry(name, kcal: kcal) {
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: "drop.fill").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.accent).padding(.top, 1)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(LF("Калории здесь для сухого продукта. После варки он тяжелее примерно в {0} раза.", fmt(k, 1))).font(F.caption).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
+                    if grams >= 100, let onFix {
+                        Button { haptic(.medium); withAnimation(Motion.snappy) { onFix((grams / k).rounded()) } } label: {
+                            Text(LF("Я взвесил готовое → {0} г сухого", fmt((grams / k).rounded()))).font(F.caption.weight(.bold)).foregroundStyle(Theme.accent).frame(minHeight: 28)
+                        }
+                        .buttonStyle(.borderless)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(12)
+            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.accentSoft))
+        }
+    }
+}
+
 /// Grams in the diary: tap → half, ±25 g, double, without opening the dish.
 struct GramsMenu: View {
     @EnvironmentObject var store: Store
@@ -116,7 +143,7 @@ struct NormSheet: View {
                     Card(padding: 0) {
                         VStack(spacing: 0) {
                             line(L("Обычный день"), fmt(store.tdee),
-                                 LF("{0} кг, {1} см, {2} лет. {3}. ", fmt(store.currentWeight, 1), fmt(p.heightCm), "\(store.age)", p.activity.title)
+                                 LF("{0}, {1}, {2} лет. {3}. ", Units.weight(store.currentWeight), Units.height(p.heightCm), "\(store.age)", p.activity.title)
                                  + (store.isTeen ? L("Формула NASEM 2023 для подростков: в ней уже есть энергия на рост.") : L("Формула Миффлина — Сан Жеора × активность без тренировок.")))
                             RowDivider()
                             if store.requestedKcal != nil {
@@ -141,6 +168,15 @@ struct NormSheet: View {
                     }
                     .padding(12)
                     .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill((store.isTeen ? Theme.fat : Theme.accent).opacity(0.12)))
+                    if let r = store.diaryTDEE, store.db.profile.customKcal == 0 {
+                        Card {
+                            VStack(alignment: .leading, spacing: 10) {
+                                Text(LF("По твоему дневнику ты тратишь ≈ {0} ккал", fmt(r.kcal))).font(F.headline).foregroundStyle(Theme.text)
+                                Text(LF("Полных дней еды: {0}, вес изменился на {1}. Формула даёт {2}. Если записывал не всё, цифра занижена.", "\(r.days)", Units.weight(r.delta), fmt(store.tdee))).font(F.sub).foregroundStyle(Theme.text2).fixedSize(horizontal: false, vertical: true)
+                                if r.goal != store.calorieGoal { SecondaryButton(title: LF("Поставить норму {0} ккал", fmt(r.goal)), icon: "checkmark") { haptic(.medium); store.db.profile.customKcal = r.goal } }
+                            }
+                        }
+                    }
                     SecondaryButton(title: L("Изменить данные и цель"), icon: "slider.horizontal.3") { settings = true }
                 }
                 .padding(S.page)

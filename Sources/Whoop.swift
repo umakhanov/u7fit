@@ -637,7 +637,7 @@ struct WhoopWorkoutLine: View {
         var p = [DF.string(w.date, "HH:mm"), LF("{0} мин", fmt(w.min))]
         if let k = w.kcal { p.append(LF("{0} ккал", fmt(k))) }
         if let a = w.avg { p.append(w.max.map { LF("пульс {0}, до {1}", fmt(a), fmt($0)) } ?? LF("пульс {0}", fmt(a))) }
-        if let d = w.km { p.append(LF("{0} км", fmt(d, 2))) }
+        if let d = w.km { p.append(Units.distance(d, 2)) }
         return p.joined(separator: " · ")
     }
 

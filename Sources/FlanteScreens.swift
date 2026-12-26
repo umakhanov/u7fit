@@ -356,9 +356,10 @@ struct OnboardingFlow: View {
     @State private var weight: Double = 75
     @State private var goalWeight: Double = 70
     @State private var activity: Activity? = nil
+    @State private var devices: [String]? = nil
     @State private var timeChoice = 4    // 0..3 fixed times, 4 = "по-разному" (22:00)
 
-    private let total = 11
+    private let total = 12
     private let times: [(String, String, Int, Int)] = [(L("Утром, около 7:00"), "sunrise.fill", 7, 0),
                                                         (L("Днём, около 12:30"), "sun.max.fill", 12, 30),
                                                         (L("В конце дня, около 18:00"), "sunset.fill", 18, 0),
@@ -388,6 +389,7 @@ struct OnboardingFlow: View {
         .onAppear {
             name = store.db.profile.name
             if let w = store.sortedWeights.last?.kg { weight = w }
+            devices = store.db.profile.devices
         }
     }
 
@@ -485,9 +487,9 @@ struct OnboardingFlow: View {
         case 9:
             StepPage(title: L("Твои параметры"), subtitle: L("Рост, текущий вес и цель по весу.")) {
                 VStack(spacing: 12) {
-                    NumberStepperRow(title: L("Рост"), value: $height, unit: L("см"), step: 1, range: 120...230)
-                    NumberStepperRow(title: L("Вес сейчас"), value: $weight, unit: L("кг"), step: 0.5, range: 30...250)
-                    NumberStepperRow(title: L("Цель"), value: $goalWeight, unit: L("кг"), step: 0.5, range: 30...250)
+                    NumberStepperRow(title: L("Рост"), value: Units.length($height), unit: Units.lengthUnit, step: 1, range: Units.imperial ? 47...91 : 120...230)
+                    NumberStepperRow(title: L("Вес сейчас"), value: Units.weight($weight), unit: Units.weightUnit, step: Units.imperial ? 1 : 0.5, range: Units.w(30)...Units.w(250))
+                    NumberStepperRow(title: L("Цель"), value: Units.weight($goalWeight), unit: Units.weightUnit, step: Units.imperial ? 1 : 0.5, range: Units.w(30)...Units.w(250))
                 }
             }
         case 10:
@@ -507,7 +509,11 @@ struct OnboardingFlow: View {
                     }
                 }
             }
-        case 12: rhythm
+        case 12:
+            StepPage(title: L("Что ты носишь?"), subtitle: L("Часы, кольцо или браслет. Подключить можно сразу после анкеты.")) {
+                DevicePicker(picked: $devices)
+            }
+        case 13: rhythm
         default: ready
         }
     }
@@ -598,7 +604,7 @@ struct OnboardingFlow: View {
             VStack(spacing: 0) {
                 readyRow("flame.fill", L("Калории в день"), LF("{0} ккал", "\(fmt(kcal))"))
                 readyRow("fork.knife", L("Белок"), LF("{0} г", "\(fmt(protein))"))
-                readyRow("scalemass.fill", L("Путь"), LF("{0} → {1} кг", "\(fmt(w, 1))", "\(fmt(goalWeight, 1))"))
+                readyRow("scalemass.fill", L("Путь"), fmt(Units.w(w), 1) + " → " + Units.weight(goalWeight))
                 readyRow("calendar", L("Тренировки"), days.sorted().map { [L("Пн"), L("Вт"), L("Ср"), L("Чт"), L("Пт"), L("Сб"), L("Вс")][$0] }.joined(separator: ", "))
             }
             .padding(.vertical, 6)
@@ -633,6 +639,7 @@ struct OnboardingFlow: View {
         p.trainingHour = times[timeChoice].2
         p.trainingMinute = times[timeChoice].3
         p.remindersOff = false
+        p.devices = devices
         return p
     }
 
@@ -648,6 +655,7 @@ struct OnboardingFlow: View {
         case 6: return !place.isEmpty
         case 7: return sex != nil
         case 10: return activity != nil
+        case 12: return devices != nil
         default: return true
         }
     }

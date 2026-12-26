@@ -74,6 +74,9 @@ final class Store: ObservableObject {
 
     func request(_ path: String, method: String = "GET", body: Data? = nil,
                          timeout: TimeInterval = 20) async throws -> [String: Any] {
+        #if DEBUG
+        if Demo.on { throw APIError(message: "demo") }
+        #endif
         var req = URLRequest(url: Store.api.appendingPathComponent(path))
         req.httpMethod = method
         req.timeoutInterval = timeout
@@ -137,6 +140,21 @@ final class Store: ObservableObject {
         syncStatus = .idle
     }
 
+    /// Removes the account and everything it holds on the server, then clears this phone.
+    @MainActor
+    func deleteAccount(password: String) async throws {
+        pushWork?.cancel()
+        let body = try JSONSerialization.data(withJSONObject: ["password": password])
+        do { _ = try await request("account/delete", method: "POST", body: body) }
+        catch let e as APIError { throw e }
+        catch { throw APIError(message: L("Нет связи с сервером")) }
+        dirty = false
+        await MainActor.run { HealthManager.shared.disconnect(); PulseManager.shared.forget() }
+        AIConsent.reset()
+        await signOut()
+        saveNow()
+    }
+
     @MainActor
     private func applyRemote(_ remote: DB, updated: Double) {
         applyingRemote = true
@@ -146,6 +164,7 @@ final class Store: ObservableObject {
         dirty = false
         syncStatus = .ok(Date())
         migrateKcalIfNeeded()
+        upgradeHR()
     }
 
     /// One-time: recount calories of earlier set-based workouts with the weight-aware formula (6.8).
@@ -581,6 +600,7 @@ final class Store: ObservableObject {
 
     @MainActor
     func askCoach(_ history: [CoachMessage]) async throws -> CoachResponseDTO {
+        guard await AIConsent.ask() else { throw APIError(message: AIConsent.refused) }
         let msgs = history.suffix(14).map { m -> [String: String] in
             var text = m.text
             if let plan = m.plan { text += L("\n[План: ") + plan.asText + "]" }
@@ -611,6 +631,7 @@ final class Store: ObservableObject {
 
     @MainActor
     func recognizeFood(text: String, imageJPEG: Data?) async throws -> AIResult {
+        guard await AIConsent.ask() else { throw APIError(message: AIConsent.refused) }
         var payload: [String: Any] = ["text": text, "lang": Lang.aiName]
         if let imageJPEG { payload["image"] = imageJPEG.base64EncodedString() }
         let body = try JSONSerialization.data(withJSONObject: payload)
@@ -634,6 +655,7 @@ final class Store: ObservableObject {
     /// Reads a nutrition label / package photo with the AI.
     @MainActor
     func readLabel(imageJPEG: Data) async throws -> LabelData {
+        guard await AIConsent.ask() else { throw APIError(message: AIConsent.refused) }
         let body = try JSONSerialization.data(withJSONObject: ["image": imageJPEG.base64EncodedString()])
         let json: [String: Any]
         do {
@@ -704,7 +726,7 @@ final class Store: ObservableObject {
             if let split = burnSplit(on: day) { parts.append(LF("Сожжено ≈ {0} ккал: {1}.", fmt(b), split)) }
             parts.append(LF("К норме добавлено {0} — расход считается с запасом, поэтому не всё.", fmt(bonus(on: day))))
         }
-        if db.profile.countSteps != false, hrActiveKcal(on: day) == nil {
+        if db.profile.countSteps != false {
             let st = steps(on: day), base = db.profile.activity.baseSteps
             if st > 0 && st < base {
                 parts.append(LF("Шаги: {0} из {1} обычных — они уже учтены в норме. Сверх этого каждая тысяча шагов добавит ≈{2} ккал.", "\(fmt(st))", "\(fmt(base))", "\(fmt(currentWeight * 0.4))"))
