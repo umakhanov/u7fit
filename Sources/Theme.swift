@@ -512,6 +512,8 @@ private let numberFormatter: NumberFormatter = {
 }()
 
 func fmt(_ v: Double, _ digits: Int = 0) -> String {
+    let sep = Lang.isRu ? "," : "."
+    if numberFormatter.decimalSeparator != sep { numberFormatter.decimalSeparator = sep }
     numberFormatter.maximumFractionDigits = digits
     return numberFormatter.string(from: NSNumber(value: v)) ?? "\(v)"
 }
