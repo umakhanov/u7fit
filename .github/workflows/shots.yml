@@ -1,0 +1,38 @@
+name: Screens
+on:
+  push:
+    branches: [shots]
+permissions:
+  contents: write
+jobs:
+  shots:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build for simulator
+        run: |
+          X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | grep -v beta | sort -V | tail -1); [ -n "$X" ] && sudo xcode-select -s "$X"
+          brew install xcodegen >/dev/null 2>&1; xcodegen generate
+          set -o pipefail
+          xcodebuild -project U7Fit.xcodeproj -scheme U7Fit -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO ARCHS=arm64 build 2>&1 | grep -E "error|BUILD" | head -60
+      - name: Screens
+        run: |
+          set +e; exec > >(tee shots.log) 2>&1
+          xcrun simctl list devices available | grep -E "iPhone|--"
+          APP=$(ls -d build/Build/Products/Debug-iphonesimulator/U7Fit.app); mkdir out
+          big=$(xcrun simctl list devices available | grep -E "iPhone 1[67] Pro Max|iPhone 1[67] Pro \(" | head -1 | grep -oE "[0-9A-F-]{36}")
+          small=$(xcrun simctl list devices available | grep -E "iPhone SE|iPhone 1[67]e|iPhone 1[67] \(" | head -1 | grep -oE "[0-9A-F-]{36}")
+          shot() { # udid name mode lang args
+            xcrun simctl spawn $1 defaults write com.u7.fit flante.mode $3; xcrun simctl spawn $1 defaults write com.u7.fit flante.lang $4
+            xcrun simctl terminate $1 com.u7.fit >/dev/null 2>&1; xcrun simctl launch $1 com.u7.fit ${@:5} >/dev/null; sleep 7; xcrun simctl io $1 screenshot out/$2.png >/dev/null 2>&1; }
+          for u in $big $small; do xcrun simctl boot $u; xcrun simctl bootstatus $u -b >/dev/null; xcrun simctl install $u $APP; xcrun simctl status_bar $u override --time 9:41 --batteryLevel 100; done
+          shot $big warm dark ru -demo expick; sleep 15
+          shot $big week0 dark ru -demo week; shot $big week1 dark ru -demo week; shot $small week2 light ru -demo week; shot $small week3 light ru -demo week; shot $small excardio-small light ru -demo excardio
+          cd out && ls -la && for f in *.png; do sips -Z 1300 $f >/dev/null; done ; cp ../shots.log .; zip -q ../shots.zip *; true
+      - if: always()
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: shots-${{ github.run_number }}
+          name: Screens ${{ github.run_number }}
+          prerelease: true
+          files: shots.zip
